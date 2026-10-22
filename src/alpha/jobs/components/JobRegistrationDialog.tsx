@@ -32,8 +32,13 @@ export default function JobRegistrationDialog({ job: initial, mode, getAccessTok
         try {
             if (mode === 'manage') {
                 const token = await getAccessToken()
-                if (UNIFIED_JOB_WALKTHROUGH) await walkthroughJobAction(token, 'manage', { jobId: job.gr_jobid, etag: job['@odata.etag'] })
-                else await runJobWorkflow(token, { kind: 'manage', jobId: job.gr_jobid, jobEtag: job['@odata.etag'] ?? '' })
+                // The Job Book refreshes external status in the background. Take the exact Job
+                // version at confirmation time so that a status check completed while this dialog
+                // was open does not make an otherwise valid membership change stale.
+                const latestJob = await fetchJobForCorrection(token, job.gr_jobid)
+                setJob(latestJob)
+                if (UNIFIED_JOB_WALKTHROUGH) await walkthroughJobAction(token, 'manage', { jobId: latestJob.gr_jobid, etag: latestJob['@odata.etag'] })
+                else await runJobWorkflow(token, { kind: 'manage', jobId: latestJob.gr_jobid, jobEtag: latestJob['@odata.etag'] ?? '' })
             }
             else {
                 if (!book) { setError('Select the regional Job Book before allocating a number.'); return }
