@@ -52,6 +52,11 @@ export class JobWorkflowError extends Error {
 const GUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i
 const EMPTY_ID = '00000000-0000-0000-0000-000000000000'
 const unknownResult = () => new JobWorkflowError('unknown', 'The change could not be confirmed. Reload the Job and regional entry before trying again.')
+const safeServerMessage = (value: unknown) => {
+    if (typeof value !== 'string') return ''
+    const message = value.replace(/^\[JOB_WORKFLOW_[A-Z_]+\]\s*/, '').trim()
+    return message && message.length <= 500 && !/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(message) ? message : ''
+}
 
 function id(value: string) {
     if (typeof value !== 'string' || !GUID.test(value) || value === EMPTY_ID) throw new JobWorkflowError('invalid', 'A valid saved record ID is required.')
@@ -133,6 +138,8 @@ export function createJobWorkflowClient(options: { apiUrl: string; enabled: bool
             if (response.status === 401 || response.status === 403 || code === 'FORBIDDEN') throw new JobWorkflowError('rejected', 'Your current access does not permit this workflow action.')
             if (code === 'INVALID' || code === 'NOT_FOUND') throw new JobWorkflowError('rejected', 'This Job is no longer eligible for the requested workflow action. Reload and review it.')
             if (code === 'INCONSISTENT' || code === 'CONFIGURATION' || response.status === 404) throw new JobWorkflowError('rejected', 'The Job and regional entry need administrator setup or reconciliation.')
+            const serverMessage = safeServerMessage(message)
+            if (response.status === 400 && serverMessage) throw new JobWorkflowError('rejected', serverMessage)
             throw unknownResult()
         }
         try {
