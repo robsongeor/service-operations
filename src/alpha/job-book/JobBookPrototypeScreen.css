@@ -78,6 +78,18 @@
     color: #8b3831;
 }
 
+.job-book-row-actions .job-book-manage-action {
+    color: #08776c;
+    border-color: #79bdb4;
+    background: #e7f6f3;
+}
+
+.job-book-row-actions .job-book-manage-action:hover:not(:disabled) {
+    color: #075e57;
+    border-color: #08776c;
+    background: #d4eee9;
+}
+
 .job-book-row-actions button:disabled {
     opacity: .55;
     cursor: not-allowed;

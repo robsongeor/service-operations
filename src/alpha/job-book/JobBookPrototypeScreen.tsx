@@ -1060,7 +1060,9 @@ export default function JobBookPrototypeScreen({
                             emailBusy={Boolean(rowActions.loadingJobId)}
                         />}
                         {(canEditIntake || (row.linkedJobId && !isVoid)) && <>
-                            {canManageJobs && row.coordinatorManaged !== true && <button type="button" className="job-quick-action job-quick-action-edit" onClick={() => openManageJob(row)}>Add to Service Coordination</button>}
+                            {canManageJobs && row.coordinatorManaged !== true && <button type="button" className="job-quick-action job-book-manage-action" aria-label="Add to Service Coordination" title="Add to Service Coordination" onClick={() => openManageJob(row)}>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2" /><path d="M9 6V4h6v2M12 10v6M9 13h6" /></svg>
+                            </button>}
                             <button type="button" className="job-quick-action job-book-void-action" aria-label="Mark as void" disabled={Boolean(voidBlocked) || markerBusy || loading || greenTreeSyncStatus === 'syncing'} title={greenTreeSyncStatus === 'syncing' ? 'Wait for the GreenTree check to finish before voiding this entry.' : voidBlocked || 'Mark as void — keep this allocated number with a required reason.'} onClick={() => voidEntry.open(row)}>
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="m6.5 6.5 11 11" /></svg>
                             </button>

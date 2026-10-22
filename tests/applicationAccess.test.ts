@@ -115,7 +115,7 @@ test('Job Book guards Service Coordination management while retaining Intake edi
     assert.match(screen, /const \{ canManageJobs, canScheduleJobs, canCorrectJobDetails, canEmailAssignedTechnician \} = applicationAccessFromEnvironment\(account\)/)
     assert.match(screen, /const openManageJob = \(row: JobBookRow\) => \{\s*if \(!canManageJobs \|\| \(!isEditableJobBookIntake\(row\) && !row\.linkedJobId\)\) return/)
     assert.match(screen, /if \(UNIFIED_JOB_RUNTIME && row\.linkedJobId\) \{[\s\S]*?fetchJobForCorrection[\s\S]*?setManagingJob[\s\S]*?return\s*\}\s*setPromotionRow\(row\)/)
-    assert.match(screen, /\{canManageJobs && row\.coordinatorManaged !== true && <button[^>]*onClick=\{\(\) => openManageJob\(row\)\}>Add to Service Coordination<\/button>\}/)
+    assert.match(screen, /\{canManageJobs && row\.coordinatorManaged !== true && <button[^>]*aria-label="Add to Service Coordination"[^>]*onClick=\{\(\) => openManageJob\(row\)\}>/)
     assert.match(screen, /canEditIntake\s*\? <button[^>]*onClick=\{\(\) => openIntakeEntryEditor\(row\)\}>Edit entry<\/button>/)
     assert.match(screen, /\{canManageJobs && promotionRow && promotionReadiness &&/)
     assert.match(screen, /id="promotion-dialog-title">Add Job \{promotionRow\.jobNumber\} to Service Coordination/)
