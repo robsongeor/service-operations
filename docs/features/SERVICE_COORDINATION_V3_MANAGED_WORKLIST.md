@@ -30,6 +30,15 @@ profiles do not receive it. Signed assembly `1.0.24.0` and the six-API manifest 
 independently verified on 21 October 2026. The scoped operation changed no roles, assignments,
 workflow steps, business data, seeds or migration state.
 
+On 23 October 2026 the three membership/Void actions were repaired after Dataverse exposed
+`RegistrationVoid` as a GUID response despite the Boolean contract. The deployment generator had
+classified names ending in `Id` before its explicit Boolean names, so the trailing letters in
+`RegistrationVoid` were mistaken for an ID suffix. The three response properties were recreated
+atomically as Boolean; the corrected read-only audit verified every Custom API contract. No Job,
+ledger, assignment, role or permission data changed. The generator and readiness audit now check
+explicit Boolean response names before the generic ID suffix rule and verify response types as well
+as names.
+
 ## Historical migration
 
 The approved read-only production snapshot exported at `2026-10-21T05:12:10Z` contained 1,396

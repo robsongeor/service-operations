@@ -14,6 +14,7 @@ Set-StrictMode -Version Latest
 $repository = Split-Path -Parent $PSScriptRoot
 $manifestPath = Join-Path $repository 'dataverse\job-registration\readiness-manifest.json'
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+$contract = Get-Content -LiteralPath (Join-Path $repository 'dataverse\job-registration\contract.json') -Raw | ConvertFrom-Json
 $findings = [Collections.Generic.List[object]]::new()
 $entityCache = @{}
 $attributeCache = @{}
@@ -81,6 +82,17 @@ function Read-ChildNames($Service, [string]$Table, [guid]$ApiId) {
     $query.ColumnSet = [Microsoft.Xrm.Sdk.Query.ColumnSet]::new('uniquename')
     $query.Criteria.AddCondition('customapiid', [Microsoft.Xrm.Sdk.Query.ConditionOperator]::Equal, $ApiId)
     @($Service.RetrieveMultiple($query).Entities | ForEach-Object { [string]$_['uniquename'] } | Sort-Object)
+}
+function Read-ChildDefinitions($Service, [string]$Table, [guid]$ApiId) {
+    $query = [Microsoft.Xrm.Sdk.Query.QueryExpression]::new($Table)
+    $query.ColumnSet = [Microsoft.Xrm.Sdk.Query.ColumnSet]::new('uniquename','type')
+    $query.Criteria.AddCondition('customapiid', [Microsoft.Xrm.Sdk.Query.ConditionOperator]::Equal, $ApiId)
+    @($Service.RetrieveMultiple($query).Entities)
+}
+function ParameterType([string]$Description) {
+    if ($Description -match '^Guid') { return 12 }
+    if ($Description -match '^Boolean') { return 0 }
+    return 10
 }
 
 Import-Sdk
@@ -179,6 +191,17 @@ try {
         }
         if (($responseNames -join ',') -ne ($expectedResponseNames -join ',')) {
             $problems.Add("response property set mismatch (actual: $($responseNames -join ', '); expected: $($expectedResponseNames -join ', '))")
+        }
+        $contractApi = @($contract.apis | Where-Object name -eq $api.name)[0]
+        foreach ($definition in @(Read-ChildDefinitions $service 'customapirequestparameter' $row.Id)) {
+            $name = [string]$definition['uniquename']
+            $expectedType = ParameterType ([string]$contractApi.parameters.$name)
+            if ((Read-OptionValue $definition['type']) -ne $expectedType) { $problems.Add("request parameter type mismatch: $name") }
+        }
+        foreach ($definition in @(Read-ChildDefinitions $service 'customapiresponseproperty' $row.Id)) {
+            $name = [string]$definition['uniquename']
+            $description = if ($name -in @('WasReplay','CoordinatorManaged','RegistrationVoid')) { 'Boolean' } elseif ($name -match 'Id$') { 'Guid' } else { 'String' }
+            if ((Read-OptionValue $definition['type']) -ne (ParameterType $description)) { $problems.Add("response property type mismatch: $name must be $description") }
         }
         if ($problems.Count) { Add-Finding 'Custom API' $api.name 'Conflict' ($problems -join '; ') }
         else { Add-Finding 'Custom API' $api.name 'Pass' 'API, privilege, plugin and parameter sets match.' }
