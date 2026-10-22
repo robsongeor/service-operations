@@ -18,6 +18,37 @@ function trustedNextLink(value?: string) {
     return next.toString()
 }
 
+async function fetchQuotedJobIds(accessToken: string, jobIds: readonly string[], signal?: AbortSignal) {
+    const quotedJobIds = new Set<string>()
+    const uniqueJobIds = [...new Set(jobIds.filter(Boolean).map((jobId) => jobId.toLowerCase()))]
+    for (let start = 0; start < uniqueJobIds.length; start += 40) {
+        const batch = uniqueJobIds.slice(start, start + 40)
+        let nextUrl: string | undefined = `${DATAVERSE_URL}/api/data/v9.2/gr_quotes?$select=_gr_job_value&$filter=${encodeURIComponent(`(${batch.map((jobId) => `_gr_job_value eq ${jobId}`).join(' or ')})`)}`
+        for (let page = 0; nextUrl && page < 20; page++) {
+            const response = await fetch(nextUrl, {
+                cache: 'no-store',
+                signal,
+                headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json', Prefer: 'odata.maxpagesize=5000' },
+            })
+            if (!response.ok) throw new Error('Quote links could not be loaded.')
+            const data = await response.json() as { value?: Array<{ _gr_job_value?: string | null }>; '@odata.nextLink'?: string }
+            data.value?.forEach((quote) => { if (quote._gr_job_value) quotedJobIds.add(quote._gr_job_value.toLowerCase()) })
+            nextUrl = trustedNextLink(data['@odata.nextLink'])
+        }
+    }
+    return quotedJobIds
+}
+
+async function addQuotePresence(accessToken: string, rows: JobBookRow[], signal?: AbortSignal) {
+    try {
+        const quotedJobIds = await fetchQuotedJobIds(accessToken, rows.map((row) => row.linkedJobId), signal)
+        return rows.map((row) => ({ ...row, hasQuote: Boolean(row.linkedJobId && quotedJobIds.has(row.linkedJobId.toLowerCase())) }))
+    } catch (cause) {
+        if (cause instanceof DOMException && cause.name === 'AbortError') throw cause
+        return rows
+    }
+}
+
 type JobBookApiRow = {
     '@odata.etag'?: string
     gr_jobid: string
@@ -221,7 +252,8 @@ export async function fetchRecentJobBookRows(accessToken: string, book: JobBookC
     })
     if (!response.ok) throw new Error('Managed Job Book entries could not be loaded.')
     const data = await response.json() as { value?: JobBookApiRow[]; '@odata.nextLink'?: string }
-    return { records: (data.value ?? []).filter((job) => job.gr_jobnumber && jobNumberBelongsToBook(job.gr_jobnumber, book)).map((job) => mapManagedJobBookRow(job, book)), nextLink: trustedNextLink(data['@odata.nextLink']) }
+    const records = (data.value ?? []).filter((job) => job.gr_jobnumber && jobNumberBelongsToBook(job.gr_jobnumber, book)).map((job) => mapManagedJobBookRow(job, book))
+    return { records: await addQuotePresence(accessToken, records, options.signal), nextLink: trustedNextLink(data['@odata.nextLink']) }
 }
 
 export function mapManagedJobBookRow(job: JobBookApiRow, book: JobBookConfig): JobBookRow {
@@ -398,8 +430,9 @@ export async function fetchJobBookIntakeRows(accessToken: string, book: JobBookC
     })
     if (!response.ok) throw new Error('Job Book Intake entries could not be loaded.')
     const data = await response.json() as { value?: IntakeApiRow[]; '@odata.nextLink'?: string }
+    const records = (data.value ?? []).map((row) => mapIntakeRow(row, book))
     return {
-        records: (data.value ?? []).map((row) => mapIntakeRow(row, book)),
+        records: await addQuotePresence(accessToken, records, options.signal),
         nextLink: trustedNextLink(data['@odata.nextLink']),
     }
 }

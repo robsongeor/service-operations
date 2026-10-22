@@ -95,6 +95,7 @@ export type JobBookRow = {
     registeredLedgerId?: string
     ledgerEtag?: string
     coordinatorManaged?: boolean
+    hasQuote?: boolean
     /** Immutable allocation snapshots stay distinct from the working Job display. */
     allocationSnapshot?: { customer: string; site: string; address: string; description: string }
 }

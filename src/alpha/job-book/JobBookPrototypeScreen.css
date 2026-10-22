@@ -1001,6 +1001,21 @@
     font-weight: 900;
 }
 
+.job-book-quote-indicator {
+    display: inline-flex;
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #9d83b6;
+    border-radius: 50%;
+    background: #f2eafb;
+    color: #684485;
+    font-size: .58rem;
+    font-weight: 900;
+}
+
 .job-book-promotion-dialog { width: min(650px, 100%); }
 
 .job-book-promotion-summary {

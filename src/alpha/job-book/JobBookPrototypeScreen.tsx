@@ -88,7 +88,12 @@ const EMPTY_FILTERS: JobBookFilters = { search: '', date: '', mechanic: '', equi
 
 function appendUniqueRows(current: JobBookRow[], incoming: JobBookRow[]) {
     const byId = new Map(current.map((row) => [row.id, row]))
-    incoming.forEach((row) => byId.set(row.id, row))
+    incoming.forEach((row) => {
+        const existing = byId.get(row.id)
+        byId.set(row.id, row.hasQuote === undefined && existing?.hasQuote !== undefined
+            ? { ...row, hasQuote: existing.hasQuote }
+            : row)
+    })
     return [...byId.values()]
 }
 
@@ -1024,7 +1029,7 @@ export default function JobBookPrototypeScreen({
                     const timecloudUploading = timecloudSyncingJobIds.has(row.linkedJobId.toLowerCase())
                     const timecloudLabel = timecloudJobStatusLabel(row.timecloudEntered, timecloudUploading)
                     return <tr key={row.id} className={isVoid ? 'job-book-void-row' : row.equipmentReviewRequired ? 'equipment-unconfigured' : undefined}>
-                        <td className="job-number-column"><span className="job-book-number-value"><strong>{row.jobNumber}</strong>{isVoid && <span className="job-book-void-badge">VOID</span>}{row.entryStage === JOB_BOOK_ENTRY_STAGES.PROMOTED && <span className="job-book-managed-indicator" title="Managed Job" aria-label="Managed Job">✓</span>}</span></td>
+                        <td className="job-number-column"><span className="job-book-number-value"><strong>{row.jobNumber}</strong>{row.hasQuote && <span className="job-book-quote-indicator" title="Quote linked to this Job" aria-label="Quote linked to this Job">Q</span>}{isVoid && <span className="job-book-void-badge">VOID</span>}{row.entryStage === JOB_BOOK_ENTRY_STAGES.PROMOTED && <span className="job-book-managed-indicator" title="Managed Job" aria-label="Managed Job">✓</span>}</span></td>
                         <td className="date-column"><span className="job-book-readonly-date" aria-label="Job creation date">{displayDate(row.date)}</span></td>
                         <td className="mechanic-column"><span className="job-book-table-value">{row.mechanicName || '—'}</span></td>
                         <td>{row.equipmentReviewRequired
