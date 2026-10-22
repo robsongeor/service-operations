@@ -65,7 +65,14 @@ export function useServiceCoordination() {
         }
     }, [getToken, watchedJobIds, watches])
 
-    return { context, watches, watchedJobIds, busy, contextError, watchError, reload: load, toggleWatch }
+    const patchWatchedJob = useCallback((jobId: string, fields: Partial<Job>) => {
+        const normalizedJobId = jobId.toLowerCase()
+        setWatches((current) => current.map((watch) => watch.job.gr_jobid.toLowerCase() === normalizedJobId
+            ? { ...watch, job: { ...watch.job, ...fields } }
+            : watch))
+    }, [])
+
+    return { context, watches, watchedJobIds, busy, contextError, watchError, reload: load, toggleWatch, patchWatchedJob }
 }
 
 export function useJobCardProgress(jobs: readonly Job[]) {
