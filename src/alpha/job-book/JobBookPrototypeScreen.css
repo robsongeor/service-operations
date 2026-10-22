@@ -89,6 +89,18 @@
     border-color: #08776c;
     background: #d4eee9;
 }
+.job-book-row-actions .job-book-manage-action.managing {
+    color: #075e57;
+    border-color: #08776c;
+    background: #d4eee9;
+}
+.job-book-row-actions .job-book-manage-action.managing svg {
+    animation: job-book-manage-pulse 0.8s ease-in-out infinite alternate;
+}
+@keyframes job-book-manage-pulse {
+    from { opacity: 0.35; }
+    to { opacity: 1; }
+}
 
 .job-book-row-actions button:disabled {
     opacity: .55;

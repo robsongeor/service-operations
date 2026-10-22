@@ -13,9 +13,9 @@ import { subscribeToJobChanges } from '../jobs/services/jobsRealtime'
 import { createEquipmentDestination } from '../equipment/services/equipmentLocationWorkflow'
 import { UNIFIED_JOB_RUNTIME, UNIFIED_JOB_WALKTHROUGH } from '../jobs/domain/unifiedJobWorkflow'
 import { useJobRegistration } from '../jobs/hooks/useJobRegistration'
-import JobRegistrationDialog from '../jobs/components/JobRegistrationDialog'
 import { fetchJobForCorrection } from '../jobs/services/jobCorrectionsApi'
-import type { Job } from '../jobs/types/job.types'
+import { runJobWorkflow } from '../jobs/services/jobWorkflowApi'
+import { walkthroughJobAction } from '../jobs/services/unifiedJobWalkthroughApi'
 import { reconcileJobBookRows } from './reconcileJobBookRows'
 import { fetchMechanics as fetchStaffDirectory } from '../mechanics/services/mechanicsApi'
 import type { Customer } from '../jobs/types/customer.types'
@@ -245,7 +245,7 @@ export default function JobBookPrototypeScreen({
     const [searchResultKey, setSearchResultKey] = useState('')
     const [searchingRows, setSearchingRows] = useState(false)
     const [promotionRow, setPromotionRow] = useState<JobBookRow | null>(null)
-    const [managingJob, setManagingJob] = useState<Job | null>(null)
+    const [managingJobId, setManagingJobId] = useState('')
     const [promotionJobType, setPromotionJobType] = useState<JobType>(STANDARD_JOB_TYPE_OPTIONS[0].value)
     const [savingIntake, setSavingIntake] = useState(false)
     const [locationPending, setLocationPending] = useState(false)
@@ -782,13 +782,28 @@ export default function JobBookPrototypeScreen({
         setScheduleDrafts([])
         setIntakeDrawerOpen(true)
     }
-    const openManageJob = (row: JobBookRow) => {
-        if (!canManageJobs || (!isEditableJobBookIntake(row) && !row.linkedJobId)) return
-        if (UNIFIED_JOB_RUNTIME && row.linkedJobId) {
-            void getAccessToken().then((token) => fetchJobForCorrection(token, row.linkedJobId)).then(setManagingJob).catch((cause) => setSaveError(cause instanceof Error ? cause.message : 'Job could not be loaded.'))
+    const manageJob = async (row: JobBookRow) => {
+        if (!canManageJobs || managingJobId || (!isEditableJobBookIntake(row) && !row.linkedJobId)) return
+        if (!UNIFIED_JOB_RUNTIME || !row.linkedJobId) {
+            setPromotionRow(row)
             return
         }
-        setPromotionRow(row)
+        setManagingJobId(row.linkedJobId)
+        setSaveError('')
+        try {
+            const token = await getAccessToken()
+            const latestJob = await fetchJobForCorrection(token, row.linkedJobId)
+            if (latestJob.gr_coordinatormanaged !== true) {
+                if (UNIFIED_JOB_WALKTHROUGH) await walkthroughJobAction(token, 'manage', { jobId: latestJob.gr_jobid, etag: latestJob['@odata.etag'] })
+                else await runJobWorkflow(token, { kind: 'manage', jobId: latestJob.gr_jobid, jobEtag: latestJob['@odata.etag'] ?? '' })
+            }
+            invalidateJobsCache()
+            await refreshJobBookRows()
+        } catch (cause) {
+            setSaveError(cause instanceof Error ? cause.message : 'This Job could not be added to Service Coordination.')
+        } finally {
+            setManagingJobId('')
+        }
     }
     const openIntakeEntryEditor = (row: JobBookRow) => {
         if (!isEditableJobBookIntake(row)) return
@@ -1028,6 +1043,7 @@ export default function JobBookPrototypeScreen({
                     const greenTreeFeedback = greenTreeManualFeedback[normalizedJobNumber]
                     const timecloudUploading = timecloudSyncingJobIds.has(row.linkedJobId.toLowerCase())
                     const timecloudLabel = timecloudJobStatusLabel(row.timecloudEntered, timecloudUploading)
+                    const managingThisJob = managingJobId === row.linkedJobId
                     return <tr key={row.id} className={isVoid ? 'job-book-void-row' : row.equipmentReviewRequired ? 'equipment-unconfigured' : undefined}>
                         <td className="job-number-column"><span className="job-book-number-value"><strong>{row.jobNumber}</strong>{row.hasQuote && <span className="job-book-quote-indicator" title="Quote linked to this Job" aria-label="Quote linked to this Job">Q</span>}{isVoid && <span className="job-book-void-badge">VOID</span>}{row.entryStage === JOB_BOOK_ENTRY_STAGES.PROMOTED && <span className="job-book-managed-indicator" title="Managed Job" aria-label="Managed Job">✓</span>}</span></td>
                         <td className="date-column"><span className="job-book-readonly-date" aria-label="Job creation date">{displayDate(row.date)}</span></td>
@@ -1060,7 +1076,7 @@ export default function JobBookPrototypeScreen({
                             emailBusy={Boolean(rowActions.loadingJobId)}
                         />}
                         {(canEditIntake || (row.linkedJobId && !isVoid)) && <>
-                            {canManageJobs && row.coordinatorManaged !== true && <button type="button" className="job-quick-action job-book-manage-action" aria-label="Add to Service Coordination" title="Add to Service Coordination" onClick={() => openManageJob(row)}>
+                            {canManageJobs && row.coordinatorManaged !== true && <button type="button" className={`job-quick-action job-book-manage-action${managingThisJob ? ' managing' : ''}`} aria-label={managingThisJob ? 'Adding to Service Coordination' : 'Add to Service Coordination'} aria-busy={managingThisJob} disabled={Boolean(managingJobId) || markerBusy || loading} title={managingThisJob ? 'Adding to Service Coordination…' : 'Add to Service Coordination'} onClick={() => void manageJob(row)}>
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2" /><path d="M9 6V4h6v2M12 10v6M9 13h6" /></svg>
                             </button>}
                             <button type="button" className="job-quick-action job-book-void-action" aria-label="Mark as void" disabled={Boolean(voidBlocked) || markerBusy || loading || greenTreeSyncStatus === 'syncing'} title={greenTreeSyncStatus === 'syncing' ? 'Wait for the GreenTree check to finish before voiding this entry.' : voidBlocked || 'Mark as void — keep this allocated number with a required reason.'} onClick={() => voidEntry.open(row)}>
@@ -1106,10 +1122,6 @@ export default function JobBookPrototypeScreen({
         </section>
 
         {voidEntry.row && <JobBookVoidDialog key={voidEntry.row.id} row={voidEntry.row} busy={voidEntry.busy} error={voidEntry.error} needsReload={voidEntry.needsReload} onCancel={voidEntry.close} onSubmit={(reason) => void voidEntry.submit(reason)} onReload={() => void voidEntry.reload()} />}
-        {canManageJobs && managingJob && <JobRegistrationDialog job={managingJob} mode="manage" getAccessToken={getAccessToken} onClose={() => setManagingJob(null)} onSaved={async () => {
-            await refreshJobBookRows()
-        }} />}
-
         {intakeDrawerOpen && <JobDrawerShell
             eyebrow={`${selectedJobBook.label} Job Book`}
             title={`${editingIntakeRow ? 'Edit' : 'Add'} ${selectedJobBook.label} Job Book entry`}

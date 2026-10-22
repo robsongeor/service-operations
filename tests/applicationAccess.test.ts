@@ -113,9 +113,10 @@ test('only Full Access coordinators can manage Jobs, including development simul
 test('Job Book guards Service Coordination management while retaining Intake editing', () => {
     const screen = readFileSync(new URL('../src/alpha/job-book/JobBookPrototypeScreen.tsx', import.meta.url), 'utf8')
     assert.match(screen, /const \{ canManageJobs, canScheduleJobs, canCorrectJobDetails, canEmailAssignedTechnician \} = applicationAccessFromEnvironment\(account\)/)
-    assert.match(screen, /const openManageJob = \(row: JobBookRow\) => \{\s*if \(!canManageJobs \|\| \(!isEditableJobBookIntake\(row\) && !row\.linkedJobId\)\) return/)
-    assert.match(screen, /if \(UNIFIED_JOB_RUNTIME && row\.linkedJobId\) \{[\s\S]*?fetchJobForCorrection[\s\S]*?setManagingJob[\s\S]*?return\s*\}\s*setPromotionRow\(row\)/)
-    assert.match(screen, /\{canManageJobs && row\.coordinatorManaged !== true && <button[^>]*aria-label="Add to Service Coordination"[^>]*onClick=\{\(\) => openManageJob\(row\)\}>/)
+    assert.match(screen, /const manageJob = async \(row: JobBookRow\) => \{\s*if \(!canManageJobs \|\| managingJobId \|\| \(!isEditableJobBookIntake\(row\) && !row\.linkedJobId\)\) return/)
+    assert.match(screen, /if \(!UNIFIED_JOB_RUNTIME \|\| !row\.linkedJobId\) \{\s*setPromotionRow\(row\)\s*return\s*\}/)
+    assert.match(screen, /fetchJobForCorrection\(token, row\.linkedJobId\)[\s\S]*?runJobWorkflow\(token, \{ kind: 'manage'/)
+    assert.match(screen, /\{canManageJobs && row\.coordinatorManaged !== true && <button[^>]*aria-label=\{managingThisJob \? 'Adding to Service Coordination' : 'Add to Service Coordination'\}[^>]*onClick=\{\(\) => void manageJob\(row\)\}>/)
     assert.match(screen, /canEditIntake\s*\? <button[^>]*onClick=\{\(\) => openIntakeEntryEditor\(row\)\}>Edit entry<\/button>/)
     assert.match(screen, /\{canManageJobs && promotionRow && promotionReadiness &&/)
     assert.match(screen, /id="promotion-dialog-title">Add Job \{promotionRow\.jobNumber\} to Service Coordination/)
