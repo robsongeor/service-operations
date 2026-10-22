@@ -32,8 +32,7 @@ import JobQuickActions from './JobQuickActions'
 import type { JobEmailDeliveryState, JobEmailDraft } from '../services/jobEmail'
 import { buildJobBookSpreadsheetRow, copyNumberedJobBookSpreadsheetRow } from '../utils/jobBookClipboard'
 import { EXTERNAL_SUPPLIER_ASSIGNMENT_ENABLED } from '../domain/externalSupplierAssignment'
-import { OPERATING_BRANCH_LABELS } from '../types/operatingBranch.types'
-import type { CoordinationView, JobCardProgressSummary } from '../types/serviceCoordination.types'
+import type { JobCardProgressSummary } from '../types/serviceCoordination.types'
 import type { JobAssignment, JobAssignmentInput } from '../types/jobAssignment.types'
 import type { JobEmailDispatch } from '../types/emailDispatch.types'
 
@@ -73,7 +72,6 @@ type Props = {
     officeUpdates: JobOfficeUpdate[]
     scheduleOptions: JobScheduleOption[]
     stickyThroughColumnId: JobsStickyThroughColumnId | null
-    coordinationView?: CoordinationView
     watchedJobIds?: ReadonlySet<string>
     onToggleWatch?: (job: Job) => Promise<void>
     onStopManaging?: (job: Job) => Promise<void>
@@ -115,7 +113,6 @@ export default function JobsTable({
     officeUpdates,
     scheduleOptions,
     stickyThroughColumnId,
-    coordinationView = 'branch',
     watchedJobIds = new Set<string>(),
     onToggleWatch,
     onStopManaging,
@@ -499,9 +496,6 @@ export default function JobsTable({
                                         : onAllocateNumber && !job.gr_registrationvoid
                                             ? <button type="button" className="jobs-table-allocate-number" onClick={() => onAllocateNumber(job)}>Allocate</button>
                                             : <span className="jobs-table-job-number" title="Job number pending allocation.">—</span>}
-                                    {coordinationView === 'watchlist' && job.gr_operatingbranch !== null && job.gr_operatingbranch !== undefined && (
-                                        <small className="jobs-branch-badge">{OPERATING_BRANCH_LABELS[job.gr_operatingbranch]}</small>
-                                    )}
                                 </td>
 
                                 <td {...stickyProps('created')} className={stickyProps('created').className ? `${stickyProps('created').className} jobs-table-date` : 'jobs-table-date'}>

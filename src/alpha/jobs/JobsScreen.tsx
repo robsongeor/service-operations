@@ -366,7 +366,6 @@ export default function JobsScreen() {
                     unifiedWorklist={UNIFIED_JOB_RUNTIME}
                     onAllocateNumber={UNIFIED_JOB_RUNTIME ? setAllocationJob : undefined}
                     jobs={filteredJobs}
-                    coordinationView={activeCoordinationView}
                     watchedJobIds={coordination.watchedJobIds}
                     onToggleWatch={SERVICE_COORDINATION_WATCHLIST_ENABLED ? coordination.toggleWatch : undefined}
                     onStopManaging={canManageJobs ? stopManagingJob : undefined}
