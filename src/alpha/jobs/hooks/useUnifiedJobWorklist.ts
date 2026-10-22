@@ -123,5 +123,11 @@ export function useUnifiedJobWorklist(loadCompletedArchive = false, options: { e
     useEffect(() => {
         if (loadCompletedArchive && !busy && !backgroundBusy) void loadArchive()
     }, [backgroundBusy, busy, loadArchive, loadCompletedArchive])
-    return { jobs, busy, backgroundBusy, error, reload: load, getAccessToken }
+    const patchJob = useCallback((jobId: string, fields: Partial<Job>) => {
+        const normalizedJobId = jobId.toLowerCase()
+        setJobs((current) => current.map((job) => job.gr_jobid.toLowerCase() === normalizedJobId
+            ? { ...job, ...fields }
+            : job))
+    }, [])
+    return { jobs, busy, backgroundBusy, error, reload: load, getAccessToken, patchJob }
 }

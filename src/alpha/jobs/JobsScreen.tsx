@@ -8,7 +8,7 @@ import JobEditDrawer from './components/JobEditDrawer'
 import JobCreateDrawer from './components/JobCreateDrawer'
 import type { Job } from './types/job.types'
 import { DEFAULT_JOBS_VIEW_STATE, applyJobsDefaultView, getJobsViewStateKey, restoreJobsViewState, type JobsViewState, type ScheduledJobsVisibility } from './types/jobsViewState.types'
-import { jobStatusIsVisible, JOB_STATUSES, JOB_STATUS_OPTIONS, type JobStatus } from './types/jobStatus.types'
+import { canonicalJobStatus, jobStatusIsVisible, JOB_STATUSES, JOB_STATUS_OPTIONS, type JobStatus } from './types/jobStatus.types'
 import { JOB_TYPE_OPTIONS, SERVICE_COORDINATION_JOB_TYPE_OPTIONS, serviceCoordinationJobTypeFilter } from './types/jobType.types'
 import { APPLICATION_DEFAULT_JOBS_VIEW, canonicaliseJobStatuses, getJobsDefaultViewKey, restoreJobsDefaultView, saveJobsDefaultView, type JobsDefaultView } from './types/jobsDefaultView.types'
 import { getSignedInUserInfo } from '../../auth/signedInUser'
@@ -382,7 +382,13 @@ export default function JobsScreen() {
                         if (status === JOB_STATUSES.COMPLETE) {
                             await prepareJobReferenceData()
                         }
-                        return updateJobStatus(jobId, status)
+                        const saved = await updateJobStatus(jobId, status)
+                        if (saved) {
+                            const nextStatus = canonicalJobStatus(status)
+                            unifiedWorklist.patchJob(jobId, { gr_status: nextStatus })
+                            coordination.patchWatchedJob(jobId, { gr_status: nextStatus })
+                        }
+                        return saved
                     }}
                     onJobFieldsChange={updateJobFields}
                     onEmailTechnician={queuePrimaryJobEmail}
