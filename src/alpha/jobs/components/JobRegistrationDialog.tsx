@@ -40,6 +40,17 @@ export default function JobRegistrationDialog({ job: initial, mode, getAccessTok
                 const result = await registration.submit({ kind: 'allocate', requestId: crypto.randomUUID(), book, jobId: job.gr_jobid, etag: job['@odata.etag'] ?? '' })
                 if (!result) return
                 try {
+                    await runJobWorkflow(await getAccessToken(), {
+                        kind: 'manage',
+                        jobId: result.jobId,
+                        jobEtag: result.etag,
+                    })
+                } catch (cause) {
+                    await onSaved()
+                    setError(`Job ${result.jobNumber} was allocated, but could not be retained in Service Coordination. ${cause instanceof Error ? cause.message : 'Retry this same allocation request to reconcile it.'}`)
+                    return
+                }
+                try {
                     await syncJobBookJobToTimecloud(await getAccessToken(), {
                         book: result.book,
                         jobId: result.jobId,
@@ -64,7 +75,7 @@ export default function JobRegistrationDialog({ job: initial, mode, getAccessTok
         submitDisabled={Boolean(job.gr_registrationvoid || (mode === 'allocate' && (!book || (job.gr_jobnumber && !registration.pending))) || (registration.pending?.kind === 'allocate' && registration.pending.jobId !== job.gr_jobid))}>
         <p>{job.gr_description}</p>
         {mode === 'allocate' ? <>
-            <p>You are about to allocate one permanent regional Job Number to this Job. Check the Job Book below before confirming. This does not send an email, enter GreenTree or add the Job to Operational. It also creates or reconciles the TimeCloud entry when that integration is enabled.</p>
+            <p>You are about to allocate one permanent regional Job Number to this Job. Check the Job Book below before confirming. The Job remains in Service Coordination. This does not send an email, enter GreenTree or change its operational status. It also creates or reconciles the TimeCloud entry when that integration is enabled.</p>
             <label><span>Job Book</span><select value={book} disabled={busy || registration.busy || Boolean(registration.pending)} onChange={(event) => setBook(event.target.value as JobBookKey | '')}><option value="">Select regional Job Book</option>{JOB_BOOK_KEYS.map((key) => <option key={key} value={key}>{JOB_BOOKS[key].label}</option>)}</select></label>
             {job.gr_jobnumber && <p>Current number: <strong>{job.gr_jobnumber}</strong>. It cannot be replaced.</p>}
             {registration.pending && <p>The original request is retained across closing or reloading this tab.</p>}
