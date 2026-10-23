@@ -1030,7 +1030,7 @@ export default function JobBookPrototypeScreen({
                 <thead><tr>
                     <th className="job-number-column">Job Number</th><th className="date-column">Date</th><th className="mechanic-column">Mechanic</th>
                     <th>Equipment</th><th>Customer</th><th className="description-column">Description of the Job</th>
-                    <th className="address-column">Site Address</th><th>Customer PO #</th><th className="gt-entry-column">GT Status</th><th className="timecloud-entry-column">TimeCloud Status</th><th>Actions</th>
+                    <th className="address-column">Site Address</th><th className="customer-po-column">Customer PO #</th><th className="gt-entry-column">GT Status</th><th className="timecloud-entry-column">TimeCloud Status</th><th>Actions</th>
                 </tr></thead>
                 <tbody>{displayedRows.map((row) => {
                     const canEditIntake = isEditableJobBookIntake(row)
@@ -1058,7 +1058,7 @@ export default function JobBookPrototypeScreen({
                         <td>{row.address
                             ? <span className="job-book-table-value job-book-address-value"><strong>{splitSiteAddress(row.address).street}</strong>{splitSiteAddress(row.address).locality && <small>{splitSiteAddress(row.address).locality}</small>}</span>
                             : <span className="job-book-table-value">—</span>}</td>
-                        <td><span className="job-book-table-value">{row.customerPo || '—'}</span></td>
+                        <td className="customer-po-column"><span className="job-book-table-value">{row.customerPo || '—'}</span></td>
                         <td className="gt-entry-column"><button type="button" className={`job-book-status-pill job-book-gt-status-button ${row.entered ? `complete greentree-${row.greenTreeStatus || 'open'}` : ''}`} aria-label={`Check GreenTree status for Job ${row.jobNumber}`} disabled={Boolean(greenTreeManualCheckJobNumber) || greenTreeSyncStatus === 'syncing'} title={greenTreeSyncStatus === 'syncing' ? 'Wait for the scheduled GreenTree check to finish.' : 'Check this Job Number in GreenTree now.'} onClick={() => void checkGreenTreeStatus(row)}>{checkingGreenTree ? 'Checking…' : greenTreeLabel}</button>{greenTreeFeedback && <small className={`job-book-gt-check-feedback ${greenTreeFeedback.kind}`} role={greenTreeFeedback.kind === 'error' ? 'alert' : 'status'}>{greenTreeFeedback.message}</small>}</td>
                         <td className="timecloud-entry-column"><span className={`job-book-status-pill ${timecloudUploading ? 'uploading' : row.timecloudEntered ? 'complete' : 'error'}`} aria-label={`TimeCloud status for Job ${row.jobNumber}: ${timecloudLabel}`} title={timecloudUploading ? 'This Job is being uploaded to TimeCloud.' : row.timecloudEntered ? 'TimeCloud confirmed this Job entry.' : 'TimeCloud did not confirm this Job entry.'}>{timecloudLabel}</span></td>
                         <td><div className="job-book-row-actions">{canEditIntake

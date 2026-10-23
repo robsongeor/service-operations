@@ -1180,8 +1180,13 @@
 
 .job-book-grid .address-column,
 .job-book-grid .job-book-address-cell {
-    width: 330px;
-    min-width: 330px;
+    width: 270px;
+    min-width: 270px;
+}
+
+.job-book-grid .customer-po-column {
+    width: 105px;
+    min-width: 105px;
 }
 
 .job-book-grid input,
