@@ -621,8 +621,12 @@ export default function JobEditDrawer({
                     <span>{coreError || 'The focused Job refresh did not complete.'}</span>
                     <button type="button" onClick={() => { void focusedJobQuery.refetch().catch(() => undefined) }}>Try again</button>
                 </div>}
+                {activeTab === 'details' && !correctionsOnly && <div className="job-edit-record-meta">
+                    <span>Created by</span>
+                    <strong>{job.createdby?.fullname || 'Not recorded'}</strong>
+                </div>}
                 {activeTab === 'details' && correctionsOnly && <>
-                    <div className="job-book-intake-meta"><div><span>Job number</span><strong>{job.gr_jobnumber || 'Unnumbered'}</strong></div><div><span>Entry date</span><strong>{job.createdon ? new Date(job.createdon).toLocaleDateString('en-NZ') : '—'}</strong></div></div>
+                    <div className="job-book-intake-meta"><div><span>Job number</span><strong>{job.gr_jobnumber || 'Unnumbered'}</strong></div><div><span>Created by</span><strong>{job.createdby?.fullname || 'Not recorded'}</strong></div><div><span>Entry date</span><strong>{job.createdon ? new Date(job.createdon).toLocaleDateString('en-NZ') : '—'}</strong></div></div>
                     <fieldset className="job-book-intake-section job-create-fields" disabled={coreStatus !== 'ready' || isSaving}>
                         {referenceDataStatus === 'loading' || referenceDataStatus === 'idle'
                             ? <div className="job-progressive-state job-edit-field-wide" role="status"><strong>Loading Equipment and customer choices…</strong></div>
