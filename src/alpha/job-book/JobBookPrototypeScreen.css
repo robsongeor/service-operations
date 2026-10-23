@@ -1164,8 +1164,8 @@
 }
 
 .job-book-grid .mechanic-column {
-    width: 130px;
-    min-width: 130px;
+    width: 100px;
+    min-width: 100px;
 }
 
 .job-book-grid .gt-entry-column {
