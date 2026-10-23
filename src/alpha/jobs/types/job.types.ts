@@ -13,6 +13,10 @@ export type Job = {
     gr_jobid: string
     '@odata.etag'?: string
     createdon: string
+    createdby?: {
+        systemuserid: string
+        fullname: string
+    }
     gr_jobnumber: string | null
     /** Proposed unified metadata. Queried only by the walkthrough or disabled unified production gate. */
     gr_coordinatormanaged?: boolean | null
