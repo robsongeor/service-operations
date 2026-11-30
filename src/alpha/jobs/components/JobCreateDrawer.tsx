@@ -159,9 +159,9 @@ export default function JobCreateDrawer({
         if (draft.customerId && !draft.siteId) return setSaveError('Select a site for the chosen customer.')
         const selectedEquipment = equipmentList.find((item) => item.gr_equipmentid === draft.equipmentId)
         if (jobRequiresMaintenance(draft.jobType)) {
-            if (!selectedEquipment) return setSaveError('Select equipment before creating a Service Job.')
             if (draft.serviceType === SERVICE_TYPES.NONE) return setSaveError('Select a service type before creating a Service Job.')
-            if (!isServiceTypeEnabled(selectedEquipment, draft.serviceType)) return setSaveError('The selected Service Type is not active for this Equipment programme.')
+            if (draft.equipmentId && !selectedEquipment) return setSaveError('The selected Equipment details are unavailable. Reload the Equipment before creating the Service Job.')
+            if (selectedEquipment && !isServiceTypeEnabled(selectedEquipment, draft.serviceType)) return setSaveError('The selected Service Type is not active for this Equipment programme.')
         }
 
         let createdJob = false

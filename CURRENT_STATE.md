@@ -3,6 +3,14 @@
 Reviewed 5 November 2026 against V2 Live and the production-connected V3 Dev environment.
 This page is a current summary, not a release history or blanket live-cloud certification.
 
+## V2 unknown-equipment Service Job hotfix — local validation, 1 December 2026
+
+V2 Service Coordination previously treated **Equipment not known yet** as invalid for every Service
+Job, even when Customer, Site and address were complete. The local V2 release branch now permits
+that intended workflow while still requiring Job Type, Service Type and the complete location.
+Known Equipment continues to use its service-programme validation, and the authoritative create API
+still reloads the selected Site before writing the Job. This hotfix has not yet been deployed to V2.
+
 ## Hosted environment designation — 5 November 2026
 
 [`https://kind-wave-0cdea2200.2.azurestaticapps.net/job-book`](https://kind-wave-0cdea2200.2.azurestaticapps.net/job-book)

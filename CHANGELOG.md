@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — V2 unknown-equipment Service Job hotfix
+
+- Allowed Service Coordination to create a Service Job after **Equipment not known yet** is selected,
+  provided Customer, Site, address, Job Type and Service Type are complete.
+- Retained Equipment-programme validation when a known Equipment record is selected, and retained
+  the existing authoritative Site/location validation before Dataverse creation.
+
 ## 2026-10-21 — Restricted Equipment location saves
 
 - Re-enabled Mou's online Job Card pilot access at his current Liftrucks address and added Ricardo
