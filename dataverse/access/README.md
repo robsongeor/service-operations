@@ -1,8 +1,8 @@
 # Restricted access guard
 
-**Live in production from 9 October 2026; current live assembly `1.0.26.0`.** The 22 October
-restricted Site-create correction has SHA-256
-`50e59edf1dc3d2a92fa9d6c36b58f8194c61c186a3a7a4ceaf500cbcfaee6a85`.
+**Live in production from 9 October 2026; current live assembly `1.0.27.0`.** The 23 November
+restricted initial-dispatch correction has SHA-256
+`e2af3fe2ab8cf1e138d03ca8e6de4a3a963ebad74533d577a2bc95d3daf7e2d1`.
 The signed assembly and 14 synchronous PreOperation restricted-access steps are enabled with exact
 secure Dataverse role IDs, required `Before` images and no filtering attributes. The post-deployment
 read-only check also found all 15 number-invariant steps enabled; this pre-existing rollout state was
@@ -17,6 +17,21 @@ that safe Boolean default in the Create guard. `true`, malformed values, inducti
 all other Site business fields remain denied. The signed assembly-only update is live and changed no
 roles, assignments, schema, records, steps or feature flags. Named-user acceptance remains required.
 
+Nargiza's 23 November Office Admin acceptance identified the same Dataverse Create-enrichment
+boundary in guarded initial dispatch. The Custom API supplied the exact reviewed Email Dispatch
+business fields, but synchronous PreOperation also exposed platform-owned identity, timestamp,
+owner/state and organization fields. The live `1.0.26.0` guard required exactly the business-field
+count and rejected that safe platform-enriched child before an Email Dispatch row could commit.
+Assembly `1.0.27.0` now reuses the existing platform-field allowlist while still requiring every
+reviewed dispatch field, exact Custom API parent/request/job/recipient/message bindings and no
+additional business fields. The assembly-only correction was deployed and independently verified
+on 23 November without changing roles, assignments, schema, APIs, records, steps or feature flags.
+A fresh Nargiza send then queued and delivered successfully. The separate browser status PATCH was
+still rejected as designed, leaving a console `400` and the Job in Staging. Local `1.0.28.0` source
+now permits only the exact status child update made by a replay of the retained dispatch API after
+the matching Email Dispatch row reports sent. Direct status writes and unrelated API child fields
+remain denied. Packaging and deployment of this follow-up are pending.
+
 The 21 October source updates align the restricted Job correction allowlist with the approved
 mechanic/supplier selector and safely validate Dataverse-owned update metadata. The guard revalidates
 the exact referenced Staff record as active and assignment-enabled, rejects a Job that would retain
@@ -24,7 +39,8 @@ both a technician and another supplier, and rejects forged platform metadata. Th
 update was deployed on 21 October; named-user verification remains required.
 The client still sends WOF/REGO
 fields during restricted Equipment detail saves, while the allowlists below reject those fields.
-Confirmed Office dispatch also performs a separate status PATCH that the normal guard rejects.
+Live V2 confirmed Office dispatch also performs a separate status PATCH that the normal guard rejects;
+the local retained-request replay replaces it.
 These are rollout blockers, not evidence the UI is correctly enforced end-to-end.
 Registration's special child rule also allocates when a mechanic/supplier is selected, before delivery.
 

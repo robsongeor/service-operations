@@ -213,8 +213,25 @@ exact rendered message. The caller-scoped plugin rereads the Job and assigned te
 the Job row version and recipient, rejects Site Check/Void/unnumbered work and creates
 one fingerprinted Email Dispatch row. Same-session uncertain retries reuse the identical request and
 body. The Azure secure-link call remains separate. Provisioning is recorded in the rollout
-documents; real-role delivery and post-delivery allocation still require acceptance tests.
+documents. Nargiza's real-role delivery succeeded on 23 November; post-delivery allocation still
+requires the local retained-request replay release and acceptance.
 The V2 workflow enables this gate; default-off behavior applies to builds that omit it.
+
+Nargiza's 23 November 2026 acceptance confirmed the former `1.0.26.0` restricted guard rejected the
+Email Dispatch child because Dataverse added platform-owned Create metadata before PreOperation.
+The deployed `1.0.27.0` guard now permits only the existing platform-managed field allowlist in
+addition to the exact dispatch business fields; parent API, request, Job, recipient, subject, body
+and fingerprint checks remain mandatory, and arbitrary/direct Email Dispatch creation remains
+denied. The signed assembly-only update was verified against its live version/hash and all 29
+enabled guards. A fresh restricted named-user send remains required for acceptance.
+
+That fresh send delivered successfully and exposed the remaining lifecycle defect: V2 directly
+PATCHed `gr_job.gr_status` after delivery, which the restricted guard correctly denied. Local
+`1.0.28.0` source instead replays the exact retained dispatch request after `gr_emailsent = true`.
+The caller-scoped transactional plug-in then changes only Staging or legacy Unconfirmed to With
+Technician. It performs no update for Action Required, Complete, inactive, Void or already-updated
+Jobs, and direct Office Admin status writes remain denied. This follow-up is not live until both the
+signed assembly and V2 client are separately approved and deployed.
 
 ## Job number safety foundation (3 October 2026)
 

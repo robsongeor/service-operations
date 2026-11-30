@@ -23,8 +23,12 @@ The current environment contains the active flow **Job Email Dispatch**
 
 The shared Jobs/Job Book composer returns as soon as the dispatch row is accepted. Delivery is
 monitored by `usePrimaryJobEmail` in the background. Ordinary Azure Job sends do not write legacy
-Job Card status or operational fields; only the retained legacy Site Check Job path updates its
-status after confirmed delivery.
+Job Card status. The intended operational transition is separate and evidence-bound: local
+`1.0.28.0` source replays the exact guarded dispatch request only after Email Sent is Yes, allowing
+the transactional plug-in to move Staging/legacy Unconfirmed to With Technician without granting a
+direct browser status write. The live `1.0.27.0`/V2 combination still has the rejected direct PATCH
+until the assembly and client are deployed together. The retained legacy Site Check Job path keeps
+its existing status update.
 
 Legacy Job Book has a separate approved Admin email capability for already-numbered managed Jobs
 with an assigned technician. Admin recipient editing is disabled; allocation remains coordinator-

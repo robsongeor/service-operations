@@ -71,7 +71,7 @@
       "privilegeGate": "FullAccess, ServiceCoordinator and OfficeAdmin only. JobBookAdmin must not hold the ExecutePrivilegeName. Generic Email Dispatch Create remains blocked by the restricted-access guard.",
       "parameters": { "RequestId": "Guid required and retained for retry", "JobId": "Guid required", "ExpectedJobRowVersion": "String required, numeric exact SDK RowVersion", "RecipientEmail": "String required, max 320; must equal the current assigned technician", "Subject": "String required, max 500", "Body": "String required, max 100000" },
       "response": { "DispatchId": "Guid", "WasReplay": "Boolean" },
-      "boundary": "The Azure submission-link service remains separate. The client must finish link generation and render the bounded message before calling this API; retries must reuse the identical RequestId and body."
+      "boundary": "The Azure submission-link service remains separate. The client must finish link generation and render the bounded message before calling this API; retries must reuse the identical RequestId and body. The first call creates only the guarded Email Dispatch row. An identical replay may move only Staging or legacy Unconfirmed to With Technician after that exact row records Email Sent; later operational, inactive and Void state is preserved."
     }
   ],
   "response": { "JobId": "Guid", "LedgerId": "Guid", "Book": "String", "JobNumber": "String", "JobRowVersion": "String", "WasReplay": "Boolean" },

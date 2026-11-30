@@ -102,6 +102,16 @@ test('safe errors distinguish conflicts, access rejection, reconciliation and un
     }
 })
 
+test('bounded workflow rejection details are shown only for safe client errors', async () => {
+    const rejection = (status: number, message: string) => client(async () => Response.json({ error: { message } }, { status }))('sample', manage)
+    await assert.rejects(() => rejection(400, '[JOB_WORKFLOW_INELIGIBLE] This Job is already managed.'), {
+        kind: 'rejected', message: 'This Job is already managed.',
+    })
+    await assert.rejects(() => rejection(400, `[JOB_WORKFLOW_INELIGIBLE] ${'x'.repeat(501)}`), { kind: 'unknown' })
+    await assert.rejects(() => rejection(400, '[JOB_WORKFLOW_INELIGIBLE] Unsafe\u0001detail'), { kind: 'unknown' })
+    await assert.rejects(() => rejection(500, '[JOB_WORKFLOW_INELIGIBLE] Private server detail'), { kind: 'unknown' })
+})
+
 test('mismatched or contradictory success payloads remain unconfirmed', async () => {
     for (const change of [
         { JobId: id(9) }, { LedgerId: id(9) }, { JobRowVersion: '' }, { LedgerRowVersion: '*' },

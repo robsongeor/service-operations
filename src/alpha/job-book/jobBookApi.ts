@@ -28,7 +28,7 @@ async function fetchQuotedJobIds(accessToken: string, jobIds: readonly string[],
             const response = await fetch(nextUrl, {
                 cache: 'no-store',
                 signal,
-                headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json', Prefer: 'odata.maxpagesize=5000' },
+                headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json', Prefer: 'odata.maxpagesize=100' },
             })
             if (!response.ok) throw new Error('Quote links could not be loaded.')
             const data = await response.json() as { value?: Array<{ _gr_job_value?: string | null }>; '@odata.nextLink'?: string }

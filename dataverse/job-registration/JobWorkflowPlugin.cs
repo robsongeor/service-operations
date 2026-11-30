@@ -22,6 +22,9 @@ namespace ServiceOperations.JobRegistration
         public const string RegistrationVoidReason = "gr_registrationvoidreason";
         public const string DispatchFingerprint = "gr_jobdispatchfingerprint";
         public const int VoidStage = 122830003;
+        public const int WithTechnician = 122830000;
+        public const int Staging = 122830001;
+        public const int LegacyUnconfirmed = 122830005;
 
         private static readonly Dictionary<string, string> Tables = new Dictionary<string, string> {
             { "auckland", "gr_jobbookentry" }, { "waikato", "gr_waikatojobbookentry" },
@@ -167,12 +170,13 @@ namespace ServiceOperations.JobRegistration
             string body = Text(context.InputParameters, "Body", 100000, true);
             string fingerprint = Hash(new[] { context.MessageName, context.InitiatingUserId.ToString("D"), requestId.ToString("D"), jobId.ToString("D"), expected, recipient, subject, body });
 
-            var existing = Find(service, "gr_emaildispatch", requestId, DispatchFingerprint, "gr_job");
+            var existing = Find(service, "gr_emaildispatch", requestId, DispatchFingerprint, "gr_job", "gr_emailsent");
             if (existing != null)
             {
                 var existingJob = existing.GetAttributeValue<EntityReference>("gr_job");
                 if (existing.GetAttributeValue<string>(DispatchFingerprint) != fingerprint || existingJob == null || existingJob.LogicalName != "gr_job" || existingJob.Id != jobId)
                     throw Failure("REQUEST_REUSED", "This dispatch request already belongs to different details. Reload the delivery history.");
+                if (existing.GetAttributeValue<bool>("gr_emailsent")) ConfirmDeliveredStatus(service, jobId);
                 DispatchOutput(context, existing.Id, true);
                 return;
             }
@@ -207,6 +211,19 @@ namespace ServiceOperations.JobRegistration
             dispatch[DispatchFingerprint] = fingerprint;
             service.Create(dispatch);
             DispatchOutput(context, requestId, false);
+        }
+
+        private static void ConfirmDeliveredStatus(IOrganizationService service, Guid jobId)
+        {
+            var job = Find(service, "gr_job", jobId, "gr_status", "statecode", RegistrationVoid);
+            if (job == null) throw Failure("NOT_FOUND", "The delivered Job is no longer available.");
+            var status = job.GetAttributeValue<OptionSetValue>("gr_status");
+            var state = job.GetAttributeValue<OptionSetValue>("statecode");
+            if (status == null || (state != null && state.Value != 0) || job.GetAttributeValue<bool>(RegistrationVoid) ||
+                (status.Value != Staging && status.Value != LegacyUnconfirmed)) return;
+            var patch = new Entity("gr_job", jobId) { RowVersion = job.RowVersion };
+            patch["gr_status"] = new OptionSetValue(WithTechnician);
+            ConditionalUpdate(service, patch);
         }
 
         private static void ConditionalUpdate(IOrganizationService service, Entity target)

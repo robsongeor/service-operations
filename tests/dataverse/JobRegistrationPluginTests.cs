@@ -303,12 +303,31 @@ namespace ServiceOperations.JobRegistration.Tests
                 Check(dispatch.GetAttributeValue<EntityReference>("gr_job").Id == job.Id && dispatch.GetAttributeValue<string>("gr_recipientemail") == "tech@example.invalid", "Dispatch target mismatch");
                 Check(!dispatch.Contains("gr_jobassignment") && !dispatch.GetAttributeValue<bool>("gr_emailsent"), "Dispatch changed assignment or invented delivery");
                 Check((bool)db.Invoke(JobWorkflowPlugin.DispatchMessage, request)["WasReplay"] && db.Count("gr_emaildispatch") == 1, "Dispatch replay duplicated delivery");
+                Check(job.GetAttributeValue<OptionSetValue>("gr_status").Value == JobWorkflowPlugin.Staging, "Unconfirmed delivery changed status");
+                dispatch["gr_emailsent"] = true;
+                Check((bool)db.Invoke(JobWorkflowPlugin.DispatchMessage, request)["WasReplay"] && db.Get("gr_job", job.Id).GetAttributeValue<OptionSetValue>("gr_status").Value == JobWorkflowPlugin.WithTechnician, "Confirmed delivery did not update status");
+                db.Invoke(JobWorkflowPlugin.DispatchMessage, request);
+                Check(db.LastWrites == 0 && db.Count("gr_emaildispatch") == 1, "Confirmed-delivery replay was not idempotent");
             });
             Test("legacy Unconfirmed status dispatches as Staging during migration", () => {
                 var db = Fixture(); db.Invoke(JobRegistrationPlugin.RegisterMessage, NewRequest());
                 var job = db.Get("gr_job", Id(1)); job["gr_status"] = new OptionSetValue(122830005);
-                db.Invoke(JobWorkflowPlugin.DispatchMessage, DispatchRequest(job));
-                Check(db.Count("gr_emaildispatch") == 1, "Legacy Staging-compatible Job was rejected");
+                var request = DispatchRequest(job); db.Invoke(JobWorkflowPlugin.DispatchMessage, request);
+                db.Get("gr_emaildispatch", Id(50))["gr_emailsent"] = true;
+                db.Invoke(JobWorkflowPlugin.DispatchMessage, request);
+                Check(db.Count("gr_emaildispatch") == 1 && db.Get("gr_job", job.Id).GetAttributeValue<OptionSetValue>("gr_status").Value == JobWorkflowPlugin.WithTechnician, "Legacy Staging-compatible Job was not confirmed");
+            });
+            Test("confirmed dispatch preserves later operational, inactive and Void state", () => {
+                foreach (int scenario in new[] { 0, 1, 2 }) {
+                    var db = Fixture(); db.Invoke(JobRegistrationPlugin.RegisterMessage, NewRequest());
+                    var job = db.Get("gr_job", Id(1)); var request = DispatchRequest(job); db.Invoke(JobWorkflowPlugin.DispatchMessage, request);
+                    db.Get("gr_emaildispatch", Id(50))["gr_emailsent"] = true;
+                    if (scenario == 0) job["gr_status"] = new OptionSetValue(122830002);
+                    if (scenario == 1) job["statecode"] = new OptionSetValue(1);
+                    if (scenario == 2) job[JobWorkflowPlugin.RegistrationVoid] = true;
+                    db.Invoke(JobWorkflowPlugin.DispatchMessage, request);
+                    Check(job.GetAttributeValue<OptionSetValue>("gr_status").Value != JobWorkflowPlugin.WithTechnician, "Confirmed dispatch overwrote later Job state");
+                }
             });
             Test("initial dispatch rejects stale Jobs, recipient overrides and unrelated inputs", () => {
                 var db = Fixture(); db.Invoke(JobRegistrationPlugin.RegisterMessage, NewRequest());
@@ -339,6 +358,15 @@ namespace ServiceOperations.JobRegistration.Tests
                 Check(db.Count("gr_emaildispatch") == 0, "Failed dispatch survived rollback");
                 db.FailWrite = 0; db.Invoke(JobWorkflowPlugin.DispatchMessage, request);
                 Check(db.Count("gr_emaildispatch") == 1, "Dispatch retry did not save exactly once");
+            });
+            Test("confirmed-delivery status failure keeps the sent dispatch and can retry", () => {
+                var db = Fixture(); db.Invoke(JobRegistrationPlugin.RegisterMessage, NewRequest());
+                var job = db.Get("gr_job", Id(1)); var request = DispatchRequest(job); db.Invoke(JobWorkflowPlugin.DispatchMessage, request);
+                db.Get("gr_emaildispatch", Id(50))["gr_emailsent"] = true; db.FailWrite = 1;
+                Reject(() => db.Invoke(JobWorkflowPlugin.DispatchMessage, request), "SAVE_FAILED");
+                Check(job.GetAttributeValue<OptionSetValue>("gr_status").Value == JobWorkflowPlugin.Staging && db.Count("gr_emaildispatch") == 1, "Failed status confirmation changed delivery evidence");
+                db.FailWrite = 0; db.Invoke(JobWorkflowPlugin.DispatchMessage, request);
+                Check(db.Get("gr_job", job.Id).GetAttributeValue<OptionSetValue>("gr_status").Value == JobWorkflowPlugin.WithTechnician && db.Count("gr_emaildispatch") == 1, "Status confirmation retry was not safe");
             });
             Test("missing transaction, async execution and impersonation fail closed", () => {
                 var db = Fixture();

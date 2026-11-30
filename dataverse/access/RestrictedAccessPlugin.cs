@@ -329,16 +329,23 @@ namespace ServiceOperations.Access
 
         internal static bool IsInitialDispatchChild(IPluginExecutionContext context, Entity target)
         {
-            if (context.MessageName != "Create" || target.LogicalName != "gr_emaildispatch") return false;
             var parent = context.ParentContext;
             for (int depth = 0; parent != null && depth < 8; depth++, parent = parent.ParentContext)
             {
                 if (parent.Stage != 30 || parent.Mode != 0 || !parent.IsInTransaction || parent.InitiatingUserId != context.InitiatingUserId ||
                     parent.MessageName != "gr_QueueInitialJobDispatch") continue;
+                if (context.MessageName == "Update" && target.LogicalName == "gr_job")
+                {
+                    var status = target.GetAttributeValue<OptionSetValue>("gr_status");
+                    return parent.InputParameters.Contains("JobId") && parent.InputParameters["JobId"] is Guid &&
+                        (Guid)parent.InputParameters["JobId"] == target.Id && RegistrationFields(target, new[] { "gr_status" }) &&
+                        target.Contains("gr_status") && status != null && status.Value == 122830000;
+                }
+                if (context.MessageName != "Create" || target.LogicalName != "gr_emaildispatch") return false;
                 var expected = new HashSet<string>(new[] { "gr_name", "gr_recipientemail", "gr_recipientname", "gr_subject", "gr_body", "gr_emailsent", "gr_requestedon", "gr_job", "gr_jobdispatchfingerprint" });
                 var job = target.GetAttributeValue<EntityReference>("gr_job");
                 string fingerprint = target.GetAttributeValue<string>("gr_jobdispatchfingerprint");
-                return target.Attributes.Keys.Count == expected.Count && target.Attributes.Keys.All(expected.Contains) &&
+                return RegistrationFields(target, expected) && expected.All(target.Contains) &&
                     parent.InputParameters.Contains("RequestId") && parent.InputParameters["RequestId"] is Guid && (Guid)parent.InputParameters["RequestId"] == target.Id &&
                     parent.InputParameters.Contains("JobId") && parent.InputParameters["JobId"] is Guid && job != null && job.LogicalName == "gr_job" && job.Id == (Guid)parent.InputParameters["JobId"] &&
                     parent.InputParameters.Contains("RecipientEmail") && String.Equals((parent.InputParameters["RecipientEmail"] as string ?? "").Trim(), target.GetAttributeValue<string>("gr_recipientemail"), StringComparison.OrdinalIgnoreCase) &&
@@ -422,7 +429,8 @@ namespace ServiceOperations.Access
             }
             string nextStatus = target.GetAttributeValue<string>("gr_greentreestatus");
             Require(!current.GetAttributeValue<bool>(marker) || (bool)target[marker], "MARKER_ORDER");
-            Require(Rank(nextStatus) >= Rank(previousStatus), "STATUS_ORDER");
+            Require(Rank(nextStatus) >= Rank(previousStatus) ||
+                (String.Equals(previousStatus, "closed", StringComparison.Ordinal) && String.Equals(nextStatus, "open", StringComparison.Ordinal)), "STATUS_ORDER");
         }
     }
 

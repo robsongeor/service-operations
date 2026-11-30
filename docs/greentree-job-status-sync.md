@@ -32,9 +32,11 @@ saving changes do not move the business-time check. A delayed or failed 7:00am r
 that New Zealand day. It must not run twice after a successful daily check.
 
 Polling must be idempotent and bounded. A retry may repeat the same lookup, but it must not change an
-operational Job status. A missing GreenTree result retains **Not entered**. Status progression is
-`Not entered` to `Open`, `Open` to `Closed`, and `Closed` to `Finalised`; unexpected regressions must
-be reported for review rather than silently rewriting the stored state.
+operational Job status. A missing GreenTree result retains **Not entered**. Normal status progression
+is `Not entered` to `Open`, `Open` to `Closed`, and `Closed` to `Finalised`. GreenTree may deliberately
+reopen invoiced work, so an exact `Closed` to `Open` result is also accepted and restores the Job to
+worklists that exclude GreenTree-closed work. **Finalised** remains terminal; every other regression
+must be reported for review rather than silently rewriting the stored state.
 
 ## Initial full-status backfill
 
@@ -94,7 +96,8 @@ Release in this order:
    read-only first, then attach the exact `greentreerole`, `greentreeuser` and
    `greentreeapplication` tuple with `scripts/configure-greentree-status-guard.ps1`. The guard permits
    this identity to update only the GreenTree marker, factual status and checked timestamp for the
-   five supported tables; it rejects mixed, regressive, inactive, void, future-dated or unrelated
+   five supported tables. It permits the factual `Closed` to `Open` reopening transition while
+   rejecting every transition out of `Finalised`, mixed, inactive, void, future-dated or unrelated
    patches. The TimeCloud identity remains limited to its three confirmation fields.
 5. Deploy the compatible API and application together.
 6. Run the initial full-status backfill to completion and retain its aggregate reconciliation report.
@@ -135,6 +138,8 @@ Before enabling the scheduler, verify a controlled record in each state and conf
 - the Job Book wording is **Not entered**, **Open**, **Closed**, or **Finalised**;
 - a GreenTree update writes only the entry marker and factual GreenTree status;
 - the operational `gr_status` value is unchanged;
+- a controlled GreenTree `Closed` to `Open` transition returns the record to applicable worklists
+  without changing operational status, assignments, evidence or completion data;
 - **Finalised** records generate no further GreenTree lookups;
 - Closed records are not checked more than once per New Zealand day.
 - the full backfill has no unreviewed conflicts or failed/remaining records.
