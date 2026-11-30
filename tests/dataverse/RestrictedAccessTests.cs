@@ -243,11 +243,27 @@ public static class RestrictedAccessTests
             dispatch["gr_subject"] = "Job details"; dispatch["gr_body"] = "<p>Body</p>"; dispatch["gr_emailsent"] = false; dispatch["gr_requestedon"] = DateTime.UtcNow;
             dispatch["gr_job"] = new EntityReference("gr_job", Id); dispatch["gr_jobdispatchfingerprint"] = new string('a', 64);
             if (!RestrictedAccessPlugin.IsInitialDispatchChild(child, dispatch)) throw new Exception("Exact dispatch child was not accepted");
+            dispatch["gr_emaildispatchid"] = Id; dispatch["createdby"] = new EntityReference("systemuser", Id); dispatch["createdon"] = DateTime.UtcNow;
+            dispatch["modifiedby"] = new EntityReference("systemuser", Id); dispatch["modifiedon"] = DateTime.UtcNow; dispatch["modifiedonbehalfby"] = null;
+            dispatch["organizationid"] = new EntityReference("organization", OtherId); dispatch["statecode"] = new OptionSetValue(0); dispatch["statuscode"] = new OptionSetValue(1);
+            dispatch["timezoneruleversionnumber"] = 4; dispatch["utcconversiontimezonecode"] = null;
+            if (!RestrictedAccessPlugin.IsInitialDispatchChild(child, dispatch)) throw new Exception("Platform-enriched dispatch child was not accepted");
             dispatch["gr_jobassignment"] = new EntityReference("gr_jobassignment", Id);
             if (RestrictedAccessPlugin.IsInitialDispatchChild(child, dispatch)) throw new Exception("Assignment override was accepted");
             dispatch.Attributes.Remove("gr_jobassignment"); dispatch["gr_recipientemail"] = "other@example.invalid";
             if (RestrictedAccessPlugin.IsInitialDispatchChild(child, dispatch)) throw new Exception("Recipient override was accepted");
             if (RestrictedAccessPlugin.IsInitialDispatchChild(Context("Create", new ParameterCollection(), null, 20), dispatch)) throw new Exception("Direct dispatch create was accepted");
+            var statusChild = Context("Update", new ParameterCollection(), parent, 20);
+            var status = new Entity("gr_job", Id); status["gr_status"] = new OptionSetValue(122830000);
+            if (!RestrictedAccessPlugin.IsInitialDispatchChild(statusChild, status)) throw new Exception("Confirmed-delivery status child was not accepted");
+            status["gr_jobid"] = Id; status["modifiedby"] = new EntityReference("systemuser", Id); status["modifiedon"] = DateTime.UtcNow; status["modifiedonbehalfby"] = null;
+            status["timezoneruleversionnumber"] = 4; status["utcconversiontimezonecode"] = null;
+            if (!RestrictedAccessPlugin.IsInitialDispatchChild(statusChild, status)) throw new Exception("Platform-enriched confirmed-delivery status child was not accepted");
+            status["gr_description"] = "tampered";
+            if (RestrictedAccessPlugin.IsInitialDispatchChild(statusChild, status)) throw new Exception("Confirmed-delivery status child accepted an unrelated field");
+            status.Attributes.Remove("gr_description"); status["gr_status"] = new OptionSetValue(122830002);
+            if (RestrictedAccessPlugin.IsInitialDispatchChild(statusChild, status)) throw new Exception("Confirmed-delivery status child accepted another status");
+            if (RestrictedAccessPlugin.IsInitialDispatchChild(Context("Update", new ParameterCollection(), null, 20), status)) throw new Exception("Direct confirmed-delivery status update was accepted");
         });
         Console.WriteLine(passed+" restricted-access tests passed (offline; no live security claim).");
     }
@@ -410,7 +426,8 @@ public static class RestrictedAccessTests
                 } else if(columns.Contains("gr_registrationvoid")||columns.Contains("gr_gtentered")||!columns.Contains("gr_entered")) throw new Exception("Ledger GreenTree validation columns are invalid");
             });
             Test(t+" server denies invalid GreenTree status",()=>{var row=GreenTreeTarget(t,"open");row["gr_greentreestatus"]="complete";Denied(()=>GreenTreeStatusWritePolicy.Validate(row,GreenTreeCurrent(t,null)));});
-            Test(t+" server denies GreenTree status regression",()=>Denied(()=>GreenTreeStatusWritePolicy.Validate(GreenTreeTarget(t,"open"),GreenTreeCurrent(t,"closed"))));
+            Test(t+" server permits GreenTree Closed to Open reopening",()=>GreenTreeStatusWritePolicy.Validate(GreenTreeTarget(t,"open"),GreenTreeCurrent(t,"closed")));
+            Test(t+" server keeps GreenTree Finalised terminal",()=>Denied(()=>GreenTreeStatusWritePolicy.Validate(GreenTreeTarget(t,"open"),GreenTreeCurrent(t,"finalised"))));
         }
         Test("server denies GreenTree status without marker",()=>{var row=GreenTreeTarget("gr_job","open");row.Attributes.Remove("gr_gtentered");Denied(()=>GreenTreeStatusWritePolicy.Validate(row,GreenTreeCurrent("gr_job",null)));});
         Test("server denies GreenTree future check time",()=>{var row=GreenTreeTarget("gr_job",null);row["gr_greentreestatuscheckedon"]=DateTime.UtcNow.AddHours(1);Denied(()=>GreenTreeStatusWritePolicy.Validate(row,GreenTreeCurrent("gr_job",null)));});

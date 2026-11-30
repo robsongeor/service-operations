@@ -30,10 +30,11 @@ test.after(async () => { globalThis.window = originalWindow; globalThis.fetch = 
 
 test('gated Admin dispatch queues only through the guarded Custom API', async () => {
     const requests = []
+    let actionCalls = 0
     globalThis.fetch = async (url, options) => {
         requests.push({ url: String(url), method: options?.method ?? 'GET', body: options?.body && JSON.parse(String(options.body)) })
         if (String(url).includes('/gr_jobs(')) return Response.json(job)
-        if (String(url).endsWith('/gr_QueueInitialJobDispatch')) return Response.json({ DispatchId: id(9), WasReplay: false })
+        if (String(url).endsWith('/gr_QueueInitialJobDispatch')) return Response.json({ DispatchId: id(9), WasReplay: actionCalls++ > 0 })
         if (String(url).includes('/gr_emaildispatchs(')) return Response.json({ gr_emailsent: true })
         throw new Error(`Unexpected request ${url}`)
     }
@@ -45,6 +46,8 @@ test('gated Admin dispatch queues only through the guarded Custom API', async ()
     assert.match(action.body.Body, /Safe note/)
     assert.equal(requests.some((request) => request.method === 'POST' && request.url.endsWith('/gr_emaildispatchs')), false)
     await queued.confirmDelivery()
+    assert.equal(actionCalls, 2)
+    assert.equal(requests.some((request) => request.method === 'PATCH'), false)
 })
 
 test('uncertain guarded dispatch retry reuses the same request and rendered body', async () => {
@@ -90,27 +93,24 @@ test('confirmed delivery moves Staging, including the legacy value, to Allocated
     assert.equal(await markJobAllocatedAfterConfirmedDelivery('token', id(1)), false)
 })
 
-test('a confirmed email status failure is retried without queuing another email', async () => {
+test('a confirmed Admin email status failure replays the guarded request without queuing another email', async () => {
     const stagedJob = { ...job, gr_status: 122830001 }
     let dispatchCalls = 0
-    let statusPatchAttempts = 0
     globalThis.fetch = async (url, options = {}) => {
         const method = options.method || 'GET'
         if (String(url).endsWith('/gr_QueueInitialJobDispatch')) {
             dispatchCalls += 1
-            return Response.json({ DispatchId: id(11), WasReplay: false })
+            if (dispatchCalls === 2) return new Response(null, { status: 500 })
+            return Response.json({ DispatchId: id(11), WasReplay: dispatchCalls > 1 })
         }
         if (String(url).includes('/gr_emaildispatchs(')) return Response.json({ gr_emailsent: true })
         if (String(url).includes('/gr_jobs(') && method === 'GET') return Response.json(stagedJob)
-        if (String(url).includes('/gr_jobs(') && method === 'PATCH') {
-            statusPatchAttempts += 1
-            return statusPatchAttempts === 1 ? new Response(null, { status: 500 }) : new Response(null, { status: 204 })
-        }
         throw new Error(`Unexpected request ${url}`)
     }
+    const attempt = { requestId: id(11) }
     const queued = await queuePrimaryJobDispatch('token', stagedJob, draft, {
         hostname: 'app.example.invalid', assignedRecipientOnly: true, verifyCurrentJob: true,
-        dispatchAttempt: { requestId: id(11) },
+        dispatchAttempt: attempt,
     })
     await assert.rejects(queued.confirmDelivery(), (error) => {
         assert.equal(error.name, 'ConfirmedDeliveryStatusError')
@@ -118,9 +118,12 @@ test('a confirmed email status failure is retried without queuing another email'
         assert.match(error.message, /do not resend/)
         return true
     })
-    assert.equal(await markJobAllocatedAfterConfirmedDelivery('token', id(1)), true)
-    assert.equal(dispatchCalls, 1)
-    assert.equal(statusPatchAttempts, 2)
+    const retried = await queuePrimaryJobDispatch('token', stagedJob, draft, {
+        hostname: 'app.example.invalid', assignedRecipientOnly: true, verifyCurrentJob: true,
+        dispatchAttempt: attempt,
+    })
+    await retried.confirmDelivery()
+    assert.equal(dispatchCalls, 4)
 })
 
 test('production unified worklist is server-filtered, bounded and explicitly paged', async () => {

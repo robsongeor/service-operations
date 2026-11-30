@@ -3,6 +3,47 @@
 Reviewed 5 November 2026 against V2 Live and the production-connected V3 Dev environment.
 This page is a current summary, not a release history or blanket live-cloud certification.
 
+## GreenTree reopening — local release validation, 30 November 2026
+
+The status-aware poller and dedicated GreenTree writer guard now agree on the narrow factual
+`Closed` to `Open` transition. `Finalised` remains terminal; inactive and Void records, mixed
+payloads, other identities and unrelated fields remain denied. The update changes only the
+GreenTree entry/status/check timestamp fields, so it does not change operational Job status,
+assignments, technician evidence or completion side effects. A reopened Job becomes eligible for
+the existing worklists that exclude `closed` and `finalised` GreenTree states.
+
+The poller/API suite, all 245 restricted-access policy tests, the complete application test suite
+and the production build pass locally. The compatible API and signed guard deployment plus a
+controlled live `Closed` to `Open` acceptance remain pending.
+
+## Restricted Office Admin dispatch incident — 23 November 2026
+
+Nargiza's real Office Admin acceptance reproduced a `400` from
+`gr_QueueInitialJobDispatch` before any Email Dispatch row committed. Read-only checks verified her
+sole intended Dataverse workflow role and all reviewed Email Dispatch/Job relationship privileges.
+Temporary exception-only tracing then identified the exact denial: Dataverse enriched the guarded
+Email Dispatch Create Target with platform-owned identity, timestamp, owner/state and organization
+fields, while live assembly `1.0.26.0` required an exact nine-business-field count. Tracing was
+returned to Off immediately after the redacted diagnosis.
+
+Assembly `1.0.27.0` now accepts the existing bounded platform-managed field allowlist while
+preserving the exact transactional parent, retained request, Job, assigned recipient, message and
+fingerprint checks and continuing to reject extra business fields/direct creates. The signed
+assembly-only correction was deployed on 23 November with SHA-256
+`e2af3fe2ab8cf1e138d03ca8e6de4a3a963ebad74533d577a2bc95d3daf7e2d1`. Independent verification
+matched the live version/hash, all 29 enabled guards and the unchanged two Office Admin/seven Job
+Book Admin assignments; Nargiza still has only Office Admin and tracing is Off. Nargiza's fresh
+named-user send then queued and delivered successfully, closing the initial-dispatch acceptance
+failure. The live V2 client still attempted a separate direct `gr_status` PATCH after delivery; the
+restricted guard correctly rejected it, leaving the Job in Staging and a `400` in the console.
+
+Local `1.0.28.0` source removes that direct Office Admin PATCH. After the Email Dispatch row records
+`gr_emailsent = true`, the client replays the exact retained `gr_QueueInitialJobDispatch` request.
+The transactional plug-in then changes only Staging/legacy Unconfirmed to With Technician, while
+preserving later operational, inactive and Void states. Direct status writes remain denied. Focused
+offline tests pass; signed packaging, assembly deployment, V2 deployment and named-user acceptance
+remain separately approval-gated.
+
 ## Hosted environment designation — 5 November 2026
 
 [`https://kind-wave-0cdea2200.2.azurestaticapps.net/job-book`](https://kind-wave-0cdea2200.2.azurestaticapps.net/job-book)

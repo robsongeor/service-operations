@@ -45,7 +45,8 @@ test('allocation confirms permanence, all four regions and independent coordinat
     assert.match(html, /permanent regional Job Number/)
     assert.match(html, /Select regional Job Book/)
     assert.match(html, /class="primary" disabled="">Allocate number/)
-    assert.match(html, /does not send an email, enter GreenTree or add the Job to Operational/)
+    assert.match(html, /Job remains in Service Coordination/)
+    assert.match(html, /does not send an email, enter GreenTree or change its operational status/)
     assert.doesNotMatch(html, /Retry same request/)
 })
 test('retained allocation can be retried after refresh even when its number is now visible', () => {

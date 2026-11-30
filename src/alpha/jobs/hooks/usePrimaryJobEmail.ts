@@ -35,10 +35,10 @@ export function usePrimaryJobEmail({ getAccessToken, enabled = true, assignedRec
             }
             const guardedAttempt = assignedRecipientOnly && JOB_WORKFLOW_ENABLED ? retained.attempt : undefined
             const queued = await queuePrimaryJobDispatch(token, job, draft, { hostname: window.location.hostname, assignedRecipientOnly, verifyCurrentJob, dispatchAttempt: guardedAttempt })
-            if (guardedAttempt) dispatchAttempts.current.delete(job.gr_jobid)
             void (async () => {
                 try {
                     await queued.confirmDelivery()
+                    if (guardedAttempt) dispatchAttempts.current.delete(job.gr_jobid)
                     state('sent', 'Job Card email sent.')
                     invalidateJobsCache(token)
                     // A failed display refresh must not relabel confirmed delivery as failed.

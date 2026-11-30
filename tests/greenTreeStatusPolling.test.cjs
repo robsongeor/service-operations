@@ -21,12 +21,12 @@ test('closed daily check waits until 7am in both NZ daylight and standard time',
     assert.equal(_test.statusRefreshDue('closed', '2026-06-18T19:00:00Z', Date.parse('2026-06-19T19:00:00Z')), true)
 })
 
-test('status transitions progress forward and reject regressions', () => {
+test('status transitions follow GreenTree reopening while keeping Finalised terminal', () => {
     assert.equal(_test.transitionAllowed('', 'finalised'), true)
     assert.equal(_test.transitionAllowed('open', 'closed'), true)
     assert.equal(_test.transitionAllowed('open', 'finalised'), true)
     assert.equal(_test.transitionAllowed('closed', 'finalised'), true)
-    assert.equal(_test.transitionAllowed('closed', 'open'), false)
+    assert.equal(_test.transitionAllowed('closed', 'open'), true)
     assert.equal(_test.transitionAllowed('finalised', 'closed'), false)
 })
 
@@ -65,14 +65,17 @@ test('backfill deduplicates Job Numbers, updates every representation and leaves
     assert.equal(patches.some((patch) => Object.hasOwn(patch.body, 'gr_status')), false)
 })
 
-test('scheduled polling excludes fresh and finalised records and quarantines a regression', async () => {
+test('scheduled polling excludes fresh and finalised records and restores a reopened Job', async () => {
     const now = Date.parse('2026-10-19T18:00:00Z')
-    let patches = 0
+    const patches = []
     const result = await pollGreenTreeJobStatuses({
         mode: 'scheduled', now, dataverseOrigin: 'https://example.crm.dynamics.com', authorization: 'Bearer token',
         fetchJob: async () => ({ code: '150003', isClosed: false, isFinalised: false }),
         fetchImpl: async (url, options = {}) => {
-            if (options.method) { patches += 1; return new Response(null, { status: 204 }) }
+            if (options.method) {
+                patches.push({ url: String(url), body: JSON.parse(options.body) })
+                return new Response(null, { status: 204 })
+            }
             const table = /\/api\/data\/v9\.2\/([^?]+)/.exec(String(url))?.[1]
             return Response.json({ value: table === 'gr_jobs' ? [
                 { '@odata.etag': 'W/"1"', gr_jobid: 'job-1', gr_jobnumber: '150003', gr_gtentered: true, gr_greentreestatus: 'closed', gr_greentreestatuscheckedon: '2026-10-18T18:00:00Z' },
@@ -82,8 +85,11 @@ test('scheduled polling excludes fresh and finalised records and quarantines a r
         },
     })
     assert.equal(result.selected, 1)
-    assert.deepEqual(result.conflicts, ['150003'])
-    assert.equal(patches, 0)
+    assert.deepEqual(result.conflicts, [])
+    assert.equal(patches.length, 1)
+    assert.equal(patches[0].body.gr_greentreestatus, 'open')
+    assert.equal(patches[0].body.gr_gtentered, true)
+    assert.equal(Object.hasOwn(patches[0].body, 'gr_status'), false)
 })
 
 test('manual polling forces one exact Job lookup and updates every matching representation', async () => {

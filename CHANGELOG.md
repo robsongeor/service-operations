@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased — GreenTree reopening
+
+- Aligned the status-aware poller and dedicated GreenTree writer guard so an exact factual
+  `Closed` to `Open` transition is accepted across managed Jobs and all four regional ledgers.
+  `Finalised` remains terminal, inactive/Void and unrelated writes remain denied, and operational
+  Job status is never changed. Offline poller, API and 245 guard-policy tests pass; deployment and
+  controlled live acceptance remain pending.
+
+## 2026-11-23 — Restricted Office Admin initial dispatch
+
+- Fixed the restricted initial-dispatch guard so Dataverse-owned Create metadata is validated
+  through the existing bounded platform-field allowlist while all nine dispatch business fields and
+  exact Custom API parent/request/Job/recipient/message bindings remain required.
+- Deployed and verified the signed assembly-only `1.0.27.0` correction with SHA-256
+  `e2af3fe2ab8cf1e138d03ca8e6de4a3a963ebad74533d577a2bc95d3daf7e2d1`; schema, roles,
+  assignments, APIs, steps, feature flags, application code and business records were unchanged.
+- Reverified all 29 enabled workflow guards, secure configuration, the two Office Admin and seven
+  Job Book Admin assignments, Nargiza's exact Office Admin-only role, and plug-in tracing Off.
+  Nargiza's fresh real send then queued and delivered successfully.
+- Added a local `1.0.28.0` follow-up for the residual post-delivery status error. Restricted clients
+  replay the exact guarded request after Email Sent is confirmed; the plug-in alone may move
+  Staging/legacy Unconfirmed to With Technician. Direct status writes remain denied and later
+  operational, inactive or Void state is preserved. Packaging and deployment remain pending.
+
 ## 2026-10-21 — Restricted Equipment location saves
 
 - Re-enabled Mou's online Job Card pilot access at his current Liftrucks address and added Ricardo

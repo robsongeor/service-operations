@@ -52,10 +52,11 @@ export class JobWorkflowError extends Error {
 const GUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i
 const EMPTY_ID = '00000000-0000-0000-0000-000000000000'
 const unknownResult = () => new JobWorkflowError('unknown', 'The change could not be confirmed. Reload the Job and regional entry before trying again.')
+const hasUnsupportedControlCharacter = (value: string) => [...value].some((character) => character.charCodeAt(0) < 32 && !['\t', '\r', '\n'].includes(character))
 const safeServerMessage = (value: unknown) => {
     if (typeof value !== 'string') return ''
     const message = value.replace(/^\[JOB_WORKFLOW_[A-Z_]+\]\s*/, '').trim()
-    return message && message.length <= 500 && !/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(message) ? message : ''
+    return message && message.length <= 500 && !hasUnsupportedControlCharacter(message) ? message : ''
 }
 
 function id(value: string) {
@@ -70,15 +71,13 @@ function version(value: string) {
 function reason(value: string) {
     if (typeof value !== 'string') throw new JobWorkflowError('invalid', 'Enter a Void reason.')
     const result = value.trim()
-    const unsupported = [...result].some((character) => character.charCodeAt(0) < 32 && !['\t', '\r', '\n'].includes(character))
-    if (!result || result.length > 1000 || unsupported) throw new JobWorkflowError('invalid', 'Enter a Void reason of at most 1,000 characters.')
+    if (!result || result.length > 1000 || hasUnsupportedControlCharacter(result)) throw new JobWorkflowError('invalid', 'Enter a Void reason of at most 1,000 characters.')
     return result
 }
 function boundedText(value: string, maximum: number, label: string) {
     if (typeof value !== 'string') throw new JobWorkflowError('invalid', `Enter a valid ${label}.`)
     const result = value.trim()
-    const unsupported = [...result].some((character) => character.charCodeAt(0) < 32 && !['\t', '\r', '\n'].includes(character))
-    if (!result || result.length > maximum || unsupported) throw new JobWorkflowError('invalid', `Enter a valid ${label} of at most ${maximum.toLocaleString()} characters.`)
+    if (!result || result.length > maximum || hasUnsupportedControlCharacter(result)) throw new JobWorkflowError('invalid', `Enter a valid ${label} of at most ${maximum.toLocaleString()} characters.`)
     return result
 }
 function email(value: string) {

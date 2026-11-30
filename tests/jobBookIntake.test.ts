@@ -545,6 +545,9 @@ test('Job Book search downloads no more than 100 records in its first batch', as
     const preferences: string[] = []
     globalThis.fetch = async (input, init) => {
         preferences.push(new Headers(init?.headers).get('Prefer') ?? '')
+        if (String(input).includes('/gr_quotes?')) {
+            return new Response(JSON.stringify({ value: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        }
         const managed = String(input).includes('/gr_jobs?')
         const value = Array.from({ length: 50 }, (_, index) => managed ? {
             gr_jobid: `job-${index}`,
@@ -581,7 +584,7 @@ test('Job Book search downloads no more than 100 records in its first batch', as
         const filters = { search: 'Matching', date: '', mechanic: '', equipment: '', customerSite: '' }
         const batch = await fetchJobBookSearchBatch('token', JOB_BOOKS.auckland, filters)
         assert.equal(batch.recentRecords.length + batch.intakeRecords.length, 100)
-        assert.deepEqual(preferences, ['odata.maxpagesize=50', 'odata.maxpagesize=50'])
+        assert.deepEqual(preferences, ['odata.maxpagesize=50', 'odata.maxpagesize=50', 'odata.maxpagesize=100', 'odata.maxpagesize=100'])
     } finally {
         globalThis.fetch = originalFetch
     }

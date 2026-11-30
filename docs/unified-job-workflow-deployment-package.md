@@ -5,6 +5,20 @@ verified `1.0.24.0` package on 21 October. V2/V3 build unified registration/work
 workflow steps are enabled. Historical status reconciliation, other regional cutovers and optional
 Job Card progress/meter features retain independent gates.
 
+## Office Admin initial-dispatch correction — 23 November 2026
+
+- Deployed and verified signed `ServiceOperations.UnifiedJobWorkflow` `1.0.27.0`, public-key token
+  `0edea2881bb8578c`, SHA-256
+  `e2af3fe2ab8cf1e138d03ca8e6de4a3a963ebad74533d577a2bc95d3daf7e2d1`.
+- The restricted Email Dispatch Create child now accepts only the existing bounded platform-managed
+  field allowlist alongside every required dispatch business field. Exact Custom API parent,
+  retained request, Job, assigned recipient, subject, body and fingerprint checks remain mandatory.
+- Used `UpdateAssembly` only. No schema, roles, assignments, APIs, steps, migration, seeds,
+  application deployment, feature flags or business records were changed.
+- Independent verification matched the live version/hash, preserved secure configuration, all 29
+  enabled workflow steps, two Office Admin and seven Job Book Admin assignments. Nargiza retained
+  only Office Admin and plug-in tracing was Off. Her fresh named-user send remains required.
+
 ## V3 managed-worklist backend deployment — 21 October 2026
 
 - Deployed and verified signed `ServiceOperations.UnifiedJobWorkflow` `1.0.24.0`, public-key token
