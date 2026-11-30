@@ -1,8 +1,8 @@
 # Restricted access guard
 
-**Live in production from 9 October 2026; current live assembly `1.0.27.0`.** The 23 November
-restricted initial-dispatch correction has SHA-256
-`e2af3fe2ab8cf1e138d03ca8e6de4a3a963ebad74533d577a2bc95d3daf7e2d1`.
+**Live in production from 9 October 2026; current live assembly `1.0.28.0`.** The 30 November
+GreenTree reopening and evidence-bound dispatch correction has SHA-256
+`0e0f2293894f1ce7011b2a726090a24cbc3c5e1ec3a3ae1c85be1efb50c00e25`.
 The signed assembly and 14 synchronous PreOperation restricted-access steps are enabled with exact
 secure Dataverse role IDs, required `Before` images and no filtering attributes. The post-deployment
 read-only check also found all 15 number-invariant steps enabled; this pre-existing rollout state was
@@ -27,10 +27,11 @@ reviewed dispatch field, exact Custom API parent/request/job/recipient/message b
 additional business fields. The assembly-only correction was deployed and independently verified
 on 23 November without changing roles, assignments, schema, APIs, records, steps or feature flags.
 A fresh Nargiza send then queued and delivered successfully. The separate browser status PATCH was
-still rejected as designed, leaving a console `400` and the Job in Staging. Local `1.0.28.0` source
+still rejected as designed, leaving a console `400` and the Job in Staging. Live `1.0.28.0` source
 now permits only the exact status child update made by a replay of the retained dispatch API after
 the matching Email Dispatch row reports sent. Direct status writes and unrelated API child fields
-remain denied. Packaging and deployment of this follow-up are pending.
+remain denied. The shared signed assembly is deployed; V3 uses this replay path while V2 remains on
+its unchanged client until separately approved.
 
 The 21 October source updates align the restricted Job correction allowlist with the approved
 mechanic/supplier selector and safely validate Dataverse-owned update metadata. The guard revalidates

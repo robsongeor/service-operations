@@ -3,7 +3,7 @@
 Reviewed 5 November 2026 against V2 Live and the production-connected V3 Dev environment.
 This page is a current summary, not a release history or blanket live-cloud certification.
 
-## GreenTree reopening — local release validation, 30 November 2026
+## GreenTree reopening — V3 release, 30 November 2026
 
 The status-aware poller and dedicated GreenTree writer guard now agree on the narrow factual
 `Closed` to `Open` transition. `Finalised` remains terminal; inactive and Void records, mixed
@@ -13,8 +13,10 @@ assignments, technician evidence or completion side effects. A reopened Job beco
 the existing worklists that exclude `closed` and `finalised` GreenTree states.
 
 The poller/API suite, all 245 restricted-access policy tests, the complete application test suite
-and the production build pass locally. The compatible API and signed guard deployment plus a
-controlled live `Closed` to `Open` acceptance remain pending.
+and the production build pass. Signed assembly `1.0.28.0` was deployed with SHA-256
+`0e0f2293894f1ce7011b2a726090a24cbc3c5e1ec3a3ae1c85be1efb50c00e25`; post-deployment
+verification preserved the secure writer configuration, all 29 enabled workflow steps, two Office
+Admin and seven Job Book Admin assignments. Controlled live `Closed` to `Open` acceptance remains.
 
 ## Restricted Office Admin dispatch incident — 23 November 2026
 
@@ -37,12 +39,12 @@ named-user send then queued and delivered successfully, closing the initial-disp
 failure. The live V2 client still attempted a separate direct `gr_status` PATCH after delivery; the
 restricted guard correctly rejected it, leaving the Job in Staging and a `400` in the console.
 
-Local `1.0.28.0` source removes that direct Office Admin PATCH. After the Email Dispatch row records
+Shared assembly `1.0.28.0` and the V3 client remove that direct Office Admin PATCH. After the Email Dispatch row records
 `gr_emailsent = true`, the client replays the exact retained `gr_QueueInitialJobDispatch` request.
 The transactional plug-in then changes only Staging/legacy Unconfirmed to With Technician, while
-preserving later operational, inactive and Void states. Direct status writes remain denied. Focused
-offline tests pass; signed packaging, assembly deployment, V2 deployment and named-user acceptance
-remain separately approval-gated.
+preserving later operational, inactive and Void states. Direct status writes remain denied. The
+signed assembly is live and reverified; the V2 client remains unchanged, so V2 deployment and fresh
+named-user acceptance remain separately approval-gated.
 
 ## Hosted environment designation — 5 November 2026
 

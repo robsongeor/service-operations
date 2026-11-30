@@ -1,12 +1,16 @@
 # Changelog
 
-## Unreleased — GreenTree reopening
+## 2026-11-30 — V3 GreenTree reopening and coordination refinements
 
 - Aligned the status-aware poller and dedicated GreenTree writer guard so an exact factual
   `Closed` to `Open` transition is accepted across managed Jobs and all four regional ledgers.
   `Finalised` remains terminal, inactive/Void and unrelated writes remain denied, and operational
-  Job status is never changed. Offline poller, API and 245 guard-policy tests pass; deployment and
-  controlled live acceptance remain pending.
+  Job status is never changed. The signed shared guard was deployed as `1.0.28.0` with SHA-256
+  `0e0f2293894f1ce7011b2a726090a24cbc3c5e1ec3a3ae1c85be1efb50c00e25`; all 29 workflow
+  steps and the existing role assignments were reverified. Controlled live acceptance remains.
+- Released the V3 Job Book and Service Coordination refinements: quote visibility, creator detail,
+  denser columns, one-click coordination handoff, immediate worklist refresh and bounded rejection
+  details. V2 application code remains unchanged.
 
 ## 2026-11-23 — Restricted Office Admin initial dispatch
 
@@ -19,10 +23,11 @@
 - Reverified all 29 enabled workflow guards, secure configuration, the two Office Admin and seven
   Job Book Admin assignments, Nargiza's exact Office Admin-only role, and plug-in tracing Off.
   Nargiza's fresh real send then queued and delivered successfully.
-- Added a local `1.0.28.0` follow-up for the residual post-delivery status error. Restricted clients
+- Added the `1.0.28.0` follow-up for the residual post-delivery status error. Restricted clients
   replay the exact guarded request after Email Sent is confirmed; the plug-in alone may move
   Staging/legacy Unconfirmed to With Technician. Direct status writes remain denied and later
-  operational, inactive or Void state is preserved. Packaging and deployment remain pending.
+  operational, inactive or Void state is preserved. The signed shared assembly was deployed and
+  verified on 30 November; V3 uses the replay path while the V2 client remains unchanged.
 
 ## 2026-10-21 — Restricted Equipment location saves
 

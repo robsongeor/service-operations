@@ -1,13 +1,11 @@
 # Unified Job workflow — signing-key custody
 
-Status: primary local key used for the production `1.0.27.0` deployment on 23 November 2026; recovery
+Status: primary local key used for the production `1.0.28.0` deployment on 30 November 2026; recovery
 backup remains required.
 
-Production remains `1.0.27.0` for the Office Admin Email Dispatch Create-enrichment correction. The
-live package has SHA-256
-`e2af3fe2ab8cf1e138d03ca8e6de4a3a963ebad74533d577a2bc95d3daf7e2d1`.
-Local source declares `1.0.28.0` for the pending evidence-bound confirmed-delivery status replay; no
-signed `1.0.28.0` package has been produced or deployed.
+Production is `1.0.28.0` for GreenTree reopening and the evidence-bound confirmed-delivery status
+replay. The live package has SHA-256
+`0e0f2293894f1ce7011b2a726090a24cbc3c5e1ec3a3ae1c85be1efb50c00e25`.
 
 ## Current custody record
 
@@ -16,10 +14,10 @@ signed `1.0.28.0` package has been produced or deployed.
 - Access: George's Windows account and `SYSTEM`, Full Control, inheritance disabled.
 - Generation: 2,048-bit Microsoft Strong Cryptographic Provider signature key, created locally with
   `scripts/new-unified-job-workflow-signing-key.ps1`.
-- Assembly identity: `ServiceOperations.UnifiedJobWorkflow`, version `1.0.27.0`, public key token
+- Assembly identity: `ServiceOperations.UnifiedJobWorkflow`, version `1.0.28.0`, public key token
   `0edea2881bb8578c`.
-- Deployed package: `%LOCALAPPDATA%\ServiceOperations\Packages\ServiceOperations.UnifiedJobWorkflow-1.0.27-20261123-office-dispatch-enrichment-r1`.
-- Assembly SHA-256: `e2af3fe2ab8cf1e138d03ca8e6de4a3a963ebad74533d577a2bc95d3daf7e2d1`.
+- Deployed package: `%LOCALAPPDATA%\ServiceOperations\Packages\ServiceOperations.UnifiedJobWorkflow-1.0.28-20261130-v3-greentree-dispatch-r1`.
+- Assembly SHA-256: `0e0f2293894f1ce7011b2a726090a24cbc3c5e1ec3a3ae1c85be1efb50c00e25`.
 - All earlier packages are superseded for the active assembly.
 - Deployment performed: 14 restricted-access and 15 number-invariant steps live; all 29 verified.
 - Open custody gate: nominate a backup owner, create protected recovery storage and prove recovery with
