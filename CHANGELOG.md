@@ -1,11 +1,13 @@
 # Changelog
 
-## Unreleased — V2 unknown-equipment Service Job hotfix
+## 2026-12-01 — V2 unknown-equipment Service Job hotfix
 
 - Allowed Service Coordination to create a Service Job after **Equipment not known yet** is selected,
   provided Customer, Site, address, Job Type and Service Type are complete.
 - Retained Equipment-programme validation when a known Equipment record is selected, and retained
   the existing authoritative Site/location validation before Dataverse creation.
+- Deployed V2 commit `aa6629f` through GitHub Actions run `46521951260`; the live `/jobs` page and
+  served Job Create drawer bundle were verified after deployment.
 
 ## 2026-10-21 — Restricted Equipment location saves
 
