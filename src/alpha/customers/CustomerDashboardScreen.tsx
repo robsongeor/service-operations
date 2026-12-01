@@ -921,7 +921,7 @@ export default function CustomerDashboardScreen({ readOnly = false }: { readOnly
                 sites={customerSites}
                 isLoading={customerData.quotesLoading}
                 error={customerData.quotesError}
-                readOnly={readOnly}
+                readOnly={readOnly && !access.canEditQuotes}
                 onOpenQuote={(quote) => quoteEditor.openQuote(quote.gr_quoteid)}
             /> : activeTab === 'contacts' ? <section className="customer-contacts-panel" role="tabpanel">
                 <header>

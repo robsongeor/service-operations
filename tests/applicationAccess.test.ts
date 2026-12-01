@@ -90,6 +90,26 @@ test('Full Access takes precedence when Job Card Admin is also assigned', () => 
     assert.equal(access.canEditCustomers, true)
 })
 
+test('Quote Creator is additive to an admitted role without broadening Office Admin access', () => {
+    const options = { enforceAccessControl: true, isDevelopment: false }
+    const office = resolveApplicationAccess(accountWithRoles([
+        APPLICATION_ROLES.JOB_CARD_ADMIN,
+        APPLICATION_ROLES.QUOTE_CREATOR,
+    ]), options)
+    assert.equal(office.mode, 'job-card-admin')
+    assert.equal(office.canViewQuotes, true)
+    assert.equal(office.canEditQuotes, true)
+    assert.equal(office.canManageJobs, false)
+    assert.equal(office.canScheduleJobs, false)
+    assert.equal(office.canEditCustomers, false)
+    assert.equal(office.canEditEquipment, false)
+
+    const quoteOnly = resolveApplicationAccess(accountWithRoles([APPLICATION_ROLES.QUOTE_CREATOR]), options)
+    assert.equal(quoteOnly.mode, 'denied')
+    assert.equal(quoteOnly.canViewQuotes, false)
+    assert.equal(quoteOnly.canEditQuotes, false)
+})
+
 test('only Full Access coordinators can manage Jobs, including development simulation', () => {
     for (const [roles, permitted] of [
         [[APPLICATION_ROLES.FULL_ACCESS], true],
@@ -214,7 +234,7 @@ test('App and Sidebar enforce the Job Card Admin route and presentation boundary
     assert.match(app, /Navigate to="\/job-card-reviews"/)
     for (const route of ['/job-card-reviews', '/job-book', '/quotes', '/equipment', '/customers']) assert.ok(app.includes(`path="${route}"`), route)
     assert.match(sidebar, /access\.mode === 'job-card-admin'/)
-    assert.match(app, /<QuotesScreen[^>]*readOnly/)
+    assert.match(app, /<QuotesScreen[^>]*readOnly=\{!access\.canEditQuotes\}/)
     assert.match(app, /<EquipmentScreen readOnly/)
     assert.match(app, /<CustomerDashboardScreen readOnly/)
     assert.doesNotMatch(app, /allowManagedJobMarkerUpdates/)

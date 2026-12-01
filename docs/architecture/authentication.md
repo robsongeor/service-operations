@@ -31,6 +31,7 @@ historical `ServiceOperations.JobCardAdmin` claim.
 | `ServiceOperations.FullAccess` | full | All management routes; some features have additional server/admin gates |
 | `ServiceOperations.ServiceCoordinator` | service-coordinator | Coordination, scheduling, WOF, Quotes/pricing, reviews, Customers/Equipment/Job Book |
 | `ServiceOperations.JobCardAdmin` | job-card-admin | Office reviews, Job Book, read-only Quotes and restricted master-record workflows |
+| `ServiceOperations.QuoteCreator` | additive | Quote create/edit only for an account already admitted by a management role; does not admit users or grant other management access |
 | `ServiceOperations.JobBookAdmin` | job-book-admin | Job Book, Customers and Equipment with narrow correction/location capabilities |
 | `ServiceOperations.JobBookOnly` | job-book-only | Legacy compatibility, Job Book route only; retirement checks required |
 

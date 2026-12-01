@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-02 — Jess Quote Creator access
+
+- Added the additive `ServiceOperations.QuoteCreator` capability so Jess can create and edit Quotes
+  while retaining the Office Admin route boundary. The capability alone cannot admit a user or grant
+  Job, Customer, Equipment or Pricing administration.
+- Quote authoring is available from both the Quotes register and Customer Quotes tab only when the
+  additive claim is present; other Office Admins remain read-only.
+
 ## 2026-12-01 — V2 unknown-equipment Service Job hotfix
 
 - Allowed Service Coordination to create a Service Job after **Equipment not known yet** is selected,

@@ -120,7 +120,7 @@ function App() {
             <Route path="/job-card-reviews" element={<JobCardReviewsScreen key={`${signedInUser?.storageId}-queue`} />} />
             <Route path="/job-card-reviews/:reviewId" element={<JobCardReviewsScreen key={`${signedInUser?.storageId}-${location.pathname}`} />} />
             <Route path="/job-book" element={<JobBookPrototypeScreen key={signedInUser?.storageId || 'account-pending'} allowManagedJobOpen={false} />} />
-            <Route path="/quotes" element={<QuotesScreen key={signedInUser?.storageId || 'account-pending'} readOnly />} />
+            <Route path="/quotes" element={<QuotesScreen key={signedInUser?.storageId || 'account-pending'} readOnly={!access.canEditQuotes} />} />
             <Route path="/equipment" element={<EquipmentScreen readOnly />} />
             <Route path="/customers" element={<CustomerDashboardScreen readOnly />} />
             <Route path="*" element={<AccessDeniedScreen access={access} user={signedInUser} restrictedRoute />} />
