@@ -19,7 +19,7 @@ L = legacy JobBookOnly. These are navigation boundaries, not server authorizatio
 | `/job-card-reviews`, `/job-card-reviews/:reviewId` | Office review queue/workspace | F/C/O |
 | `/scheduling` | Scheduler | F/C |
 | `/wof` | WOF/REGO | F/C |
-| `/quotes` | Quotes; O read-only | F/C/O |
+| `/quotes` | Quotes; O read-only unless the additive Quote Creator claim is present | F/C/O |
 | `/pricing` | Pricing | F/C |
 | `/staff`, `/mechanics` | Staff; old mechanics URL redirects to Staff | F |
 | `/maintenance-booking` | Maintenance Booking | F |

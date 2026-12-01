@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-02 — Jess Quote Creator access
+
+- Added the additive `ServiceOperations.QuoteCreator` capability so Jess can create and edit Quotes
+  while retaining the Office Admin route boundary. The capability alone cannot admit a user or grant
+  Job, Customer, Equipment or Pricing administration.
+- Quote authoring is available from both the Quotes register and Customer Quotes tab only when the
+  additive claim is present; other Office Admins remain read-only.
+
 ## 2026-11-30 — V3 GreenTree reopening and coordination refinements
 
 - Aligned the status-aware poller and dedicated GreenTree writer guard so an exact factual
