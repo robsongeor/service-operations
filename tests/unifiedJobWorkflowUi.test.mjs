@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 import { readFileSync } from 'node:fs'
 
-let server, Registration, Create, Table, Provider, EquipmentDrawer, detailsPatch
+let server, Registration, Create, Table, Provider, EquipmentDrawer, detailsPatch, changedDetailsPatch
 const originalWindow = globalThis.window
 const originalFetch = globalThis.fetch
 const values = new Map()
@@ -21,7 +21,9 @@ test.before(async () => {
     Create = (await server.ssrLoadModule('/src/alpha/jobs/components/JobCreateDrawer.tsx')).default
     Table = (await server.ssrLoadModule('/src/alpha/jobs/components/JobsTable.tsx')).default
     EquipmentDrawer = (await server.ssrLoadModule('/src/alpha/equipment/components/EquipmentDrawer.tsx')).default
-    detailsPatch = (await server.ssrLoadModule('/src/alpha/equipment/services/equipmentDetailsApi.ts')).equipmentDetailsPatch
+    const equipmentDetails = await server.ssrLoadModule('/src/alpha/equipment/services/equipmentDetailsApi.ts')
+    detailsPatch = equipmentDetails.equipmentDetailsPatch
+    changedDetailsPatch = equipmentDetails.changedEquipmentDetailsPatch
     Provider = (await server.ssrLoadModule('/src/alpha/shared/data/OperationalDataClientProvider.tsx')).OperationalDataClientProvider
 })
 test.after(async () => { globalThis.window = originalWindow; globalThis.fetch = originalFetch; await server?.close() })
@@ -185,4 +187,13 @@ test('Equipment correction payload includes road compliance, excludes unrelated 
     assert.equal(patch.gr_registrationnumber, 'ABC123')
     assert.equal(patch.gr_wofrequired, true)
     assert.throws(() => detailsPatch({ ...input, siteId: 'prototype-site' }), /saved Site/)
+})
+
+test('Equipment correction sends only changed WOF and REGO fields', () => {
+    const siteId = id(92)
+    const input = { fleet: 'FN2346', alternateFleetNumbers: '', make: 'Komatsu', model: 'FD25T-17', serial: '366515', siteId, registrationNumber: 'QHD211', complianceStatus: 122830000, wofRequired: true, currentWofExpiry: '2027-03-08', regoExpiry: '2027-12-17' }
+    const original = { gr_equipmentid: id(91), gr_fleet: 'FN2346', gr_alternatefleetnumbers: null, gr_make: 'Komatsu', gr_model: 'FD25T-17', gr_serial: '366515', gr_registrationnumber: 'QHD211', gr_compliancestatus: 122830000, gr_wofrequired: true, gr_currentwofexpiry: '2026-03-08T00:00:00Z', gr_regoexpiry: '2027-12-17', gr_Site: { gr_siteid: siteId } }
+    assert.deepEqual(changedDetailsPatch(original, input), { gr_currentwofexpiry: '2027-03-08' })
+    assert.deepEqual(changedDetailsPatch({ ...original, gr_registrationnumber: 'OLD123' }, { ...input, registrationNumber: '' }), { gr_registrationnumber: null, gr_currentwofexpiry: '2027-03-08' })
+    assert.deepEqual(changedDetailsPatch({ ...original, gr_currentwofexpiry: '2027-03-08' }, input), {})
 })

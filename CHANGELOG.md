@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-02 — V2 restricted Equipment save repair
+
+- Restricted Equipment edits now PATCH only fields that actually changed. A WOF/REGO correction no
+  longer resubmits the unchanged Site and every descriptive Equipment field.
+- Rejected Equipment saves now include the Dataverse HTTP status and bounded server message so a
+  remaining live-policy failure can be diagnosed instead of appearing as a generic access error.
+
 ## 2026-12-02 — Jess Quote Creator access
 
 - Added the additive `ServiceOperations.QuoteCreator` capability so Jess can create and edit Quotes
