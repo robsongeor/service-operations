@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "status": "local-source-only-not-provisioned",
   "pluginType": "ServiceOperations.JobRegistration.JobRegistrationPlugin",
   "transaction": "synchronous MainOperation; IsInTransaction must be true; initiating caller only",
@@ -16,7 +16,7 @@
       "allowedCustomProcessingStepType": "None",
       "requiredPrivilegeSource": { "table": "gr_jobbookentry", "operation": "Create" },
       "privilegeGate": "Resolve ExecutePrivilegeName from published metadata during approved preflight; require caller regional Create plus Job Create/Write privileges. Never leave ExecutePrivilegeName empty.",
-      "parameters": { "RequestId": "Guid required", "Book": "String required", "Description": "String required, max 4000", "OrderNumber": "String optional, max 100", "SiteId": "Guid required", "EquipmentId": "Guid optional", "EquipmentUnknown": "Boolean required", "ContactId": "Guid optional", "MechanicId": "Guid optional", "ExternalSupplierDetails": "String optional, max 1000" }
+      "parameters": { "RequestId": "Guid required", "Book": "String required", "Description": "String required, max 4000", "JobType": "Integer optional during the legacy-client bridge; required by current clients and limited to Breakdown, Service, Workshop/Prep, Transport or Other", "ServiceType": "Integer optional; required as Checkover, A, B or C when JobType is Service and rejected otherwise", "OrderNumber": "String optional, max 100", "SiteId": "Guid required", "EquipmentId": "Guid optional", "EquipmentUnknown": "Boolean required", "ContactId": "Guid optional", "MechanicId": "Guid optional", "ExternalSupplierDetails": "String optional, max 1000" }
     },
     {
       "name": "gr_AllocateJobBookNumber",
@@ -81,7 +81,7 @@
     "regionalTables": ["gr_jobbookentry", "gr_waikatojobbookentry", "gr_hastingsjobbookentry", "gr_christchurchjobbookentry"],
     "regionalColumns": { "gr_registeredjob": "Optional Lookup to gr_job; independent of historical gr_promotedjob", "gr_registrationfingerprint": "Optional String max 64; canonical SHA-256 replay identity" },
     "regionalChoiceAddition": { "gr_stage": { "label": "Registered", "value": 122830004 } },
-    "requiredExistingMetadata": ["gr_job optimistic concurrency enabled", "optimistic concurrency enabled on each regional ledger", "active unique gr_jobnumber key on gr_job", "active unique gr_jobnumber key on each regional ledger", "regional AutoNumbers configured and approved cutover seeds set", "gr_job.gr_jobtype accepts no value without defaulting to an operational type", "all referenced lookup logical names and caller privileges verified"]
+    "requiredExistingMetadata": ["gr_job optimistic concurrency enabled", "optimistic concurrency enabled on each regional ledger", "active unique gr_jobnumber key on gr_job", "active unique gr_jobnumber key on each regional ledger", "regional AutoNumbers configured and approved cutover seeds set", "gr_job.gr_jobtype contains Breakdown 122830000, Service 122830001, Workshop/Prep 122830002, WOF 122830003, Site Check 122830004, Transport 122830005 and Other 122830006", "gr_job.gr_servicetype contains A 122830000, B 122830001, C 122830002, none 122830003 and Checkover 122830004", "all referenced lookup logical names and caller privileges verified"]
   },
   "invariantPlugin": {
     "type": "ServiceOperations.JobRegistration.JobNumberInvariantPlugin",

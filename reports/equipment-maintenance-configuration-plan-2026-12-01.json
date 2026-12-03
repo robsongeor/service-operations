@@ -1,0 +1,25 @@
+{
+  "mode": "plan",
+  "policy": "reviewed-exact-make-model|active-equipment-only|snapshot-count-checked|preserve-valid-profile|default-missing-profile-standard|reconcile-abc-plans|etag-bound",
+  "sourceWorkbook": "C:\\Users\\George Robson\\Documents\\Github\\service-operations\\outputs\\equipment-model-power-review-confirmed-2026-12-01\\equipment-model-power-review-confirmed-2026-12-01.xlsx",
+  "liveActiveEquipment": 5427,
+  "workbookClassifiedGroups": 1107,
+  "workbookClassifiedEquipment": 5040,
+  "matchedEquipment": 5040,
+  "unclassifiedLiveEquipment": 387,
+  "existingServicePlans": 13177,
+  "equipmentUpdates": 0,
+  "servicePlanUpdates": 0,
+  "servicePlanCreates": 0,
+  "duplicateServicePlanDeletes": 0,
+  "exceptions": [],
+  "planFingerprint": "535badf14589a03ef51b884198fcd0acda0d917346d4d313590b43650907bec2",
+  "mutationsPerformed": false,
+  "applied": null,
+  "operations": {
+    "equipmentUpdates": [],
+    "planUpdates": [],
+    "planCreates": [],
+    "planDeletes": []
+  }
+}

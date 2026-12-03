@@ -81,6 +81,7 @@ export const WOF_INSPECTIONS_QUERY_KEY = ['wof', 'inspections-v1'] as const sati
 /** Shared Quote register plus progressively loaded editor data. */
 export const QUOTES_REGISTER_QUERY_KEY = ['quotes', 'register-v1'] as const satisfies OperationalQueryKey
 export const PRICING_CATALOGUE_QUERY_KEY = ['pricing', 'catalogue-v1'] as const satisfies OperationalQueryKey
+export const SERVICE_PRICING_QUERY_KEY = ['service-pricing', 'families-v1'] as const satisfies OperationalQueryKey
 
 export function focusedQuoteQueryKey(quoteId: string) {
     return ['quote', quoteId.toLowerCase(), 'core-v1'] as const satisfies OperationalQueryKey

@@ -22,9 +22,9 @@ type Props = {
 }
 
 const profileOptions = [
-    { value: MAINTENANCE_PROFILES.HIGH_USAGE, label: 'High Usage' },
+    { value: MAINTENANCE_PROFILES.HIGH_USAGE, label: 'High Usage — half timeframe' },
     { value: MAINTENANCE_PROFILES.STANDARD, label: 'Standard' },
-    { value: MAINTENANCE_PROFILES.LOW_USAGE, label: 'Low Usage' },
+    { value: MAINTENANCE_PROFILES.LOW_USAGE, label: 'Low Usage — double timeframe' },
     { value: MAINTENANCE_PROFILES.CUSTOM, label: 'Custom' },
 ] as const
 

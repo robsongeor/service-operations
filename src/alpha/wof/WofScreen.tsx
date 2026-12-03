@@ -13,7 +13,7 @@ import { isRoadRegistered } from '../equipment/compliance/equipmentCompliance'
 import type { Equipment } from '../jobs/types/equipment.types'
 import { useWof } from './hooks/useWof'
 import type { WofTab } from './types/wof.types'
-import type { WofInspection } from './types/wof.types'
+import { WOF_RESULTS, type WofInspection } from './types/wof.types'
 import { DEFAULT_WOF_PREFERENCES, loadWofPreferences, saveWofPreferences, type WofSortKey } from './types/wofViewState.types'
 import { formatWofDateOnly, getLatestWofInspection, getWofDueStatus, getWofWorkflowStatus, wofCanCreateJob, wofNeedsAdministration, WOF_WORKFLOW_LABELS } from './utils/wofRules'
 import './WofScreen.css'
@@ -21,6 +21,7 @@ import { equipmentIdentifierSearchValues } from '../equipment/identifiers/altern
 import { useEquipmentJobHistory } from '../equipment/hooks/useEquipmentJobHistory'
 import { useOperationalScreenReady } from '../shared/data/OperationalScreenPerformanceContext'
 import { buildWofTableClipboard, copyWofTable } from './utils/wofTableClipboard'
+import { SERVICE_COORDINATION_BRANCH_ENABLED } from '../jobs/domain/serviceCoordinationConfig'
 
 const tabs: { value: WofTab; label: string }[] = [
     { value: 'all', label: 'All' }, { value: 'due-soon', label: 'Due Soon' }, { value: 'expired', label: 'Expired' },
@@ -35,7 +36,7 @@ export default function WofScreen({ accountId }: { accountId: string }) {
         loadWofEditorSupport, loadWofJobCreationSupport,
         searchEquipmentForEditor, searchCustomersForEditor, loadCustomerSitesForEditor,
         loadSiteContactsForEditor, loadEquipmentForEditor,
-        createWof, createWofJob, createWofScheduleOption, updateWof, deleteWof, createCustomer,
+        createWof, createWofJob, markWofJobAssociationIncorrect, addWofJobToServiceCoordination, createWofScheduleOption, updateWof, deleteWof, createCustomer,
         createSite, createContact, createJobEquipment, createEquipment, updateEquipment,
         saveEquipmentMaintenanceHistory, deleteEquipment, clearEquipmentSaveError,
     } = useWof()
@@ -56,6 +57,8 @@ export default function WofScreen({ accountId }: { accountId: string }) {
     const [settingsError, setSettingsError] = useState('')
     const [copyStatus, setCopyStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
     const [deleteMessage, setDeleteMessage] = useState('')
+    const [correctingInspectionId, setCorrectingInspectionId] = useState<string | null>(null)
+    const [managingInspectionId, setManagingInspectionId] = useState<string | null>(null)
     const equipmentJobHistory = useEquipmentJobHistory(editingEquipment?.gr_equipmentid)
 
     const roadRegisteredEquipment = useMemo(() => equipment.filter(isRoadRegistered), [equipment])
@@ -171,6 +174,38 @@ export default function WofScreen({ accountId }: { accountId: string }) {
         }
     }
 
+    const dismissIncorrectWofJob = async (inspection: WofInspection) => {
+        const job = inspection.gr_Job
+        if (!job) return
+        const jobLabel = job.gr_jobnumber || 'this unnumbered Job'
+        if (!window.confirm(`${jobLabel} will remain unchanged. Only its mistaken WOF association will be dismissed so a new WOF Job can be created. Continue?`)) return
+        setCorrectingInspectionId(inspection.gr_wofinspectionid)
+        setDetailLoadError('')
+        try {
+            await markWofJobAssociationIncorrect(inspection.gr_wofinspectionid, job.gr_jobid)
+            setDeleteMessage(`${jobLabel} was left unchanged. A new WOF Job can now be created.`)
+        } catch (caught) {
+            setDetailLoadError(caught instanceof Error ? caught.message : 'The incorrect WOF Job association could not be dismissed.')
+        } finally {
+            setCorrectingInspectionId(null)
+        }
+    }
+
+    const repairServiceCoordinationMembership = async (inspection: WofInspection) => {
+        const job = inspection.gr_Job
+        if (!job) return
+        setManagingInspectionId(inspection.gr_wofinspectionid)
+        setDetailLoadError('')
+        try {
+            await addWofJobToServiceCoordination(inspection.gr_wofinspectionid, job.gr_jobid)
+            setDeleteMessage('The WOF Job is now available in Service Coordination.')
+        } catch (caught) {
+            setDetailLoadError(caught instanceof Error ? caught.message : 'The WOF Job could not be added to Service Coordination.')
+        } finally {
+            setManagingInspectionId(null)
+        }
+    }
+
     const openEquipment = async (equipmentId: string) => {
         setLoadingEquipmentId(equipmentId)
         setDetailLoadError('')
@@ -202,10 +237,12 @@ export default function WofScreen({ accountId }: { accountId: string }) {
         {!loading && !error && <div className="wof-table-wrap"><table><thead><tr><th>Equipment</th><th>REGO</th><th><button type="button" onClick={() => changeSort('customer')}>Customer <JobsTableSortIcon active={preferences.sort.key === 'customer'} direction={preferences.sort.direction} /></button></th><th>Site</th><th><button type="button" onClick={() => changeSort('expiry')}>WOF Expiry <JobsTableSortIcon active={preferences.sort.key === 'expiry'} direction={preferences.sort.direction} /></button></th><th>Workflow Status</th><th>Schedule / Job</th><th>Action</th></tr></thead><tbody>{rows.map(({ equipment: item, inspection, schedule, customer, site, workflow }) => {
             const ready = wofNeedsAdministration(workflow)
             const activeJob = ['job-created', 'scheduled', 'inspection-complete', 'ready-to-issue'].includes(workflow)
+            const needsServiceCoordination = Boolean(inspection?.gr_Job && (inspection.gr_Job.gr_coordinatormanaged !== true
+                || (SERVICE_COORDINATION_BRANCH_ENABLED && inspection.gr_Job.gr_operatingbranch == null)))
             const action = wofCanCreateJob(workflow)
                 ? <button type="button" className="wof-row-action primary" disabled={loadingJobEquipmentId === item.gr_equipmentid} onClick={() => void openWofJobCreate(item)}>{loadingJobEquipmentId === item.gr_equipmentid ? 'Loading…' : 'Create WOF Job'}</button>
                 : activeJob && inspection?.gr_Job
-                    ? <button type="button" className="wof-row-action" onClick={() => setViewingJobId(inspection.gr_Job!.gr_jobid)}>{ready ? 'Open Job' : 'View Job'}</button>
+                    ? <div className="wof-row-actions"><button type="button" className="wof-row-action" onClick={() => setViewingJobId(inspection.gr_Job!.gr_jobid)}>{ready ? 'Open Job' : 'View Job'}</button>{needsServiceCoordination && <button type="button" className="wof-row-action primary" disabled={managingInspectionId === inspection.gr_wofinspectionid} onClick={() => void repairServiceCoordinationMembership(inspection)}>{managingInspectionId === inspection.gr_wofinspectionid ? 'Adding…' : 'Add to Service Coordination'}</button>}{inspection.gr_wofresult === WOF_RESULTS.PLANNED && <button type="button" className="wof-row-action subtle" disabled={correctingInspectionId === inspection.gr_wofinspectionid} onClick={() => void dismissIncorrectWofJob(inspection)}>{correctingInspectionId === inspection.gr_wofinspectionid ? 'Updating…' : 'Not the WOF Job'}</button>}</div>
                     : <button type="button" className="wof-row-action subtle" onClick={() => void openEquipment(item.gr_equipmentid)}>Edit</button>
             return <tr key={item.gr_equipmentid}><td><button type="button" className="wof-equipment-link" aria-label={`Open equipment ${item.gr_fleet || item.gr_serial || 'record'}`} onClick={() => void openEquipment(item.gr_equipmentid)}><strong>{item.gr_fleet || item.gr_serial || 'Unnamed equipment'}</strong><small>{[item.gr_make, item.gr_model, item.gr_serial && `S/N ${item.gr_serial}`].filter(Boolean).join(' · ') || 'No equipment details'}</small></button></td><td>{item.gr_registrationnumber || '—'}</td><td>{customer || 'No customer recorded'}</td><td>{site || 'No site recorded'}</td><td>{formatWofDateOnly(item.gr_currentwofexpiry) || 'No expiry recorded'}</td><td><span className={`wof-workflow ${workflow}`}>{WOF_WORKFLOW_LABELS[workflow]}</span>{workflow === 'scheduled' && schedule?.gr_scheduledate && <small>Scheduled – {formatWofDateOnly(schedule.gr_scheduledate)}</small>}{ready && <button type="button" className="wof-admin-link" onClick={() => inspection && void openInspection(inspection)}>Update inspection and expiry</button>}</td><td><strong>{inspection?.gr_Job?.gr_jobnumber || 'No active Job'}</strong><small>{inspection?.gr_Job ? getJobStatusLabel(inspection.gr_Job.gr_status) : '—'}</small></td><td>{action}</td></tr>
         })}{rows.length === 0 && <tr><td colSpan={8} className="wof-empty">No WOF records match this view.</td></tr>}</tbody></table></div>}

@@ -47,7 +47,9 @@ import type { JobScheduleOptionDraft } from '../jobs/types/jobSchedule.types'
 import { useOperationalQuery } from '../shared/data/useOperationalQuery'
 import { useOperationalRealtimeStatus } from '../shared/realtime/OperationalRealtimeStatusContext'
 import { STAFF_DIRECTORY_QUERY_KEY } from '../shared/data/operationalCollectionKeys'
-import { STANDARD_JOB_TYPE_OPTIONS, type JobType } from '../jobs/types/jobType.types'
+import { JOB_TYPES, STANDARD_JOB_TYPE_OPTIONS, jobRequiresMaintenance, type JobType } from '../jobs/types/jobType.types'
+import { SERVICE_TYPES, SERVICE_TYPE_OPTIONS, type ServiceType } from '../equipment/servicePlans/equipmentServicePlan.types'
+import { parseAlternateFleetNumbers } from '../equipment/identifiers/alternateFleetNumbers'
 import { jobCreationLocationErrors } from '../jobs/domain/jobCreationLocation'
 import { createJobBookIntakeRow, fetchJobBookIntakeRows, fetchJobBookIntakeRow, fetchJobBookSearchBatch, fetchRecentJobBookRows, jobBookIntakeContactLookupIsAvailable, updateJobBookIntakeRow, mapManagedJobBookRow } from './jobBookApi'
 import { isEditableJobBookIntake, jobBookVoidBlockedReason } from './jobBookEntryWorkflow'
@@ -105,6 +107,7 @@ function prepareJobBookRows(intakeRows: JobBookRow[], recentRows: JobBookRow[], 
             const sourceEquipment = equipment.find((item) => item.id.toLowerCase() === row.equipmentId.toLowerCase())
             return {
                 ...row,
+                alternateFleetNumbers: row.alternateFleetNumbers || sourceEquipment?.alternateFleetNumbers || '',
                 make: row.make || sourceEquipment?.make || '',
                 model: row.model || sourceEquipment?.model || '',
             }
@@ -129,7 +132,7 @@ function equipmentIsAccepted(record: Pick<JobBookRow, 'equipmentConfigured' | 'e
 function clearEquipmentContext(row: JobBookRow, customerId = '', customer = ''): JobBookRow {
     return {
         ...row,
-        equipmentId: '', fleet: '', serial: '', make: '', model: '',
+        equipmentId: '', fleet: '', alternateFleetNumbers: '', serial: '', make: '', model: '',
         equipmentConfigured: false, equipmentReviewRequired: false,
         customerId, customer, siteId: '', site: '', contactId: '', contactName: '', address: '',
         addressVerified: false, addressNotFoundConfirmed: false,
@@ -553,10 +556,10 @@ export default function JobBookPrototypeScreen({
         return sourceRows.filter((row) => {
             if (filters.date && row.date !== filters.date) return false
             if (!includes([row.mechanicName], filters.mechanic)) return false
-            if (!includes([row.fleet, row.serial, row.make, row.model], filters.equipment)) return false
+            if (!includes([row.fleet, row.alternateFleetNumbers ?? '', row.serial, row.make, row.model], filters.equipment)) return false
             if (!includes([row.customer, row.site, row.address], filters.customerSite)) return false
             return includes([
-                row.jobNumber, displayDate(row.date), row.mechanicName, row.fleet, row.serial,
+                row.jobNumber, displayDate(row.date), row.mechanicName, row.fleet, row.alternateFleetNumbers, row.serial,
                 row.make, row.model, row.customer, row.site, row.address, row.description, row.customerPo, row.entryStage, row.voidReason,
             ], filters.search)
         })
@@ -709,6 +712,14 @@ export default function JobBookPrototypeScreen({
             setIntakeError('Select Equipment or add the machine details before saving.')
             return
         }
+        if (!draft.jobType) {
+            setIntakeError('Select a job type before saving.')
+            return
+        }
+        if (jobRequiresMaintenance(draft.jobType) && draft.serviceType === SERVICE_TYPES.NONE) {
+            setIntakeError('Select a service type before saving a Service job.')
+            return
+        }
         if (!draft.description.trim()) {
             setIntakeError('Enter a description of the job before saving.')
             return
@@ -742,6 +753,7 @@ export default function JobBookPrototypeScreen({
                 if (!isPersistedEquipmentId(draft.siteId) || (!draft.equipmentReviewRequired && !isPersistedEquipmentId(draft.equipmentId))) throw new Error('Select saved Equipment and Site records. Snapshot-only entries need reconciliation, not another number.')
                 const result = await registration.submit({ kind: 'register', requestId: crypto.randomUUID(), book: selectedJobBookKey,
                     description: draft.description, orderNumber: draft.customerPo, siteId: draft.siteId,
+                    jobType: draft.jobType, serviceType: jobRequiresMaintenance(draft.jobType) ? draft.serviceType : undefined,
                     equipmentId: draft.equipmentId || undefined, equipmentUnknown: draft.equipmentReviewRequired,
                     contactId: draft.contactId || undefined, mechanicId: canAssignInitialTechnician ? draft.mechanicId || undefined : undefined,
                     externalSupplierDetails: EXTERNAL_SUPPLIER_ASSIGNMENT_ENABLED && canAssignInitialTechnician && draft.externalSupplierSelected ? draft.externalSupplierDetails.trim() : undefined })
@@ -1017,7 +1029,7 @@ export default function JobBookPrototypeScreen({
                 <label className="job-book-filter-search"><span>Search all columns</span><input type="search" placeholder="Job number, description, PO, address…" value={filters.search} onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))} /></label>
                 <label><span>Date</span><input type="date" value={filters.date} onChange={(event) => setFilters((current) => ({ ...current, date: event.target.value }))} /></label>
                 <label><span>Mechanic</span><input type="search" list="job-book-filter-mechanics" placeholder="Search mechanic" value={filters.mechanic} onChange={(event) => setFilters((current) => ({ ...current, mechanic: event.target.value }))} /></label>
-                <label><span>Equipment</span><input type="search" placeholder="Fleet, serial, make or model" value={filters.equipment} onChange={(event) => setFilters((current) => ({ ...current, equipment: event.target.value }))} /></label>
+                <label><span>Equipment</span><input type="search" placeholder="Primary or alternate fleet, serial, make or model" value={filters.equipment} onChange={(event) => setFilters((current) => ({ ...current, equipment: event.target.value }))} /></label>
                 <label><span>Customer / Site</span><input type="search" list="job-book-filter-customer-sites" placeholder="Search customer or site" value={filters.customerSite} onChange={(event) => setFilters((current) => ({ ...current, customerSite: event.target.value }))} /></label>
                 <button type="button" disabled={!filtersActive} onClick={() => setFilters(EMPTY_FILTERS)}>Clear filters</button>
                 <datalist id="job-book-filter-mechanics">{mechanicFilterOptions.map((value) => <option key={value} value={value} />)}</datalist>
@@ -1044,6 +1056,10 @@ export default function JobBookPrototypeScreen({
                     const timecloudUploading = timecloudSyncingJobIds.has(row.linkedJobId.toLowerCase())
                     const timecloudLabel = timecloudJobStatusLabel(row.timecloudEntered, timecloudUploading)
                     const managingThisJob = managingJobId === row.linkedJobId
+                    const primaryFleetKey = (row.primaryFleet ?? row.fleet).trim().replace(/\s+/g, ' ').toLocaleLowerCase()
+                    const alternateFleetNumbers = parseAlternateFleetNumbers(row.alternateFleetNumbers)
+                        .filter((value) => value.toLocaleLowerCase() !== primaryFleetKey)
+                    const alternateFleetLabel = alternateFleetNumbers.join(' · ')
                     return <tr key={row.id} className={isVoid ? 'job-book-void-row' : row.equipmentReviewRequired ? 'equipment-unconfigured' : undefined}>
                         <td className="job-number-column"><span className="job-book-number-value"><strong>{row.jobNumber}</strong>{row.hasQuote && <span className="job-book-quote-indicator" title="Quote linked to this Job" aria-label="Quote linked to this Job">Q</span>}{isVoid && <span className="job-book-void-badge">VOID</span>}{row.entryStage === JOB_BOOK_ENTRY_STAGES.PROMOTED && <span className="job-book-managed-indicator" title="Managed Job" aria-label="Managed Job">✓</span>}</span></td>
                         <td className="date-column"><span className="job-book-readonly-date" aria-label="Job creation date">{displayDate(row.date)}</span></td>
@@ -1052,7 +1068,7 @@ export default function JobBookPrototypeScreen({
                             ? canEditIntake
                                 ? <button type="button" className="job-book-unconfigured-link" aria-label={`Edit equipment for Job Book ${row.jobNumber}`} onClick={() => openIntakeEntryEditor(row)}><strong>Equipment not configured</strong><small>Edit entry to set equipment</small></button>
                                 : <span className="job-book-table-value"><strong>Equipment not configured</strong></span>
-                            : <span className="job-book-table-value job-book-equipment-value"><strong>{row.fleet || row.serial || '—'}</strong>{(row.make || row.model) && <small>{[row.make, row.model].filter(Boolean).join(' ')}</small>}</span>}</td>
+                            : <span className="job-book-table-value job-book-equipment-value"><strong>{row.fleet || row.serial || '—'}</strong>{(row.make || row.model) && <small>{[row.make, row.model].filter(Boolean).join(' ')}</small>}{alternateFleetNumbers.length > 0 && <small className="job-book-equipment-alternates" title={`Alternate fleet: ${alternateFleetLabel}`}>Alt: {alternateFleetLabel}</small>}</span>}</td>
                         <td><span className="job-book-table-value job-book-customer-value"><strong>{row.customer || '—'}</strong>{row.site && <small>{row.site}</small>}</span></td>
                         <td><span className="job-book-table-value description">{row.description || '—'}</span>{isVoid && <span className="job-book-void-reason"><strong>Void reason:</strong> {row.voidReason || 'No reason recorded on this historical entry.'}</span>}</td>
                         <td>{row.address
@@ -1261,6 +1277,35 @@ export default function JobBookPrototypeScreen({
             </fieldset>
             <fieldset className="job-book-intake-section" disabled={savingIntake || Boolean(registration.pending)}>
                 <JobDetailsFields
+                    additionalFields={<div className={`job-classification-fields job-edit-field-wide${draft.jobType === JOB_TYPES.SERVICE ? ' has-service-type' : ''}`}>
+                        <label className="job-edit-field">
+                            <span>Job type *</span>
+                            <select value={draft.jobType} onChange={(event) => {
+                                const jobType = event.target.value ? Number(event.target.value) as JobType : ''
+                                setIntakeError('')
+                                setDraft((current) => ({
+                                    ...current,
+                                    jobType,
+                                    serviceType: jobRequiresMaintenance(jobType) ? current.serviceType : SERVICE_TYPES.NONE,
+                                }))
+                            }}>
+                                <option value="">Select job type</option>
+                                {STANDARD_JOB_TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                            </select>
+                            {intakeValidationAttempted && !draft.jobType && <small className="job-edit-field-error" role="alert">Select a job type.</small>}
+                        </label>
+                        {draft.jobType === JOB_TYPES.SERVICE && <label className="job-edit-field">
+                            <span>Service type *</span>
+                            <select value={draft.serviceType} onChange={(event) => {
+                                setIntakeError('')
+                                setDraft((current) => ({ ...current, serviceType: Number(event.target.value) as ServiceType }))
+                            }}>
+                                <option value={SERVICE_TYPES.NONE}>Select service type</option>
+                                {SERVICE_TYPE_OPTIONS.filter((option) => option.value !== SERVICE_TYPES.NONE).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                            </select>
+                            {intakeValidationAttempted && draft.serviceType === SERVICE_TYPES.NONE && <small className="job-edit-field-error" role="alert">Select a service type.</small>}
+                        </label>}
+                    </div>}
                     description={draft.description}
                     descriptionError={intakeValidationAttempted && !draft.description.trim() ? 'Enter a description of the job.' : ''}
                     onDescriptionChange={(description) => { setIntakeError(''); setDraft((current) => ({ ...current, description })) }}

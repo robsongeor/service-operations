@@ -8,7 +8,7 @@ import type { Job } from '../../jobs/types/job.types'
 import { invalidateSharedEquipmentDataCache } from '../services/equipmentDataCache'
 import { calculateNextDueDate, resolveMaintenanceConfiguration } from './maintenanceConfiguration'
 import { shouldAdvanceCurrentHourMeter } from './equipmentUsageForecast'
-import { cascadeServiceHistoryBaselines, recalculateServicePlanDueDates } from './servicePlanCalculations'
+import { recalculateServicePlanDueDates, reconcileServicePlanConfiguration } from './servicePlanCalculations'
 import { fetchAllDataversePages } from '../../shared/dataverse/fetchAllDataversePages.ts'
 import { buildDataverseIdFilterBatches } from '../../shared/dataverse/boundedDataverseFilters.ts'
 import { invalidateOperationalQueries } from '../../shared/data/OperationalDataClient.ts'
@@ -23,6 +23,7 @@ async function ensureSuccess(response: Response, action: string) {
 function invalidateMaintenanceQueries() {
     invalidateOperationalQueries((key) =>
         key[0] === 'customer-dashboard'
+        || key[0] === 'servicing'
         || (key[0] === 'equipment' && key[2] === 'service-plans-v1')
         || key[0] === 'equipment-register'
         || (key[0] === 'equipment' && key[1] === 'operational-list'))
@@ -90,9 +91,9 @@ export type MaintenanceHistoryInput = {
     plans: MaintenanceHistoryPlanInput[]
 }
 
-function calculateHistoryNextDueHours(serviceType: PlannedServiceType, intervalHours: number | null | undefined, lastCompletedHours: number | null | undefined) {
+function calculateHistoryNextDueHours(intervalHours: number, lastCompletedHours: number | null | undefined) {
     if (lastCompletedHours == null) return null
-    return lastCompletedHours + (intervalHours ?? SERVICE_INTERVAL_HOURS[serviceType])
+    return lastCompletedHours + intervalHours
 }
 
 export async function saveEquipmentMaintenanceHistory(
@@ -102,15 +103,13 @@ export async function saveEquipmentMaintenanceHistory(
     existingPlans: EquipmentServicePlan[],
     input: MaintenanceHistoryInput,
 ): Promise<EquipmentServicePlan[]> {
-    await updateEquipmentCurrentHourMeter(token, equipmentId, input.currentHourMeter, input.readingRecordedDate)
+    await updateEquipmentCurrentHourMeter(token, equipmentId, input.currentHourMeter, input.readingRecordedDate, undefined, true)
     const configuration = resolveMaintenanceConfiguration(equipment)
-    const effectivePlanInputs = cascadeServiceHistoryBaselines(input.plans, equipment)
-
-    const nextPlans = await Promise.all(effectivePlanInputs.map(async (planInput) => {
+    const nextPlans = await Promise.all(input.plans.map(async (planInput) => {
         const existingPlan = existingPlans.find((plan) => plan.gr_servicetype === planInput.serviceType)
-        const intervalHours = existingPlan?.gr_intervalhours ?? SERVICE_INTERVAL_HOURS[planInput.serviceType]
-        const nextDueHours = calculateHistoryNextDueHours(planInput.serviceType, intervalHours, planInput.lastCompletedHours)
         const level = configuration.serviceLevels[planInput.serviceType]
+        const intervalHours = level?.hours ?? existingPlan?.gr_intervalhours ?? SERVICE_INTERVAL_HOURS[planInput.serviceType]
+        const nextDueHours = calculateHistoryNextDueHours(intervalHours, planInput.lastCompletedHours)
         const nextDueDate = planInput.lastCompletedDate && level
             ? calculateNextDueDate(planInput.lastCompletedDate, level.timeInterval)
             : null
@@ -181,6 +180,7 @@ export async function updateEquipmentCurrentHourMeter(
     hourMeter: number,
     readingRecordedDate: string,
     authoritativeCurrentRecordedDate?: string | null,
+    allowCorrection = false,
 ) {
     const equipmentUrl = `${API_URL}/gr_equipments(${equipmentId})`
 
@@ -197,7 +197,7 @@ export async function updateEquipmentCurrentHourMeter(
         }
 
         const currentRecordedDate = authoritativeCurrentRecordedDate ?? current.gr_currenthourmeterrecordeddate
-        if (!shouldAdvanceCurrentHourMeter(readingRecordedDate, currentRecordedDate)) {
+        if (!allowCorrection && !shouldAdvanceCurrentHourMeter(readingRecordedDate, currentRecordedDate)) {
             return
         }
         if (current.gr_currenthourmeter === hourMeter
@@ -234,29 +234,41 @@ export async function syncEquipmentServiceProgramme(
     token: string,
     equipment: Equipment,
     existingPlans: EquipmentServicePlan[],
+    options: { createMissing?: boolean } = {},
 ) {
     const configuration = resolveMaintenanceConfiguration(equipment)
-    const activeTypes = new Set(configuration.activeServiceTypes)
     const updates = existingPlans.map(async (plan) => {
-        const shouldBeActive = activeTypes.has(plan.gr_servicetype)
-        if (plan.gr_active === shouldBeActive) return plan
+        const reconciled = reconcileServicePlanConfiguration(plan, equipment)
+        const changed = plan.gr_active !== reconciled.gr_active
+            || plan.gr_intervalhours !== reconciled.gr_intervalhours
+            || plan.gr_nextduehours !== reconciled.gr_nextduehours
+            || plan.gr_nextduedate !== reconciled.gr_nextduedate
+        if (!changed) return plan
         const response = await fetch(`${API_URL}/gr_equipmentserviceplans(${plan.gr_equipmentserviceplanid})`, {
             method: 'PATCH',
             headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify({ gr_active: shouldBeActive }),
+            body: JSON.stringify({
+                gr_active: reconciled.gr_active,
+                gr_intervalhours: reconciled.gr_intervalhours,
+                gr_nextduehours: reconciled.gr_nextduehours ?? null,
+                gr_nextduedate: reconciled.gr_nextduedate ?? null,
+            }),
         })
         await ensureSuccess(response, 'Failed to update service-plan applicability')
-        return { ...plan, gr_active: shouldBeActive }
+        return reconciled
     })
     const existingTypes = new Set(existingPlans.map((plan) => plan.gr_servicetype))
-    for (const serviceType of configuration.activeServiceTypes.filter((type) => !existingTypes.has(type))) {
+    for (const serviceType of options.createMissing === false
+        ? []
+        : configuration.activeServiceTypes.filter((type) => !existingTypes.has(type))) {
         updates.push((async () => {
+            const intervalHours = configuration.serviceLevels[serviceType]!.hours
             const response = await fetch(`${API_URL}/gr_equipmentserviceplans`, {
                 method: 'POST',
                 headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'Content-Type': 'application/json', Prefer: 'return=representation' },
                 body: JSON.stringify({
                     gr_servicetype: serviceType,
-                    gr_intervalhours: SERVICE_INTERVAL_HOURS[serviceType],
+                    gr_intervalhours: intervalHours,
                     gr_active: true,
                     'gr_Equipment@odata.bind': `/gr_equipments(${equipment.gr_equipmentid})`,
                 }),
@@ -266,7 +278,7 @@ export async function syncEquipmentServiceProgramme(
             return {
                 gr_equipmentserviceplanid: created.gr_equipmentserviceplanid,
                 gr_servicetype: serviceType,
-                gr_intervalhours: SERVICE_INTERVAL_HOURS[serviceType],
+                gr_intervalhours: intervalHours,
                 gr_active: true,
                 _gr_equipment_value: equipment.gr_equipmentid,
             }

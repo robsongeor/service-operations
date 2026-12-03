@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Equipment } from '../../jobs/types/equipment.types'
 import type { Customer } from '../../jobs/types/customer.types'
 import type { Job } from '../../jobs/types/job.types'
@@ -39,9 +39,16 @@ import {
     EQUIPMENT_SITE_CHECK_AVAILABILITY_OPTIONS,
     type EquipmentSiteCheckAvailability,
 } from '../types/equipmentSiteCheckAvailability.types'
+import {
+    EQUIPMENT_SERVICING_STATUSES,
+    EQUIPMENT_SERVICING_STATUS_OPTIONS,
+    resolveEquipmentServicingStatus,
+    type EquipmentServicingStatus,
+} from '../types/equipmentServicingStatus'
 import { HOUR_METER_READING_TYPES } from '../hourMeter/hourMeterReading.types'
 import { useOperationalQuery } from '../../shared/data/useOperationalQuery'
 import { focusedEquipmentServicePlansQueryKey } from '../../shared/data/operationalCollectionKeys'
+import type { GreenTreeServiceBaselineSelection } from '../../servicing/greenTreeEquipmentHistoryApi'
 import {
     equipmentIdentifierSearchValues,
     parseAlternateFleetNumbers,
@@ -51,6 +58,7 @@ import '../EquipmentScreen.css'
 
 type SharedProps = {
     detailsOnly?: boolean
+    initialTab?: EquipmentDrawerTab
     customers: Customer[]
     sites: Site[]
     onSearchCustomers?: (query: string, signal?: AbortSignal) => Promise<Customer[]>
@@ -74,6 +82,11 @@ type CreateProps = SharedProps & {
 type EditProps = SharedProps & {
     mode: 'edit'
     equipment: Equipment
+    expandMaintenance?: boolean
+    maintenanceSupplement?: ReactNode
+    maintenanceWorkspace?: boolean
+    historicalHourMeterFallback?: { hours: number; date: string; sourceJobNumber: string } | null
+    historicalServiceBaselineSelection?: GreenTreeServiceBaselineSelection | null
     servicePlans?: EquipmentServicePlan[]
     onLoadServicePlans?: (equipmentId: string, signal?: AbortSignal) => Promise<EquipmentServicePlan[]>
     onSave: (input: EquipmentUpdateInput, resolvedSite?: Site) => Promise<void>
@@ -124,6 +137,8 @@ export default function EquipmentDrawer(props: Props) {
     } = props
     const isCreate = props.mode === 'create'
     const equipment = isCreate ? undefined : props.equipment
+    const historicalHourMeterFallback = props.mode === 'edit' ? props.historicalHourMeterFallback : null
+    const historicalServiceBaselineSelection = props.mode === 'edit' ? props.historicalServiceBaselineSelection : null
     const canCreateRelationships = Boolean(props.onCreateCustomer && props.onCreateSite)
     const initialValues = isCreate ? props.initialValues : undefined
     const [loadedCustomers, setAvailableCustomers] = useState<Customer[]>([])
@@ -168,6 +183,7 @@ export default function EquipmentDrawer(props: Props) {
             ?? initialValues?.maintenanceProfile
             ?? initialSite?.gr_defaultmaintenanceprofile
             ?? MAINTENANCE_PROFILES.STANDARD,
+        servicingStatus: resolveEquipmentServicingStatus(equipment?.gr_servicingstatus ?? initialValues?.servicingStatus),
         ownershipType: equipment?.gr_ownershiptype ?? initialValues?.ownershipType ?? null,
         siteCheckAvailability: equipment?.gr_sitecheckavailability
             ?? initialValues?.siteCheckAvailability
@@ -203,8 +219,17 @@ export default function EquipmentDrawer(props: Props) {
     const manualPasteRef = useRef<HTMLTextAreaElement>(null)
     const equipmentFormRef = useRef<HTMLFormElement>(null)
     const programmeChangeConfirmedRef = useRef(false)
-    const [activeTab, setActiveTab] = useState<EquipmentDrawerTab>('details')
+    const maintenanceDefaultsAppliedRef = useRef('')
+    const historicalHourMeterFallbackAppliedRef = useRef('')
+    const latestHourMeterReadingAppliedRef = useRef('')
+    const historicalServiceBaselineAppliedRef = useRef('')
+    const [activeTab, setActiveTab] = useState<EquipmentDrawerTab>(props.initialTab ?? 'details')
     const [maintenanceDialogOpen, setMaintenanceDialogOpen] = useState(false)
+    const [wideMaintenanceWorkspace, setWideMaintenanceWorkspace] = useState(() =>
+        typeof window !== 'undefined'
+        && typeof window.matchMedia === 'function'
+        && window.matchMedia('(min-width: 1320px)').matches,
+    )
     const [maintenanceForm, setMaintenanceForm] = useState<MaintenanceHistoryForm>(() => ({
         currentHourMeter: String(equipment?.gr_currenthourmeter ?? 0),
         readingRecordedDate: equipment?.gr_currenthourmeterrecordeddate?.slice(0, 10) ?? currentNewZealandDateOnly(),
@@ -220,6 +245,15 @@ export default function EquipmentDrawer(props: Props) {
     const [isComplianceSaving, setIsComplianceSaving] = useState(false)
     const [showProgrammeChangeConfirm, setShowProgrammeChangeConfirm] = useState(false)
     const [editingRelationship, setEditingRelationship] = useState(isCreate)
+
+    useEffect(() => {
+        if (typeof window.matchMedia !== 'function') return undefined
+        const query = window.matchMedia('(min-width: 1320px)')
+        const update = () => setWideMaintenanceWorkspace(query.matches)
+        update()
+        query.addEventListener('change', update)
+        return () => query.removeEventListener('change', update)
+    }, [])
 
     useEffect(() => {
         if (!customerId || !onLoadCustomerSites) {
@@ -275,6 +309,9 @@ export default function EquipmentDrawer(props: Props) {
         : []
     const usageForecast = equipment ? calculateEquipmentUsageForecast(equipment, history) : null
     const latestHourMeterReading = equipment ? resolveLatestHourMeterReading(equipment, history) : null
+    const maintenanceBaselineHourMeterPrefill = historicalHourMeterFallback
+        ? { hours: historicalHourMeterFallback.hours, date: historicalHourMeterFallback.date, source: 'greentree' as const, sourceJobNumber: historicalHourMeterFallback.sourceJobNumber }
+        : latestHourMeterReading
     const selectedSite = sites.find((site) => site.gr_siteid === form.siteId)
         ?? (equipment?.gr_Site?.gr_siteid === form.siteId ? equipment.gr_Site : undefined)
     const selectedCustomer = customers.find((customer) => customer.gr_customerid === customerId)
@@ -305,7 +342,7 @@ export default function EquipmentDrawer(props: Props) {
         : undefined
     const busy = isSaving || isDeleting || isComplianceSaving
     const equipmentName = equipment ? [equipment.gr_fleet, equipment.gr_make, equipment.gr_model].filter(Boolean).join(' - ') || 'this equipment' : ''
-    const plans = isCreate ? [] : resolveEffectiveServicePlans(focusedServicePlans, equipment)
+    const plans = isCreate ? [] : resolveEffectiveServicePlans(focusedServicePlans, equipment, history)
     const maintenanceConfiguration = resolveMaintenanceConfiguration(equipment)
     const tabs: Array<{ id: EquipmentDrawerTab; label: string; count?: number }> = props.detailsOnly ? [
         { id: 'details', label: 'Details' },
@@ -315,26 +352,86 @@ export default function EquipmentDrawer(props: Props) {
         { id: 'history', label: 'Job History', count: props.mode === 'edit' && props.isJobHistoryLoading ? undefined : history.length },
     ]
 
-    const openMaintenanceDialog = () => {
-        if (isCreate) return
-        setMaintenanceForm({
-            currentHourMeter: String(latestHourMeterReading?.hours ?? 0),
-            readingRecordedDate: latestHourMeterReading?.date ?? currentNewZealandDateOnly(),
+    const maintenanceFormDefaults: MaintenanceHistoryForm = (() => {
+        const storedPlan = (serviceType: PlannedServiceType) => focusedServicePlans
+            .find((plan) => plan.gr_servicetype === serviceType)
+        return {
+            currentHourMeter: String(maintenanceBaselineHourMeterPrefill?.hours ?? 0),
+            readingRecordedDate: maintenanceBaselineHourMeterPrefill?.date ?? currentNewZealandDateOnly(),
             plans: {
                 [SERVICE_TYPES.A]: {
-                    lastCompletedDate: plans.find((plan) => plan.gr_servicetype === SERVICE_TYPES.A)?.gr_lastcompleteddate?.slice(0, 10) ?? '',
-                    lastCompletedHours: String(plans.find((plan) => plan.gr_servicetype === SERVICE_TYPES.A)?.gr_lastcompletedhours ?? ''),
+                    lastCompletedDate: storedPlan(SERVICE_TYPES.A)?.gr_lastcompleteddate?.slice(0, 10) ?? '',
+                    lastCompletedHours: String(storedPlan(SERVICE_TYPES.A)?.gr_lastcompletedhours ?? ''),
                 },
                 [SERVICE_TYPES.B]: {
-                    lastCompletedDate: plans.find((plan) => plan.gr_servicetype === SERVICE_TYPES.B)?.gr_lastcompleteddate?.slice(0, 10) ?? '',
-                    lastCompletedHours: String(plans.find((plan) => plan.gr_servicetype === SERVICE_TYPES.B)?.gr_lastcompletedhours ?? ''),
+                    lastCompletedDate: storedPlan(SERVICE_TYPES.B)?.gr_lastcompleteddate?.slice(0, 10) ?? '',
+                    lastCompletedHours: String(storedPlan(SERVICE_TYPES.B)?.gr_lastcompletedhours ?? ''),
                 },
                 [SERVICE_TYPES.C]: {
-                    lastCompletedDate: plans.find((plan) => plan.gr_servicetype === SERVICE_TYPES.C)?.gr_lastcompleteddate?.slice(0, 10) ?? '',
-                    lastCompletedHours: String(plans.find((plan) => plan.gr_servicetype === SERVICE_TYPES.C)?.gr_lastcompletedhours ?? ''),
+                    lastCompletedDate: storedPlan(SERVICE_TYPES.C)?.gr_lastcompleteddate?.slice(0, 10) ?? '',
+                    lastCompletedHours: String(storedPlan(SERVICE_TYPES.C)?.gr_lastcompletedhours ?? ''),
                 },
             },
-        })
+        }
+    })()
+
+    useEffect(() => {
+        if (props.mode !== 'edit' || !props.maintenanceWorkspace || !normalizedEquipmentId) return
+        if (loadServicePlans && servicePlansQuery.data === undefined) return
+        if (maintenanceDefaultsAppliedRef.current === normalizedEquipmentId) return
+        maintenanceDefaultsAppliedRef.current = normalizedEquipmentId
+        setMaintenanceForm(maintenanceFormDefaults)
+        setMaintenanceError('')
+    }, [loadServicePlans, maintenanceFormDefaults, normalizedEquipmentId, props, servicePlansQuery.data])
+
+    useEffect(() => {
+        if (historicalHourMeterFallback || !latestHourMeterReading || !normalizedEquipmentId) return
+        const key = `${normalizedEquipmentId}|${latestHourMeterReading.id}|${latestHourMeterReading.date}|${latestHourMeterReading.hours}`
+        if (latestHourMeterReadingAppliedRef.current === key) return
+        latestHourMeterReadingAppliedRef.current = key
+        setMaintenanceForm((current) => ({
+            ...current,
+            currentHourMeter: String(latestHourMeterReading.hours),
+            readingRecordedDate: latestHourMeterReading.date,
+        }))
+        setMaintenanceError('')
+    }, [historicalHourMeterFallback, latestHourMeterReading, normalizedEquipmentId])
+
+    useEffect(() => {
+        if (!historicalHourMeterFallback || !normalizedEquipmentId) return
+        const fallback = historicalHourMeterFallback
+        const key = `${normalizedEquipmentId}|${fallback.sourceJobNumber}|${fallback.date}|${fallback.hours}`
+        if (historicalHourMeterFallbackAppliedRef.current === key) return
+        historicalHourMeterFallbackAppliedRef.current = key
+        setMaintenanceForm((current) => ({
+            ...current,
+            currentHourMeter: String(fallback.hours),
+            readingRecordedDate: fallback.date,
+        }))
+        setMaintenanceError('')
+    }, [historicalHourMeterFallback, normalizedEquipmentId])
+
+    useEffect(() => {
+        if (!historicalServiceBaselineSelection || !normalizedEquipmentId) return
+        const key = `${normalizedEquipmentId}|${historicalServiceBaselineSelection.requestId}`
+        if (historicalServiceBaselineAppliedRef.current === key) return
+        historicalServiceBaselineAppliedRef.current = key
+        setMaintenanceForm((current) => ({
+            ...current,
+            plans: {
+                ...current.plans,
+                [historicalServiceBaselineSelection.serviceType]: {
+                    lastCompletedDate: historicalServiceBaselineSelection.date,
+                    lastCompletedHours: String(historicalServiceBaselineSelection.hours),
+                },
+            },
+        }))
+        setMaintenanceError('')
+    }, [historicalServiceBaselineSelection, normalizedEquipmentId])
+
+    const openMaintenanceDialog = () => {
+        if (isCreate) return
+        setMaintenanceForm(maintenanceFormDefaults)
         setMaintenanceError('')
         setMaintenanceDialogOpen(true)
     }
@@ -392,7 +489,7 @@ export default function EquipmentDrawer(props: Props) {
 
         try {
             setMaintenanceError('')
-            await props.onSaveMaintenanceHistory(plans, {
+            await props.onSaveMaintenanceHistory(focusedServicePlans, {
                 currentHourMeter,
                 readingRecordedDate: maintenanceForm.readingRecordedDate,
                 plans: nextPlans,
@@ -749,10 +846,36 @@ export default function EquipmentDrawer(props: Props) {
         setRelatedError('')
     }
 
+    const maintenanceSidecarsEnabled = !isCreate
+        && Boolean(props.maintenanceWorkspace)
+        && wideMaintenanceWorkspace
+
+    const maintenanceHistoryFields = <>
+        <p className="edit-form-dialog-context">Use this only for maintenance completed before its Jobs were recorded in this app. Future completed Service Jobs update service history automatically.</p>
+        {historicalServiceBaselineSelection && <p className="equipment-maintenance-job-meter-note">{SERVICE_TYPE_OPTIONS.find((option) => option.value === historicalServiceBaselineSelection.serviceType)?.label} prefilled from GreenTree Job {historicalServiceBaselineSelection.sourceJobNumber}, dated {formatDate(historicalServiceBaselineSelection.date)}, using {historicalServiceBaselineSelection.usedExactSmr ? `${historicalServiceBaselineSelection.hours.toLocaleString('en-NZ')} hours` : '0 hours because no exact SMR was available'}. Review it before saving the baseline.</p>}
+        {historicalHourMeterFallback
+            ? <p className="equipment-maintenance-job-meter-note">Prefilled from the latest dated GreenTree reading: Job {historicalHourMeterFallback.sourceJobNumber}, dated {formatDate(historicalHourMeterFallback.date)}. Review it before saving the baseline.</p>
+            : latestHourMeterReading?.source === 'job' && <p className="equipment-maintenance-job-meter-note">Prefilled from the latest completed Job. Correct the hours below if that Job reading is wrong; its recorded date is retained.</p>}
+        <fieldset className="equipment-maintenance-history-group hour-meter">
+            <legend>Last Known Hour Meter</legend>
+            <label>Hour Meter<input type="number" min="0" value={maintenanceForm.currentHourMeter} onChange={(event) => { setMaintenanceForm((current) => ({ ...current, currentHourMeter: event.target.value })); setMaintenanceError('') }} /></label>
+            <label>Reading recorded date<input type="date" required disabled={!historicalHourMeterFallback && latestHourMeterReading?.source === 'job'} value={maintenanceForm.readingRecordedDate} onChange={(event) => { setMaintenanceForm((current) => ({ ...current, readingRecordedDate: event.target.value })); setMaintenanceError('') }} /></label>
+        </fieldset>
+        {maintenanceConfiguration.activeServiceTypes.map((serviceType) => {
+            const label = SERVICE_TYPE_OPTIONS.find((option) => option.value === serviceType)?.label
+            return <fieldset className="equipment-maintenance-history-group" key={serviceType}>
+                <legend>{label}</legend>
+                <label>Last Completed Date<input type="date" value={maintenanceForm.plans[serviceType].lastCompletedDate} onChange={(event) => updateMaintenancePlanField(serviceType, 'lastCompletedDate', event.target.value)} /></label>
+                <label>Last Completed Hours<input type="number" min="0" value={maintenanceForm.plans[serviceType].lastCompletedHours} onChange={(event) => updateMaintenancePlanField(serviceType, 'lastCompletedHours', event.target.value)} /></label>
+            </fieldset>
+        })}
+    </>
+
     return <>
         <EditDrawerShell
             eyebrow={isCreate ? 'Equipment manager' : 'Equipment workspace'}
             title={isCreate ? 'New Equipment' : equipment?.gr_fleet || 'Equipment details'}
+            className={!isCreate && props.expandMaintenance && activeTab === 'maintenance' ? 'equipment-edit-drawer maintenance-expanded' : 'equipment-edit-drawer'}
             busy={busy}
             onClose={close}
             headerAction={!isCreate && !props.detailsOnly && props.onCreateJob && <button type="button" className="equipment-create-job-button" onClick={() => props.onCreateJob?.(props.equipment)} disabled={busy}>Create Job</button>}
@@ -863,7 +986,7 @@ export default function EquipmentDrawer(props: Props) {
                             {isCreate && <><label>Power Type<select value={form.powerType} onChange={(event) => {
                                 const powerType = Number(event.target.value) as PowerType
                                 setForm((current) => ({ ...current, powerType, serviceProgramme: current.serviceProgramme === SERVICE_PROGRAMMES.CUSTOM ? current.serviceProgramme : powerType === POWER_TYPES.ELECTRIC ? SERVICE_PROGRAMMES.ELECTRIC_STANDARD : SERVICE_PROGRAMMES.ICE_STANDARD }))
-                            }}><option value={POWER_TYPES.ICE}>ICE</option><option value={POWER_TYPES.ELECTRIC}>Electric</option><option value={POWER_TYPES.OTHER_UNKNOWN}>Other / Unknown</option></select></label><label>Service Programme<select value={form.serviceProgramme} onChange={(event) => updateField('serviceProgramme', Number(event.target.value) as ServiceProgramme)}><option value={SERVICE_PROGRAMMES.ICE_STANDARD}>ICE Standard — A/B/C</option><option value={SERVICE_PROGRAMMES.ELECTRIC_STANDARD}>Electric Standard — A/C</option><option value={SERVICE_PROGRAMMES.CUSTOM}>Custom</option></select></label><label>Default Maintenance Profile<select value={form.maintenanceProfile} onChange={(event) => { maintenanceProfileTouched.current = true; updateField('maintenanceProfile', Number(event.target.value) as MaintenanceProfile) }}><option value={MAINTENANCE_PROFILES.HIGH_USAGE}>High Usage</option><option value={MAINTENANCE_PROFILES.STANDARD}>Standard</option><option value={MAINTENANCE_PROFILES.LOW_USAGE}>Low Usage</option><option value={MAINTENANCE_PROFILES.CUSTOM}>Custom</option></select></label></>}
+                            }}><option value={POWER_TYPES.ICE}>ICE</option><option value={POWER_TYPES.ELECTRIC}>Electric</option><option value={POWER_TYPES.OTHER_UNKNOWN}>Other / Unknown</option></select></label><label>Service Programme<select value={form.serviceProgramme} onChange={(event) => updateField('serviceProgramme', Number(event.target.value) as ServiceProgramme)}><option value={SERVICE_PROGRAMMES.ICE_STANDARD}>ICE Standard — A/B/C</option><option value={SERVICE_PROGRAMMES.ELECTRIC_STANDARD}>Electric Standard — A/C</option><option value={SERVICE_PROGRAMMES.CUSTOM}>Custom</option></select></label><label>Default Maintenance Profile<select value={form.maintenanceProfile} onChange={(event) => { maintenanceProfileTouched.current = true; updateField('maintenanceProfile', Number(event.target.value) as MaintenanceProfile) }}><option value={MAINTENANCE_PROFILES.HIGH_USAGE}>High Usage — half timeframe</option><option value={MAINTENANCE_PROFILES.STANDARD}>Standard</option><option value={MAINTENANCE_PROFILES.LOW_USAGE}>Low Usage — double timeframe</option><option value={MAINTENANCE_PROFILES.CUSTOM}>Custom</option></select></label></>}
                             {isCreate && form.serviceProgramme === SERVICE_PROGRAMMES.CUSTOM && <>{([['A', 'customAEnabled'], ['B', 'customBEnabled'], ['C', 'customCEnabled']] as const).map(([label, field]) => <label className="equipment-wof-required" key={field}><input type="checkbox" checked={form[field]} onChange={(event) => updateField(field, event.target.checked)} /> {label} Service enabled</label>)}</>}
                             {isCreate && form.maintenanceProfile === MAINTENANCE_PROFILES.CUSTOM && <>{form.customAEnabled && <label>Custom A interval (days)<input type="number" min="1" value={form.customAIntervalDays} onChange={(event) => updateField('customAIntervalDays', event.target.value)} /></label>}{form.customBEnabled && form.serviceProgramme === SERVICE_PROGRAMMES.CUSTOM && <label>Custom B interval (days)<input type="number" min="1" value={form.customBIntervalDays} onChange={(event) => updateField('customBIntervalDays', event.target.value)} /></label>}{form.customCEnabled && <label>Custom C interval (days)<input type="number" min="1" value={form.customCIntervalDays} onChange={(event) => updateField('customCIntervalDays', event.target.value)} /></label>}</>}
                             {!editingRelationship && <section className="job-equipment-location equipment-relationship-summary" aria-label="Equipment location">
@@ -978,14 +1101,18 @@ export default function EquipmentDrawer(props: Props) {
 
                     {isCreate && parsedSpreadsheetRow && <details className="equipment-spreadsheet-source" open={sourceContextOpen} onToggle={(event) => setSourceContextOpen(event.currentTarget.open)}><summary>Spreadsheet source</summary><dl><div><dt>Job Number</dt><dd>{parsedSpreadsheetRow.jobNumber || '-'}</dd></div><div><dt>Date</dt><dd>{parsedSpreadsheetRow.date || '-'}</dd></div><div><dt>Mechanic</dt><dd>{parsedSpreadsheetRow.mechanic || '-'}</dd></div><div><dt>Description</dt><dd>{parsedSpreadsheetRow.description || '-'}</dd></div><div><dt>Contact details</dt><dd>{parsedSpreadsheetRow.contactDetails || '-'}</dd></div><div><dt>Status</dt><dd>{parsedSpreadsheetRow.status || '-'}</dd></div><div><dt>Comments</dt><dd>{parsedSpreadsheetRow.comments || '-'}</dd></div><div><dt>Order number</dt><dd>{parsedSpreadsheetRow.orderNumber || '-'}</dd></div><div><dt>in so</dt><dd>{parsedSpreadsheetRow.inSo || '-'}</dd></div></dl></details>}
 
-                    {!props.detailsOnly && !isCreate && activeTab === 'maintenance' && <EditDrawerSection title="Maintenance">
+                    {!props.detailsOnly && !isCreate && activeTab === 'maintenance' && <div className={maintenanceSidecarsEnabled ? 'equipment-maintenance-workspace has-sidecars' : 'equipment-maintenance-workspace'}><EditDrawerSection title="Maintenance">
+                        <div className="equipment-servicing-status-field">
+                            <label>Servicing Status<select value={form.servicingStatus ?? EQUIPMENT_SERVICING_STATUSES.NOT_CONFIGURED} onChange={(event) => updateField('servicingStatus', Number(event.target.value) as EquipmentServicingStatus)}>{EQUIPMENT_SERVICING_STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+                            <p>Active servicing appears in the operational servicing queue. Not active remains recorded but is excluded from due-service tracking. Not configured stays in the review queue.</p>
+                        </div>
                         <div className="equipment-form-grid">
                             <label>Power Type<select value={form.powerType} onChange={(event) => {
                                 const powerType = Number(event.target.value) as PowerType
                                 setForm((current) => ({ ...current, powerType, serviceProgramme: current.serviceProgramme === SERVICE_PROGRAMMES.CUSTOM ? current.serviceProgramme : powerType === POWER_TYPES.ELECTRIC ? SERVICE_PROGRAMMES.ELECTRIC_STANDARD : SERVICE_PROGRAMMES.ICE_STANDARD }))
                             }}><option value={POWER_TYPES.ICE}>ICE</option><option value={POWER_TYPES.ELECTRIC}>Electric</option><option value={POWER_TYPES.OTHER_UNKNOWN}>Other / Unknown</option></select></label>
                             <label>Service Programme<select value={form.serviceProgramme} onChange={(event) => updateField('serviceProgramme', Number(event.target.value) as ServiceProgramme)}><option value={SERVICE_PROGRAMMES.ICE_STANDARD}>ICE Standard — A/B/C</option><option value={SERVICE_PROGRAMMES.ELECTRIC_STANDARD}>Electric Standard — A/C</option><option value={SERVICE_PROGRAMMES.CUSTOM}>Custom</option></select></label>
-                            <label>Default Maintenance Profile<select value={form.maintenanceProfile} onChange={(event) => updateField('maintenanceProfile', Number(event.target.value) as MaintenanceProfile)}><option value={MAINTENANCE_PROFILES.HIGH_USAGE}>High Usage</option><option value={MAINTENANCE_PROFILES.STANDARD}>Standard</option><option value={MAINTENANCE_PROFILES.LOW_USAGE}>Low Usage</option><option value={MAINTENANCE_PROFILES.CUSTOM}>Custom</option></select></label>
+                            <label>Default Maintenance Profile<select value={form.maintenanceProfile} onChange={(event) => updateField('maintenanceProfile', Number(event.target.value) as MaintenanceProfile)}><option value={MAINTENANCE_PROFILES.HIGH_USAGE}>High Usage — half timeframe</option><option value={MAINTENANCE_PROFILES.STANDARD}>Standard</option><option value={MAINTENANCE_PROFILES.LOW_USAGE}>Low Usage — double timeframe</option><option value={MAINTENANCE_PROFILES.CUSTOM}>Custom</option></select></label>
                         </div>
                         {form.serviceProgramme === SERVICE_PROGRAMMES.CUSTOM && <div className="equipment-form-grid">{([['A', 'customAEnabled'], ['B', 'customBEnabled'], ['C', 'customCEnabled']] as const).map(([label, field]) => <label className="equipment-wof-required" key={field}><input type="checkbox" checked={form[field]} onChange={(event) => updateField(field, event.target.checked)} /> {label} Service enabled</label>)}</div>}
                         {form.maintenanceProfile === MAINTENANCE_PROFILES.CUSTOM && <div className="equipment-form-grid">
@@ -1063,15 +1190,19 @@ export default function EquipmentDrawer(props: Props) {
                                 const estimatedHourDueDate = projection?.estimatedHourDueDate ?? null
                                 const suggestedService = projection?.suggestedService ?? null
                                 const status = projection?.status ?? null
+                                const deferral = plan?.operationalDeferral
                                 const nextDueLabel = suggestedService ? formatDate(suggestedService.date) : 'Not configured'
                                 const nextServiceBasis = suggestedService?.basis === 'hours'
                                     ? `Projected hours · ${usageForecast?.confidenceScore ?? 0}% confidence`
                                     : suggestedService?.basis === 'both'
                                         ? 'Calendar and projected hours align'
                                         : suggestedService ? `Calendar due ${formatDate(suggestedService.date)}` : 'No due date available'
-                                const nextDueStatus = suggestedService?.isOverdue
+                                const scheduleStatus = suggestedService?.isOverdue
                                     ? `Overdue — book now · ${nextServiceBasis}`
                                     : suggestedService?.isDueToday ? `Due today · ${nextServiceBasis}` : nextServiceBasis
+                                const nextDueStatus = deferral
+                                    ? `Deferred ×${deferral.count} · ${scheduleStatus}`
+                                    : scheduleStatus
                                 const intervalLabel = adjustedInterval?.label ?? formatMaintenanceInterval(serviceLevel.timeInterval)
                                 const intervalBasis = adjustedInterval?.source === 'usage'
                                     ? `Usage estimate · ${usageForecast?.confidenceScore ?? 0}% confidence`
@@ -1082,7 +1213,7 @@ export default function EquipmentDrawer(props: Props) {
                                 return <details className="equipment-service-plan-card" key={serviceType}>
                                     <summary>
                                         <div className="equipment-service-plan-heading">
-                                            <div><strong>{SERVICE_TYPE_OPTIONS.find((option) => option.value === serviceType)?.label}</strong><span className="equipment-service-plan-interval">{intervalLabel}</span></div>
+                                            <div><strong>{SERVICE_TYPE_OPTIONS.find((option) => option.value === serviceType)?.label}</strong><span className="equipment-service-plan-interval">{intervalLabel}</span>{deferral && <span className="equipment-service-plan-deferral">Deferred ×{deferral.count}</span>}</div>
                                             <span className={`equipment-maintenance-status status-${status?.toLowerCase().replace(' ', '-') ?? 'unknown'}`}>{status ?? 'Not Configured'}</span>
                                         </div>
                                         <div className="equipment-service-plan-glance">
@@ -1093,20 +1224,38 @@ export default function EquipmentDrawer(props: Props) {
                                     <div className="equipment-service-plan-details">
                                         <p className="equipment-service-plan-interval-detail">Interval: <strong>{intervalLabel}</strong> <span>{intervalBasis}</span></p>
                                         <dl>
-                                            <div><dt>Due Hour</dt><dd>{plan?.gr_nextduehours ?? '-'}</dd></div>
-                                            <div><dt>Stored Due Date</dt><dd>{plan?.gr_nextduedate ? formatDate(plan.gr_nextduedate) : '-'}</dd></div>
+                                            <div><dt>{deferral ? 'Operational Due Hour' : 'Due Hour'}</dt><dd>{plan?.gr_nextduehours ?? '-'}</dd></div>
+                                            <div><dt>{deferral ? 'Operational Due Date' : 'Stored Due Date'}</dt><dd>{plan?.gr_nextduedate ? formatDate(plan.gr_nextduedate) : '-'}</dd></div>
                                             <div><dt>Hours Remaining</dt><dd>{remaining == null ? '-' : remaining < 0 ? `${Math.abs(remaining)} overdue` : remaining}</dd></div>
                                             <div><dt>Projected Hour Date</dt><dd>{estimatedHourDueDate ? formatDate(estimatedHourDueDate) : '-'}</dd></div>
                                             <div><dt>Last Completed Date</dt><dd>{plan?.gr_lastcompleteddate ? formatDate(plan.gr_lastcompleteddate) : '-'}</dd></div>
                                             <div><dt>Last Completed Hours</dt><dd>{plan?.gr_lastcompletedhours ?? '-'}</dd></div>
                                             <div><dt>Last Completed Job</dt><dd>{plan?.gr_LastCompletedJob?.gr_jobnumber || '-'}</dd></div>
+                                            {deferral && <>
+                                                <div><dt>Technical Due Hour</dt><dd>{deferral.technicalDueHours ?? '-'}</dd></div>
+                                                <div><dt>Technical Due Date</dt><dd>{deferral.technicalDueDate ? formatDate(deferral.technicalDueDate) : '-'}</dd></div>
+                                                <div><dt>Last Deferred By</dt><dd>{SERVICE_TYPE_OPTIONS.find((option) => option.value === deferral.lastDeferredByServiceType)?.label ?? 'Service'}{deferral.lastDeferredJobNumber ? ` · Job ${deferral.lastDeferredJobNumber}` : ''}</dd></div>
+                                            </>}
                                         </dl>
                                     </div>
                                 </details>
                             })}
                             </>}
                         </div>
-                    </EditDrawerSection>}
+                    </EditDrawerSection>
+                        {props.maintenanceSupplement && <aside className={maintenanceSidecarsEnabled ? 'equipment-maintenance-supplement sidecar' : 'equipment-maintenance-supplement'} aria-label="GreenTree equipment history">{props.maintenanceSupplement}</aside>}
+                        {maintenanceSidecarsEnabled && <aside className="equipment-maintenance-baseline-sidecar" aria-label="Set Historical Service Baseline">
+                            <header>
+                                <div><p>Historical setup</p><h3>Set Historical Service Baseline</h3></div>
+                            </header>
+                            <div className="edit-form-dialog-fields equipment-maintenance-baseline-fields">{maintenanceHistoryFields}</div>
+                            {maintenanceError && <p className="edit-confirmation-error" role="alert">{maintenanceError}</p>}
+                            <footer>
+                                <button type="button" onClick={() => { setMaintenanceForm(maintenanceFormDefaults); setMaintenanceError('') }} disabled={busy}>Reset</button>
+                                <button type="button" className="primary" onClick={() => void saveMaintenanceHistory()} disabled={busy}>{isSaving ? 'Saving...' : 'Save baseline'}</button>
+                            </footer>
+                        </aside>}
+                    </div>}
 
                     {!props.detailsOnly && !isCreate && activeTab === 'history' && <EditDrawerSection title="Job History" meta={<span className="equipment-history-count">{props.isJobHistoryLoading ? 'Loading…' : `${history.length} ${history.length === 1 ? 'job' : 'jobs'}`}</span>}>
                         <p className="equipment-history-note">Historical rows use each Job's recorded Site and are not changed when this Equipment moves.</p>
@@ -1189,22 +1338,7 @@ export default function EquipmentDrawer(props: Props) {
             onCancel={() => { if (!busy) setMaintenanceDialogOpen(false) }}
             onSubmit={() => void saveMaintenanceHistory()}
         >
-            <p className="edit-form-dialog-context">Use this only for maintenance completed before its Jobs were recorded in this app. Future completed Service Jobs update service history automatically.</p>
-            {latestHourMeterReading?.source === 'job'
-                ? <p className="equipment-maintenance-job-meter-note">The Last Known Hour Meter comes from the latest completed Job and is not replaced by this historical baseline.</p>
-                : <fieldset className="equipment-maintenance-history-group hour-meter">
-                <legend>Last Known Hour Meter</legend>
-                <label>Fallback Hour Meter<input type="number" min="0" value={maintenanceForm.currentHourMeter} onChange={(event) => { setMaintenanceForm((current) => ({ ...current, currentHourMeter: event.target.value })); setMaintenanceError('') }} /></label>
-                <label>Reading recorded date<input type="date" required value={maintenanceForm.readingRecordedDate} onChange={(event) => { setMaintenanceForm((current) => ({ ...current, readingRecordedDate: event.target.value })); setMaintenanceError('') }} /></label>
-                </fieldset>}
-            {maintenanceConfiguration.activeServiceTypes.map((serviceType) => {
-                const label = SERVICE_TYPE_OPTIONS.find((option) => option.value === serviceType)?.label
-                return <fieldset className="equipment-maintenance-history-group" key={serviceType}>
-                    <legend>{label}</legend>
-                    <label>Last Completed Date<input type="date" value={maintenanceForm.plans[serviceType].lastCompletedDate} onChange={(event) => updateMaintenancePlanField(serviceType, 'lastCompletedDate', event.target.value)} /></label>
-                    <label>Last Completed Hours<input type="number" min="0" value={maintenanceForm.plans[serviceType].lastCompletedHours} onChange={(event) => updateMaintenancePlanField(serviceType, 'lastCompletedHours', event.target.value)} /></label>
-                </fieldset>
-            })}
+            {maintenanceHistoryFields}
         </EditDrawerFormDialog>}
     </>
 }

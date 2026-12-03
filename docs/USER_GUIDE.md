@@ -28,15 +28,16 @@ The technical [release checklist](../RELEASE_READINESS.md) tracks these blockers
 6. [Equipment](#equipment)
 7. [Equipment Map](#equipment-map)
 8. [WOF](#wof)
-9. [Jobs](#jobs)
-10. [Scheduling](#scheduling)
-11. [Site Checks](#site-checks)
-12. [Quotes and Pricing](#quotes-and-pricing)
-13. [Chargeable Invoices](#chargeable-invoices)
-14. [Technician job-card link](#technician-job-card-link)
-15. [Detailed screen reference](#detailed-screen-reference)
-16. [Common end-to-end tasks](#common-end-to-end-tasks)
-17. [Help and troubleshooting](#help-and-troubleshooting)
+9. [Servicing](#servicing)
+10. [Jobs](#jobs)
+11. [Scheduling](#scheduling)
+12. [Site Checks](#site-checks)
+13. [Quotes and Pricing](#quotes-and-pricing)
+14. [Chargeable Invoices](#chargeable-invoices)
+15. [Technician job-card link](#technician-job-card-link)
+16. [Detailed screen reference](#detailed-screen-reference)
+17. [Common end-to-end tasks](#common-end-to-end-tasks)
+18. [Help and troubleshooting](#help-and-troubleshooting)
 
 ## Getting started
 
@@ -92,7 +93,7 @@ Open **Customers** to work from the customer view. This is the best place to see
 1. Open **Customers**.
 2. Start typing the customer name in the search box.
 3. Select the customer from the results.
-4. Use the page tabs to move between its sites, contacts, jobs, quotes and information.
+4. Use the page tabs to move between its sites, servicing equipment, contacts, jobs, quotes and information.
 
 The app normally remembers the customer you were last viewing during your signed-in session.
 
@@ -133,6 +134,19 @@ Open the settings button beside a site to manage:
 - Site Check schedule and equipment scope.
 
 When you set a default maintenance profile, new equipment at the site can inherit it. Applying a new default to existing equipment should be done carefully, as it changes several machine records.
+
+### Add customer equipment to servicing
+
+1. Open the Customer and select **Servicing**.
+2. Search or filter by Site, ownership and current Servicing Status.
+3. Select individual machines or **Select all filtered**.
+4. Select **Add to servicing** and confirm once.
+
+The table shows ownership, last known hour meter, next service and maintenance status before you
+activate the machines. Missing history does not block activation. An active machine that cannot yet
+be scheduled shows **Schedule unavailable**, **Needs setup** and an amber warning with the missing
+information. Use **Mark not active** for machines Liftrucks does not service, or **Return to not
+configured** when the decision still needs review. These actions change only Servicing Status.
 
 ## Staff
 
@@ -203,6 +217,47 @@ The table brings together equipment, registration number, customer, site, WOF ex
 Use the page **Settings** button to choose how many days before expiry count as "due soon". The same
 dialog can copy all Due Soon and Expired WOFs as a formatted table for an email. The copied list is
 not limited by the active tab or search and includes any linked Job Number.
+
+## Servicing
+
+Open **Servicing** to see upcoming maintenance across Equipment. The register has Active Servicing,
+Due Soon, Overdue, In Progress, Setup Required, Not Active and Not Configured views. Use **Setup
+Required** to work through active machines whose maintenance programme or service plans are not yet
+complete. Search by fleet or serial number, make/model, customer, site or active Job number.
+
+Each row combines the latest valid Job-backed hour reading with the Equipment service programme and
+completed A/B/C Service Jobs. **Open Job** continues existing work. **Create A/B/C Service Job**
+opens the normal Job drawer with Equipment, Job Type and Service Type already selected; check the
+description, technician and schedule before saving. If more than one service level is Due or
+Overdue, this action selects the largest service that is due: C before B before A. Select the
+Equipment name, or **Configure** when
+the service programme or plan is missing, to open the full Equipment panel over the Servicing page.
+It opens directly on Maintenance; Details and Job History remain available without leaving the
+register or clearing the current view. Creating a Job does not rewrite maintenance history or plan
+baselines.
+
+The **Status** column separates the two service limits. **Hours** is green until the machine reaches
+its due-hour threshold and red once due or overdue. **Date** does the same for the calendar due date.
+A grey indicator means that limit is unavailable. Either limit can make the service overdue, so a
+machine can correctly show green Hours and red Date.
+
+### Create several Service Jobs
+
+1. Select the ready machines in the Servicing table, or use **Select all shown ready machines**.
+2. Check the displayed zone. It comes from your configured Service Coordination home branch; it is
+   Auckland for George and is not guessed from the Site address.
+3. Select **Create Service Jobs**, review the confirmation and create the batch.
+
+The app creates all selected Jobs together as unnumbered Staging Service Jobs. Only Due Soon, Due
+or Overdue rows are eligible. They appear under
+**Service coordination → Service** in the displayed zone and retain each machine's recommended
+A/B/C level. A machine cannot be selected if it already has an active Service Job, needs maintenance
+setup or has no Site. If any Job fails, none of the batch is created.
+
+Use **Allocate** beside an unnumbered Job in Service Coordination when it needs a permanent Job
+Number. The allocation form shows four regional buttons for Auckland, Waikato, Hastings and
+Christchurch, with the Job's matching operating region selected by default. Allocation remains a
+separate confirmation and does not happen during bulk creation.
 
 ## Jobs
 
@@ -277,7 +332,7 @@ Always save your changes before closing the panel.
 4. Enter the meter reading shown on the machine when requested.
 5. Confirm completion.
 
-The app checks the job type and equipment before completion. For example, equipment-linked work requires a whole-number hour-meter reading that is not lower than the stored reading. Service jobs can also update maintenance history and service plans. WOF jobs collect the new expiry alongside the completion information.
+The app checks the job type and equipment before completion. For example, equipment-linked work requires a whole-number hour-meter reading that is not lower than the stored reading. Completed A/B/C Service Jobs become maintenance history without rewriting service-plan baselines. WOF jobs collect the new expiry alongside the completion information.
 
 ## Scheduling
 
@@ -358,6 +413,10 @@ Open an existing quote to update its details, lines or status. Delete a quote on
 
 Open **Pricing** to maintain the standard items used in quotes. Add or edit items, descriptions and prices so quote writers can select consistent information.
 
+Open **Servicing pricing** to build packaged services for groups of machines that use the same
+parts, fluids, consumables and labour. This is a separate setup screen; it does not create a customer
+quote by itself.
+
 Price changes affect future use of that item. Check the amount and description carefully before saving.
 
 ## Chargeable Invoices
@@ -411,6 +470,7 @@ This section is the detailed reference for the controls people see in the app. I
 | Customer search | A customer search field and result list. | Type a customer name. Select a result to make it the current customer. |
 | Customer header | The selected customer's name and actions. | Use it to edit customer information or create a new customer where your access allows it. |
 | Sites tab | One section for each customer site. | This is the main working view: open equipment, create jobs, use site settings, transfer equipment or open Site Check details. |
+| Servicing tab | All Equipment currently assigned to the Customer, with ownership, hours, next service and maintenance status. | Filter and select machines, then confirm Add to servicing, Mark not active or Return to not configured. Amber warnings identify missing scheduling evidence without blocking activation. |
 | Contacts tab | Contacts and the sites they belong to. | Check phone and email details before dispatching work or preparing PO correspondence. |
 | Open Jobs tab | Jobs belonging to the customer. | Open a job to update it; the drawer now opens with refreshed job, site, and equipment data. |
 | Quotes tab | Quotes related to the customer. | Open an existing quote or create a new quote for this customer's work. |
@@ -482,7 +542,15 @@ Road-compliance fields are for machinery that needs them. Keep registration numb
 
 #### Equipment panel: Maintenance tab
 
-The Maintenance tab is for service planning. It can show the current hour meter, recorded date, power type, service programme, maintenance profile, service-plan status and next-service information.
+The Maintenance tab is for service planning. It can show the Servicing Status, current hour meter, recorded date, power type, service programme, maintenance profile, service-plan status and next-service information.
+
+Set **Servicing Status** before relying on the Servicing register:
+
+- **Not configured** — the starting state for every machine; keep it in the review queue.
+- **Active servicing** — include the machine in active, due-soon, overdue and in-progress servicing views.
+- **Not active** — retain its plans and history but exclude it from due-service tracking.
+
+Service history or existing plans never activate servicing automatically.
 
 Use it when:
 
@@ -491,7 +559,25 @@ Use it when:
 - Correcting maintenance configuration after an approved review.
 - Recording or reviewing a maintenance-history update.
 
+The historical baseline dialog keeps each service level independent. Enter the actual completion
+date and hours for A, B and C where known; saving one level does not copy another level's date or
+hours into it. The maintenance forecast still understands that a B Service satisfies A and B, and a
+C Service satisfies A, B and C.
+
 The settings work together. For example, power type and service programme decide which service-plan levels are relevant. If a completion form says maintenance setup is required, complete that setup before trying again.
+
+Standard maintenance intervals are:
+
+| Programme | A Service | B Service | C Service |
+| --- | --- | --- | --- |
+| ICE Standard | 250 hours or 6 months | 1,000 hours or 2 years | 2,000 hours or 4 years |
+| Electric Standard | 500 hours or 6 months | Not used | 3,000 hours or 3 years |
+
+The **High Usage** profile halves only the calendar timeframe. **Low Usage** doubles only the
+calendar timeframe. Hour thresholds stay the same, so whichever applicable hour or calendar limit
+is reached first makes the service due; a low-usage forecast cannot extend a service past its selected
+calendar profile. Choose **Custom** only when an approved machine-specific
+calendar interval is required.
 
 #### Equipment panel: History tab
 
@@ -607,11 +693,11 @@ Completion is more than a label change. The app shows a confirmation because it 
 | Job type | Completion can update |
 | --- | --- |
 | Standard equipment job | Job completion date, job hour meter, equipment's current hour meter and job status. |
-| Service job | The standard changes plus service history, maintenance schedule and next-service timing. |
+| Service job | The standard Job completion fields; its saved A/B/C classification, completion date and hours become maintenance history used by the Servicing register. |
 | WOF job | Job completion date, WOF inspection history, equipment current WOF expiry, current hour meter and job status. |
 | Site Check job | Operational job progress, which contributes to the Site Check occurrence's progress. |
 
-If the completion prompt says the meter is invalid, read the message and use the actual machine reading. If it says maintenance setup is missing, configure the power type, service programme, maintenance profile and required service levels in the completion panel, save that setup, then finish the job.
+If the completion prompt says the meter is invalid, read the message and use the actual machine reading. Configure power type, service programme and maintenance profile from Equipment before relying on due-date projections.
 
 ### Scheduling screen: detailed use
 
@@ -701,6 +787,12 @@ Each line has a catalogue item (optional), description, category, quantity, unit
 
 Use **+ Add line** for another item. Use the remove action on a line only after checking it is not required. The totals area calculates subtotal, GST and total. Adjust the GST rate only when appropriate for the quote.
 
+Use **+ Add packaged service** when the quote is for a configured servicing package. Select the
+service family and level, check the applicable models, coverage, exclusions and package price, then
+select **Add package to quote**. The editor adds one Service line with quantity 1. You can adjust its
+wording or price for this customer without changing the master service family. Parts, labour hours,
+component prices and package discounts are not copied into the customer-facing quote.
+
 The Notes area is for customer-facing or internal quote notes. Keep notes clear because they can be included in output documents.
 
 #### Quote editor: output actions
@@ -730,6 +822,34 @@ The Pricing screen is the catalogue behind quote lines. It makes repeated quote 
 | Charge GST | Decides the default GST setting when the item is selected. |
 
 Changing a pricing item does not silently change already saved quote lines. Review standard price changes before saving so future quotes are correct.
+
+Use the **Category** filter to work with one group at a time. Catalogue choices in Quotes and
+Servicing pricing are grouped under the same headings, including Labour, Parts, Fluids,
+Consumables, Service, Travel and Other.
+
+### Servicing pricing screen: detailed use
+
+The Servicing pricing screen turns catalogue items into reusable service packages. The family list
+on the left lets you move between equipment groups such as `Komatsu FG18–30`, `Bendi B315–320`, or
+an electric counterbalance range.
+
+1. Select **New family**, enter the family name, and add every model or equipment group it covers.
+2. Add the service levels that apply to that family. Names are flexible: use A, B and C, Checkover,
+   500h and 2000h, or another service used by the business.
+3. When a larger service includes smaller services, select those levels under **Includes other
+   levels**. For example, C can inherit A and B without inheriting Checkover.
+4. Add catalogue items for the selected level and set the required quantity and service-specific
+   description. The category, unit, GST setting and current unit price come from Pricing.
+5. Enter customer-facing coverage and exclusions. Do not put internal labour-hour explanations in
+   this wording.
+6. Choose the package-price method: calculated catalogue total, fixed package price, or a percentage
+   discount from the calculated total.
+7. Check the quotation-line preview, then select **Save family**.
+
+Inherited items are shown but locked in the receiving level. Edit them in the level where they were
+originally added. The screen prevents circular inheritance. Updating a Pricing catalogue price
+updates the current package calculation; it does not change a service package already copied into a
+saved customer quote.
 
 ### Chargeable Invoices screen: detailed use
 

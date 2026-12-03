@@ -16,6 +16,20 @@ The displayed values are exactly:
 
 When GreenTree returns both closed and finalised flags, **Finalised** takes precedence.
 
+## Server-side connection settings
+
+Every GreenTree request uses the same backend-only Azure Function application settings:
+
+- `LIFTTRUCKS_API_ORIGIN` (optional; defaults to the approved HTTPS webview origin);
+- `LIFTTRUCKS_API_USERNAME`;
+- `LIFTTRUCKS_API_PASSWORD`; and
+- `LIFTTRUCKS_API_KEY`.
+
+The browser must never receive these values. Production and local proxies fail closed when any
+required credential is absent; there is no source-controlled API-key fallback. The Job Book status
+lookup, scheduled reconciliation and owner-only Equipment maintenance lookup must reuse this single
+server-side configuration.
+
 ## Polling policy
 
 The scheduler wakes every 15 minutes, but only records due under this policy may be checked:

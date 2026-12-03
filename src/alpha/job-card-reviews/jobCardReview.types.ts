@@ -47,6 +47,7 @@ export type JobCardReviewSummary = {
     officeActivities: JobCardOfficeActivity[]
     officeCorrections?: JobCardOfficeActivity[]
     isTerminal: boolean
+    operationalStatusWarning?: string
 }
 
 export type JobCardOfficeStatus = 'pending' | 'inReview' | 'needsClarification' | 'onHold' | 'processedInGreenTree' | 'noInvoiceRequired' | 'legacyReviewed'
@@ -102,5 +103,3 @@ export type JobCardReview = JobCardReviewSummary & {
     reviewedOn?: string
     reviewedByUserId?: string
 }
-
-export type JobCardMeterApprovalInput = { confirmed: boolean; hours: number; recordedDate: string; exceptionReason?: string }

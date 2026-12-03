@@ -10,6 +10,7 @@ import {
     focusedQuoteQueryKey,
     PRICING_CATALOGUE_QUERY_KEY,
     QUOTES_REGISTER_QUERY_KEY,
+    SERVICE_PRICING_QUERY_KEY,
     STAFF_DIRECTORY_QUERY_KEY,
 } from '../../shared/data/operationalCollectionKeys'
 import { fetchPricingItems } from '../services/pricingApi'
@@ -30,6 +31,8 @@ import {
 import type { PricingItem } from '../types/pricing.types'
 import type { Quote, QuoteInput, QuoteJob, QuoteLine } from '../types/quote.types'
 import { acquireDataverseAccessToken } from '../../../auth/dataverseAuthentication'
+import { fetchServiceFamilies } from '../../service-pricing/services/servicePricingApi'
+import type { ServiceFamily } from '../../service-pricing/types/servicePricing.types'
 
 type UseQuotesOptions = {
     loadRegister?: boolean
@@ -79,6 +82,13 @@ export function useQuotes({
         staleTimeMs: QUERY_STALE_TIME_MS,
         cacheTimeMs: QUERY_CACHE_TIME_MS,
         queryFn: async ({ signal }) => fetchPricingItems(await getAccessToken(), signal),
+    })
+    const servicePricingQuery = useOperationalQuery<ServiceFamily[]>({
+        key: SERVICE_PRICING_QUERY_KEY,
+        enabled: Boolean(account) && loadEditorSupport,
+        staleTimeMs: QUERY_STALE_TIME_MS,
+        cacheTimeMs: QUERY_CACHE_TIME_MS,
+        queryFn: async ({ signal }) => fetchServiceFamilies(await getAccessToken(), signal),
     })
     const staffQuery = useOperationalQuery<Mechanic[]>({
         key: STAFF_DIRECTORY_QUERY_KEY,
@@ -197,6 +207,11 @@ export function useQuotes({
         customers: [],
         equipment: [],
         pricingItems: (pricingQuery.data ?? []).filter((item) => item.statecode === 0),
+        servicePricingItems: pricingQuery.data ?? [],
+        serviceFamilies: servicePricingQuery.data ?? [],
+        serviceFamiliesLoading: loadEditorSupport && isInitialLoad(servicePricingQuery.status, servicePricingQuery.data !== undefined),
+        serviceFamiliesError: servicePricingQuery.data === undefined ? servicePricingQuery.error?.message ?? '' : '',
+        retryServiceFamilies: servicePricingQuery.refetch,
         staff: staffQuery.data ?? [],
         staffLoading: loadEditorSupport && isInitialLoad(staffQuery.status, staffQuery.data !== undefined),
         staffError: staffQuery.data === undefined ? staffQuery.error?.message ?? '' : '',

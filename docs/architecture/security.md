@@ -42,8 +42,9 @@ The 10 October source audit found client/server-policy disagreement:
 - Mechanic/supplier corrections required a restricted-guard alignment. Source now permits only
   these exact fields and revalidates active, assignment-enabled Staff plus mutual exclusivity;
   the updated guard was deployed on 21 October and still requires named-user verification.
-- Equipment detail saves include compliance fields outside the restricted allowlist, potentially
-  rejecting even an unrelated core-details edit.
+- The former Equipment compliance-field mismatch was resolved in live guard `1.0.32.0`: only the
+  approved WOF/REGO current-state fields were added, while maintenance, meter and historical WOF
+  evidence remain denied. Named-user positive and negative acceptance is still required.
 - Office confirmed-dispatch status updates are separate PATCH requests not permitted by the
   normal restricted Job allowlist.
 - Registration and its guard special case currently allocate a Job merely because a mechanic
@@ -69,9 +70,11 @@ requirement, enforce it authoritatively and test direct callers (audit A12).
 ## Job-level Azure portal
 
 Job-level public requests never use Dataverse. Tokens authorize only one immutable dispatch
-snapshot and bounded evidence uploads in Azure. Office review additionally requires a configured
-reviewer allowlist after delegated identity validation. Photos are private and downloaded only
-through authenticated endpoints. See [Technician Job Card Submission](technician-job-submission.md).
+snapshot and bounded evidence uploads in Azure. Office review additionally requires delegated
+identity validation and direct or team-derived membership in one of the three approved Dataverse
+roles: System Administrator, Service Operations, or Service Operations - Office Admin. Photos are
+private and downloaded only through authenticated endpoints. See
+[Technician Job Card Submission](technician-job-submission.md).
 
 ## Legacy and Site Check Public Portal Service
 

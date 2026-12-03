@@ -1,4 +1,4 @@
-import type { JobCardHistory, JobCardOfficeAction, JobCardRequestSummary, JobCardReview, JobCardReviewQueue, JobCardReviewApiView, JobCardMeterApprovalInput } from './jobCardReview.types'
+import type { JobCardHistory, JobCardOfficeAction, JobCardRequestSummary, JobCardReview, JobCardReviewQueue, JobCardReviewApiView } from './jobCardReview.types'
 
 export class JobCardReviewApiError extends Error {
     readonly status: number
@@ -64,7 +64,7 @@ export async function fetchJobCardReview(accessToken: string, reviewId: string) 
     return readJson<JobCardReview>(response)
 }
 
-export async function updateJobCardOfficeReview(accessToken: string, reviewId: string, payload: { action: JobCardOfficeAction | 'retryMeterSync'; etag: string; note?: string; greentreeReference?: string; meterApproval?: JobCardMeterApprovalInput }) {
+export async function updateJobCardOfficeReview(accessToken: string, reviewId: string, payload: { action: JobCardOfficeAction | 'retryMeterSync'; etag: string; note?: string; greentreeReference?: string }) {
     const response = await fetch(`/api/jobcardreviews/${encodeURIComponent(reviewId)}`, {
         method: 'POST', headers: { ...headers(accessToken), 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
     })

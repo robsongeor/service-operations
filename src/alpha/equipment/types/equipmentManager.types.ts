@@ -15,6 +15,11 @@ import {
     type EquipmentSiteCheckAvailability,
 } from './equipmentSiteCheckAvailability.types.ts'
 import { normalizeAlternateFleetNumbers } from '../identifiers/alternateFleetNumbers.ts'
+import {
+    EQUIPMENT_SERVICING_STATUSES,
+    isEquipmentServicingStatus,
+    type EquipmentServicingStatus,
+} from './equipmentServicingStatus.ts'
 
 export type EquipmentUpdateInput = {
     fleet: string
@@ -31,6 +36,7 @@ export type EquipmentUpdateInput = {
     powerType: PowerType
     serviceProgramme: ServiceProgramme
     maintenanceProfile: MaintenanceProfile
+    servicingStatus?: EquipmentServicingStatus
     ownershipType: EquipmentOwnershipType | null
     siteCheckAvailability: EquipmentSiteCheckAvailability | null
     customAEnabled: boolean
@@ -75,6 +81,10 @@ export function normalizeEquipmentInput(input: EquipmentUpdateInput): EquipmentU
         && !isEquipmentSiteCheckAvailability(input.siteCheckAvailability)) {
         throw new Error('Select a valid Site Check Availability.')
     }
+    const servicingStatus = input.servicingStatus ?? EQUIPMENT_SERVICING_STATUSES.NOT_CONFIGURED
+    if (!isEquipmentServicingStatus(servicingStatus)) {
+        throw new Error('Select a valid Servicing Status.')
+    }
     const registrationNumber = input.registrationNumber.trim()
     const rawCurrentWofExpiry = input.currentWofExpiry.trim()
     const currentWofExpiry = toEquipmentDateOnlyValue(rawCurrentWofExpiry)
@@ -109,6 +119,7 @@ export function normalizeEquipmentInput(input: EquipmentUpdateInput): EquipmentU
         wofRequired: input.complianceStatus === EQUIPMENT_COMPLIANCE_STATUSES.ROAD_REGISTERED,
         currentWofExpiry,
         regoExpiry,
+        servicingStatus,
         customAIntervalDays: input.customAIntervalDays.trim(),
         customBIntervalDays: input.customBIntervalDays.trim(),
         customCIntervalDays: input.customCIntervalDays.trim(),

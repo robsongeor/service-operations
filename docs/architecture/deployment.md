@@ -112,7 +112,7 @@ delegated Dataverse bearer token and bounded request data; it does not forward b
 standard authorization headers, origins or caller-selected destinations. Do not retire the
 yellow-cliff Job Card resources during this period.
 
-The 11 October V2 release keeps this bridge and explicitly disables meter approval and cursor
+The 11 October V2 release keeps this bridge and explicitly disables automatic meter processing and cursor
 queue flags. New review controls require the authoritative detail response's boolean
 `officeRecoveryAvailable`; public meter-date entry requires `meterRecordedDateAvailable`.
 Missing/false capabilities hide the new actions/field, while existing completion, follow-up,
@@ -135,16 +135,15 @@ JOB_CARD_PHOTO_CONTAINER
 ACS_EMAIL_CONNECTION_STRING
 ACS_EMAIL_SENDER
 JOB_CARD_REVIEW_EMAIL_TO
-JOB_CARD_REVIEWER_EMAILS
 APP_PUBLIC_URL
 ```
 
-New Office Admin Job Book registrations can temporarily remain without `gr_jobtype`. The Job Card
-backend accepts that interim state without inventing a Job Type or requiring a service hour meter.
-This compatibility does not replace the planned Office Admin Job Type selection: the owner will
-confirm an expanded category list, the categories must then be provisioned, and Job Type must become
-a required Office Admin entry field. Job Status is a separate control and is not implied by this
-requirement.
+New Office Admin Job Book registrations require `gr_jobtype`. The ordinary allowed values are
+Service, Breakdown, Transport, Workshop/Prep and Other. Service additionally requires
+`gr_servicetype` Checkover, A, B or C. Unified workflow `1.0.30.0` validates this contract when the
+new client supplies it. The live API parameter is temporarily optional to preserve the older V2
+client during cutover; a missing value does not invent a type. Historical unclassified Jobs remain
+readable compatibility data. Job Status is a separate control.
 
 After provisioning, run the production-safe Job Card smoke covering link generation, public
 lookup, submission, photo storage/download, email, manager review and replay rejection. Only after

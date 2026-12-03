@@ -2,6 +2,8 @@
 
 This guide is for people assigned the **Office Admin** role. In the app this access profile is also
 called Job Card Admin. The Auckland spreadsheet migration begins on **Wednesday 21 October 2026**.
+Full Access and Service Coordinator users share the Job Card review capability; Job Book Admin and
+Job Book Only users do not.
 
 ## What this role can do
 
@@ -11,15 +13,19 @@ Office Admins can:
 - select the initial mechanic and email the assigned technician from an eligible Job Book row;
 - monitor GreenTree and TimeCloud status;
 - review submitted Job Cards and record office processing;
-- view Quotes; and
-- view Customers and Equipment and use the permitted Job Book master-data actions.
+- view Quotes; Jess can also create and edit Quotes through her separately assigned Quote Creator access; and
+- view Customers and Equipment and use the permitted Job Book master-data actions, including current
+  road-use/compliance status, registration number, WOF expiry and REGO expiry.
 
 Office Admins cannot:
 
 - schedule operational work;
 - use Service coordination;
-- close the operational Job merely by completing a Job Card review; or
+- manually close the operational Job outside the all-required-cards-processed workflow; or
 - delete a Job or manually change a permanent Job Number.
+
+Equipment compliance editing does not permit changing WOF inspection history, last-WOF-completed
+evidence, maintenance programmes/baselines, meter history, ownership, Equipment state or deletion.
 
 ## Create a Job
 
@@ -29,9 +35,12 @@ Use the same Auckland creation workflow described in the [Job Book Admin guide](
 2. Select **Auckland**, then **+ New entry**.
 3. Select and verify Equipment, Customer, Site, address and Contact.
 4. Use **+ Add new site** or **+ Add new contact** when the correct record does not exist.
-5. Enter the description, initial mechanic and Customer PO.
-6. Recheck everything and select **Add to Job Book** once.
-7. Wait for the permanent Job Number and TimeCloud status.
+5. Select the required Job type: **Service**, **Breakdown**, **Transport**,
+   **Workshop/Prep** or **Other**. For Service, also select **Checkover**, **A**, **B** or **C** in
+   the field beside it. The create drawer does not show the maintenance schedule.
+6. Enter the description, initial mechanic and Customer PO.
+7. Recheck everything and select **Add to Job Book** once.
+8. Wait for the permanent Job Number and TimeCloud status.
 
 Most GreenTree Equipment is already present, but some machines may not yet be linked to a Customer
 and Site. Many Customers and Sites may also need to be created during the initial rollout. Search
@@ -78,11 +87,17 @@ For a submitted card:
 4. When GreenTree entry is genuinely complete, use the completion action and provide any requested
    reference or hour-meter confirmation.
 
-Completing office review records the review outcome. It does not close the operational Job and does
-not itself send information to GreenTree.
+When every current required Job Card is submitted and office-processed, the system can close the
+operational Job after any submitted hour-meter reading has been safely applied or superseded. A
+pending or conflicting meter keeps the Job in Completion Review. Office processing does not itself
+send information to GreenTree.
+
+For Job Book corrections, also check the Job Type in **Edit entry**. Service requires the correct
+Checkover/A/B/C subtype. WOF and Site Check remain in their specialist workflows; changing Job Type
+does not change operational status, scheduling or Job Card evidence.
 
 See [Office Job Card review](Office-Job-Card-Review) for the complete queue, evidence, follow-up,
-meter approval and completion workflow.
+automatic meter processing and completion workflow.
 
 ## GreenTree and TimeCloud status
 
@@ -104,4 +119,4 @@ the screenshot into your email.
 
 Back to [Service Operations user guides](Home) · [Auckland Job Book migration](Auckland-Job-Book-Migration) · [Customers, Sites and Contacts](Customers-Sites-and-Contacts) · [Office Job Card review](Office-Job-Card-Review)
 
-_Last reviewed: 21 October 2026._
+_Last reviewed: 2 December 2026._

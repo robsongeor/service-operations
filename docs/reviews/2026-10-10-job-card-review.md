@@ -200,9 +200,10 @@ Evidence: [queue model](../../src/alpha/job-card-reviews/jobCardReviewQueueModel
 2. Complete Resume entry, evidence-first layout and remaining agreed terminology using existing components.
 3. Test two reviewers, missing/expired second-technician links, no-link assignments, failed automatic
    updates, more than 501 cards, old-Job searches, stale tabs and return-to-list behavior.
-4. Verify real Office Admin/reviewer access and denial paths on the backend actually serving V2.
-   Frontend app-role admission is separate from `JOB_CARD_REVIEWER_EMAILS`; V2 currently proxies
-   these requests to V1. Simulated roles are not proof of tenant privileges or deployed configuration.
+4. Verify real Full Access, Service Coordinator and Office Admin review access plus Job Book denial
+   paths on the backend actually serving V2. The 30 November local implementation resolves direct
+   and team-derived Dataverse roles server-side; V2 still requires compatible backend deployment.
+   Simulated roles are not proof of tenant privileges or deployed configuration.
 5. Design the technician workspace separately. Confirm identity/Staff mapping, assignment visibility,
    dispatch vs assignment semantics, pilot expansion and draft/resubmission rules before building.
    Offline mode, notifications and native-app packaging remain undecided, not assumed requirements.

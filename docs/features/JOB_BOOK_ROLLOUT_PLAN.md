@@ -80,7 +80,8 @@ Before assigning users, the implementation owner and Microsoft environment admin
 - [ ] Enforce any approved Equipment Site-only move and Customer/Site creation exceptions.
 - [ ] Restrict coordinator membership, scheduling, number operations and Void; allow reviewed mechanic-selection operations without unlocking broader coordination.
 - [ ] Review users' existing roles/team membership for broader grants that would defeat restrictions.
-- [ ] Configure the separate Job Card reviewer allowlist only for users who need review access,
+- [x] Authorize Job Card review from Full Access, Service Coordinator and Office Admin Dataverse
+  roles (direct or team-derived), with Job Book roles denied,
   preserving existing authorized reviewers. An app role or Staff record alone is insufficient.
 - [ ] Assign George and both coordinators their distinct verified roles before enabling application-role enforcement;
   retain a tested authorized support account and test an unassigned account is denied.

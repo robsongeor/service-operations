@@ -18,11 +18,13 @@ const JobsScreen = lazy(() => import('./alpha/jobs/JobsScreen'))
 const JobCardReviewsScreen = lazy(() => import('./alpha/job-card-reviews/JobCardReviewsScreen'))
 const SchedulingScreen = lazy(() => import('./alpha/scheduling/SchedulingScreen'))
 const PricingScreen = lazy(() => import('./alpha/quotes/PricingScreen'))
+const ServicePricingScreen = lazy(() => import('./alpha/service-pricing/ServicePricingScreen'))
 const QuotesScreen = lazy(() => import('./alpha/quotes/QuotesScreen'))
 const MechanicsScreen = lazy(() => import('./alpha/mechanics/MechanicsScreen'))
 const EquipmentScreen = lazy(() => import('./alpha/equipment/EquipmentScreen'))
 const CustomerDashboardScreen = lazy(() => import('./alpha/customers/CustomerDashboardScreen'))
 const WofScreen = lazy(() => import('./alpha/wof/WofScreen'))
+const ServicingScreen = lazy(() => import('./alpha/servicing/ServicingScreen'))
 const TechnicianJobSubmissionPage = lazy(() => import('./alpha/portal/TechnicianJobSubmissionPage'))
 const SiteChecksScreen = lazy(() => import('./alpha/site-checks/SiteChecksScreen'))
 const SiteCheckAssignmentPage = lazy(() => import('./alpha/portal/SiteCheckAssignmentPage'))
@@ -30,11 +32,9 @@ const ChecklistAdminScreen = lazy(() => import('./alpha/site-checks/ChecklistAdm
 const ChargeableInvoiceReviewScreen = lazy(() => import('./alpha/chargeable-invoices/ChargeableInvoiceReviewScreen'))
 const EquipmentMapScreen = lazy(() => import('./alpha/equipment-map/EquipmentMapScreen'))
 const JobMapScreen = lazy(() => import('./alpha/job-map/JobMapScreen'))
-const GreentreeEquipmentTestScreen = lazy(() => import('./alpha/equipment-test/GreentreeEquipmentTestScreen'))
 const JobBookPrototypeScreen = lazy(() => import('./alpha/job-book/JobBookPrototypeScreen'))
 const OverviewScreen = lazy(() => import('./alpha/overview/OverviewScreen'))
 const EquipmentPhotoUploadScreen = lazy(() => import('./alpha/equipment-photos/EquipmentPhotoUploadScreen'))
-const MaintenanceBookingScreen = lazy(() => import('./alpha/maintenance-booking/MaintenanceBookingScreen'))
 const JobSpreadsheetImportScreen = lazy(() => import('./alpha/job-import/JobSpreadsheetImportScreen'))
 const WorkshopAssistantLauncher = lazy(() => import('./alpha/workshop-assistant/WorkshopAssistantLauncher'))
 
@@ -108,7 +108,9 @@ function App() {
             <Route path="/scheduling" element={<SchedulingScreen />} />
             <Route path="/quotes" element={<QuotesScreen key={signedInUser?.storageId || 'account-pending'} />} />
             <Route path="/pricing" element={<PricingScreen />} />
+            <Route path="/service-pricing" element={<ServicePricingScreen />} />
             <Route path="/wof" element={<WofScreen key={signedInUser?.storageId || 'account-pending'} accountId={signedInUser?.storageId || 'account-pending'} />} />
+            <Route path="/servicing" element={<ServicingScreen />} />
             <Route path="*" element={<AccessDeniedScreen access={access} user={signedInUser} restrictedRoute />} />
           </Routes> : access.mode === 'job-book-only' ? <Routes>
             <Route path="/" element={<Navigate to="/job-book" replace />} />
@@ -125,7 +127,7 @@ function App() {
             <Route path="/job-card-reviews" element={<JobCardReviewsScreen key={`${signedInUser?.storageId}-queue`} />} />
             <Route path="/job-card-reviews/:reviewId" element={<JobCardReviewsScreen key={`${signedInUser?.storageId}-${location.pathname}`} />} />
             <Route path="/job-book" element={<JobBookPrototypeScreen key={signedInUser?.storageId || 'account-pending'} allowManagedJobOpen={false} />} />
-            <Route path="/quotes" element={<QuotesScreen key={signedInUser?.storageId || 'account-pending'} readOnly />} />
+            <Route path="/quotes" element={<QuotesScreen key={signedInUser?.storageId || 'account-pending'} readOnly={!access.canEditQuotes} />} />
             <Route path="/equipment" element={<EquipmentScreen readOnly />} />
             <Route path="/customers" element={<CustomerDashboardScreen readOnly />} />
             <Route path="*" element={<AccessDeniedScreen access={access} user={signedInUser} restrictedRoute />} />
@@ -135,8 +137,6 @@ function App() {
             <Route path="/staff" element={<MechanicsScreen />} />
             <Route path="/mechanics" element={<Navigate to="/staff" replace />} />
             <Route path="/equipment" element={<EquipmentScreen />} />
-            <Route path="/maintenance-booking" element={<MaintenanceBookingScreen />} />
-            <Route path="/equipment/greentree-test" element={<GreentreeEquipmentTestScreen />} />
             <Route path="/equipment-map" element={<EquipmentMapScreen key={signedInUser?.storageId || 'account-pending'} />} />
             <Route path="/job-map" element={<JobMapScreen key={signedInUser?.storageId || 'account-pending'} />} />
             <Route path="/jobs" element={<JobsScreen key={signedInUser?.storageId || 'account-pending'} />} />
@@ -156,7 +156,9 @@ function App() {
             <Route path="/quotes" element={<QuotesScreen key={signedInUser?.storageId || 'account-pending'} />} />
             <Route path="/chargeable-invoices" element={<ChargeableInvoiceReviewScreen />} />
             <Route path="/pricing" element={<PricingScreen />} />
+            <Route path="/service-pricing" element={<ServicePricingScreen />} />
             <Route path="/wof" element={<WofScreen key={signedInUser?.storageId || 'account-pending'} accountId={signedInUser?.storageId || 'account-pending'} />} />
+            <Route path="/servicing" element={<ServicingScreen />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>}
         </Suspense>

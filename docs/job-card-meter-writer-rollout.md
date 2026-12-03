@@ -1,7 +1,7 @@
 # Job Card meter writer — controlled rollout
 
-Reviewed 21 October 2026. **The guard capability is deployed, but the meter-writer feature is not
-provisioned or activated.** The technician app remains parked. This checklist covers office-approved
+Reviewed 30 November 2026. **The Job columns and guard capability are deployed, but the meter-writer
+identity, role, secure configuration, credentials, and feature flags are not activated.** The technician app remains parked. This checklist covers office-processed
 Job meter writes only, not broader application rollout.
 
 ## Verified state
@@ -9,20 +9,38 @@ Job meter writes only, not broader application rollout.
 | Item | Evidence |
 | --- | --- |
 | Existing Job reading type and recorded date | Live read-only verification passed: Actual/Estimated Choice and Date Only metadata |
-| `gr_hourmeterapprovalreference` | Missing; optional String(100) definition is local only |
+| `gr_hourmeterapprovalreference` | Optional String(100) provisioned, published, and verified in `ServiceOperationsNew` on 30 November 2026 |
 | Dedicated meter role/application | Named role absent; no application user or credential provisioned in this work |
-| Live access guard | `1.0.24.0`, 14 access steps; the meter-writer identity/secure configuration remains unactivated |
-| Guard capability | The earlier `1.0.2.0` minimum meter-writer guard contract is incorporated into the newer assembly, but its dedicated identity/role/reference-column rollout is still incomplete |
+| Live access guard | The current `1.0.27.0` assembly retains the 14 access guards; the meter-writer identity/secure configuration remains unactivated |
+| Guard capability | The earlier `1.0.2.0` minimum meter-writer guard contract is incorporated into the newer assembly, but its dedicated identity/role/secure-configuration rollout is still incomplete |
 | Activation | Both meter flags remain off; no production data writes |
 
-Schema provisioning was rejected at the approval gate before execution. Obtain explicit approval
-for production schema changes and, separately, identity/role/guard deployment before proceeding.
-Local checks do not substitute for acceptance with actual application and human identities.
+Schema provisioning is complete and changed no business rows. Identity/role/guard configuration,
+credentials, feature activation, deployment, and controlled acceptance remain separate approval
+gates. Local checks do not substitute for acceptance with actual application and human identities.
+
+### Historical processed-card inventory
+
+`scripts/audit-job-card-meter-backfill.mjs` audited the authoritative yellow-cliff table and current
+Dataverse Jobs, then applied only exact approved plan `782a9721…25806`. The migration selected the
+latest processed card per Job, used 207 explicit meter dates and 38 submission-date fallbacks,
+included 12 operationally Complete Jobs, and saved and verified 245 Job/Azure pairs. Every write
+used the planned Job and Table ETags; zero failed. A protected rollback snapshot was created before
+the first mutation. Post-write audit found all 245 cards with saved processing evidence.
+
+Eight remaining Jobs and their cards both lack Equipment binding, so no provenance reference can be
+formed: 147930, 147323, 147365, 148318, 148169, 147447, 147561 and 148151. TEST1 and 147174 point to
+missing source Jobs and have no current Job-number match. These ten records remain unchanged for
+manual reconciliation. Three older duplicate cards were retained as history and not applied.
 
 ## Security contract
 
-The reviewer is validated with delegated Dataverse identity and the office reviewer allowlist.
-The approved reading, date, reviewer and reason are saved durably in Azure before synchronization.
+The reviewer is validated with delegated Dataverse identity and direct or team-derived membership
+in `System Administrator`, `Service Operations`, or `Service Operations - Office Admin`. These map
+to Full Access, Service Coordinator, and Office Admin / Job Card Admin. Every other role is denied.
+The submitted reading/date and processing administrator are saved durably in Azure before synchronization.
+The existing **Mark complete** office action is the authorization event; there is no separate meter
+confirmation, correction, or exception form.
 The dedicated server identity can patch exactly these four Job attributes, together:
 
 - `gr_hourmeter` — nonnegative whole hours.
@@ -30,7 +48,9 @@ The dedicated server identity can patch exactly these four Job attributes, toget
 - `gr_hourmeterrecordeddate` — valid, nonfuture Date Only.
 - `gr_hourmeterapprovalreference` — `reviewId|hours|YYYY-MM-DD|equipmentId`.
 
-The reference binds evidence; it is not an authorization token. The server credential remains
+The reference binds evidence; it is not an authorization token. A missing or invalid submitted
+reading date blocks office completion instead of being inferred. Lower or unusual submitted readings
+are written only to the Job and remain subject to the existing forecast anomaly/reset rules. The server credential remains
 trusted and must not be available to browsers. The backend enforces ETags, source bindings and
 Equipment-baseline checks. The plugin checks caller/role/application, exact fields and current Job
 state inside PreOperation; it does not inspect HTTP If-Match or verify an Azure approval itself.
@@ -56,18 +76,18 @@ See [Microsoft plug-in caller context](https://learn.microsoft.com/en-us/power-a
    Record the source revision, API/client artifacts, current assembly hash/step configuration,
    human role IDs, setting names/flag states and rollback artifacts. Resolve the existing
    [signing-key recovery gate](unified-job-workflow-signing-key.md). Keep secrets outside Git/output.
-2. **Schema.** With explicit approval, run `manage-hour-meter-reading-schema.ps1` in Provision mode
-   with `-IncludeJobCardApproval`. It validates existing definitions, adds the missing optional
-   column, publishes and verifies in one session. Inspect/Verify are read-only. Use the approved
-   owner account hint with `-LoginPrompt Never`; interactive sign-in needs prior user approval.
-   No backfill, existing-value update or required-field change is part of this rollout.
+2. **Schema — complete 30 November 2026.** `manage-hour-meter-reading-schema.ps1` ran in
+   Provision mode with `-IncludeJobCardApproval`; it verified the existing Choice and Date Only
+   columns, created only the missing optional String(100) reference, published the Job table, and
+   reverified all three definitions. No backfill, existing-value update, or business-row change ran.
 3. **Create the dedicated identity/role.** An approved administrator registers a backend-only
    application, creates its enabled Dataverse application user and grants exactly the manifest.
    Do not copy another user's roles or alter the existing GreenTree identity. Record tenant/client,
    application-user and role IDs. Keep credentials unavailable to the app until guard configuration
    is verified. If the six-privilege model fails, stop and investigate; do not add broad roles.
-4. **Upgrade the signed assembly only.** Package the reviewed `1.0.2.0` with the existing signing
-   identity and capture hashes. Update the existing assembly without creating duplicate steps,
+4. **Verify the current signed assembly.** Confirm the deployed newer assembly still contains the
+   reviewed meter-writer guard contract and capture its version/hash. Update only if verification
+   proves the contract is absent; never create duplicate steps,
    changing step states/filters/images, assigning humans, enabling numbering invariants or invoking
    broad Provision. Reverify the 14 synchronous, enabled, caller-context PreOperation registrations.
    The old four-profile configuration remains supported during this phase.
@@ -87,8 +107,9 @@ See [Microsoft plug-in caller context](https://learn.microsoft.com/en-us/power-a
    use ordinary customer Jobs as test fixtures. Record before/after evidence and tested identities.
 8. **Activate only after acceptance.** Enable `JOB_CARD_METER_APPROVAL_ENABLED` on the authoritative
    backend and release the compatible frontend with `VITE_JOB_CARD_METER_APPROVAL_ENABLED`.
-   Confirm schema reads and user approval prompts. Test both V2 and V3/yellow-cliff clients; old clients cannot
-   silently approve a meter. Monitor pending/failed approvals and replay after office filing.
+   Confirm schema reads and automatic Mark-complete behavior. Test both V2 and V3/yellow-cliff
+   clients; clients must not submit editable meter replacements. Monitor pending/failed processing
+   evidence and replay after office filing.
    Cursor queue activation is a different release gate, not included here.
 
 ### Operator tools
@@ -120,18 +141,18 @@ must coordinate that verifier with this inspector before any role/configuration 
 
 | Check | Required result |
 | --- | --- |
-| Authorized office approval | Attributed immutable Azure approval; exactly four Job fields changed; no other records changed |
+| Authorized office processing | Mark complete automatically captures the immutable submitted reading/date and processing actor; exactly four Job fields change and no other record changes |
 | Office/Job Book direct API; unauthorized reviewer | Denied, even when UI is bypassed |
 | Dedicated identity: extra/null fields, create/delete, Equipment/status writes | Denied server-side |
 | Wrong app/user/role, disabled user; meter identity also has broad role | Denied identity/payload violations; no broad-role bypass |
 | Future/malformed date, inactive/void/complete Job, wrong equipment | Denied without silently altering evidence |
 | Older date, different same-day reading, stale Job ETag | Conflict; no unconditional overwrite |
-| Corrected/lower/large-jump reading | Explicit approval/reason checked by backend; audit retained |
-| Failure before/after Job write, lost response, repeat retry | Saved approval retained; retry is safe; identical applied evidence is a no-op |
+| Lower/large-jump submitted reading | Copy to the Job without a second office prompt; forecast anomaly/reset rules remain responsible for interpretation |
+| Failure before/after Job write, lost response, repeat retry | Saved processing evidence is retained; retry is safe; identical applied evidence is a no-op |
 | Missing credentials, wrong client, token failure | Meter update stays pending/failed; no general/GreenTree fallback |
 | Flag off | No meter token acquisition or Job mutation; explicit retry refused |
-| Scheduled recovery after office filing | Same immutable approval applied once with dedicated identity; failures visible |
-| Predictions and completion | Approved dated evidence may inform usage; operational completion/service/WOF still separate |
+| Scheduled recovery after office filing | Same immutable processing evidence is applied once with the dedicated identity; failures remain visible |
+| Predictions and completion | Processed dated evidence may inform usage; operational completion/service/WOF remain separate |
 
 Offline tests cover policy/coordination behavior, not Dataverse runtime authorization or a live
 end-to-end write. Test guard ordering, bulk/import entry points, actual role resolution, field security,

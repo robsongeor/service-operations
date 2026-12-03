@@ -15,7 +15,7 @@ const actor = { userId: id(90), displayName: 'Sample admin' }
 const customer = { gr_customerid: id(1), gr_name: 'Sample customer', statecode: 0 }
 const site = { gr_siteid: id(2), gr_name: 'Sample site', gr_address: 'Sample address', gr_Customer: customer, statecode: 0 }
 const mechanic = { gr_mechanicid: id(3), gr_name: 'Sample technician', statecode: 0 }
-const command = { RequestId: id(4), Book: 'auckland', Description: 'Original description', OrderNumber: '', SiteId: id(2), EquipmentUnknown: true, MechanicId: id(3) }
+const command = { RequestId: id(4), Book: 'auckland', Description: 'Original description', JobType: 122830000, OrderNumber: '', SiteId: id(2), EquipmentUnknown: true, MechanicId: id(3) }
 function setup() {
     type SampleRecord = Record<string, unknown> & { gr_jobid?: string; gr_Mechanic?: typeof mechanic; gr_RegisteredJob?: { gr_jobid: string } }
     const jobs: SampleRecord[] = []
@@ -31,7 +31,7 @@ test('sample registration creates one basic working Job plus a regional ledger, 
         assert.match(result.JobNumber, new RegExp(`^${prefix}\\d{6,}$`))
         assert.equal(f.jobs.length, 1); assert.equal(f.ledgers[table].length, 1)
         assert.equal(f.jobs[0].gr_coordinatormanaged, false)
-        assert.equal(f.jobs[0].gr_jobtype, undefined)
+        assert.equal(f.jobs[0].gr_jobtype, 122830000)
         assert.equal(f.jobs[0].gr_Mechanic.gr_mechanicid, id(3))
         assert.equal(f.ledgers[table][0].gr_RegisteredJob.gr_jobid, result.JobId)
         assert.equal(f.jobs[0].gr_gtentered, false)
@@ -44,7 +44,7 @@ test('lost-response recovery through the real client uses the same body and pres
         if (lose) { lose = false; throw new Error('lost response') }
         return Response.json(result)
     } })
-    const request: RegisterJobBookCommand = { kind: 'register', requestId: id(4), book: 'auckland', description: command.Description, siteId: id(2), equipmentUnknown: true, mechanicId: id(3) }
+    const request: RegisterJobBookCommand = { kind: 'register', requestId: id(4), book: 'auckland', description: command.Description, jobType: 122830000, siteId: id(2), equipmentUnknown: true, mechanicId: id(3) }
     await assert.rejects(client('sample', request), { kind: 'unknown' })
     f.jobs[0].gr_description = 'Corrected details'
     const result = await client('sample', request)
@@ -61,7 +61,8 @@ test('sample retries reject a changed body, actor or region rather than create a
 test('snapshot identifiers and operational fields cannot be registered as master data', () => {
     const f = setup()
     assert.throws(() => f.register({ ...command, SiteId: 'prototype-site' }), /NOT_FOUND/)
-    for (const field of ['JobNumber', 'JobType', 'Status', 'Actor', 'Schedule']) assert.throws(() => f.register({ ...command, [field]: 'tampered' }), /INVALID/)
+    for (const field of ['JobNumber', 'Status', 'Actor', 'Schedule']) assert.throws(() => f.register({ ...command, [field]: 'tampered' }), /INVALID/)
+    assert.throws(() => f.register({ ...command, JobType: 122830003 }), /INVALID/)
     assert.equal(f.jobs.length, 0); assert.equal(f.ledgers.gr_jobbookentries.length, 0)
 })
 test('allocation and management are independent, with coordinator-only fixture commands', () => {
@@ -127,7 +128,7 @@ test('Job Book reconciles only explicit registration links, keeping legacy and s
 test('recovery storage survives remount, is actor scoped and preserves the identical request', () => {
     const values = new Map<string, string>()
     const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value) }, removeItem: (key: string) => { values.delete(key) } }
-    const command: RegisterJobBookCommand = { kind: 'register', requestId: id(4), book: 'auckland', description: 'work', siteId: id(2), equipmentUnknown: true }
+    const command: RegisterJobBookCommand = { kind: 'register', requestId: id(4), book: 'auckland', description: 'work', jobType: 122830000, siteId: id(2), equipmentUnknown: true }
     registrationAttemptStore(storage, 'admin-a').save(command)
     assert.deepEqual(registrationAttemptStore(storage, 'admin-a').read(), command)
     assert.equal(registrationAttemptStore(storage, 'admin-b').read(), null)
@@ -221,7 +222,7 @@ test('dry-run deployment package is complete, ordered and cannot deploy', () => 
     assert.equal(readiness.regionalTables.length, 4)
     assert.equal(readiness.customApis.length, 6)
     assert.equal(plan.featureFlagDuringDeployment, false)
-    assert.equal(plan.assembly.version, '1.0.28.0')
+    assert.equal(plan.assembly.version, '1.0.33.0')
     assert.equal(/AssemblyVersion\("([^"]+)"\)/.exec(assemblyInfo)?.[1], plan.assembly.version)
     assert.equal(/AssemblyFileVersion\("([^"]+)"\)/.exec(assemblyInfo)?.[1], plan.assembly.version)
     assert.equal(plan.provisioningIncluded, false)
@@ -259,11 +260,14 @@ test('assignment plan preserves the agreed roster and cannot change access', () 
     const admissionAudit = readFileSync(new URL('../scripts/inspect-unified-job-role-admission.ps1', import.meta.url), 'utf8')
     assert.equal(assignments.assignmentIncluded, false)
     assert.equal(assignments.removalIncluded, false)
-    assert.equal(assignments.intendedUsers.length, 11)
+    assert.equal(assignments.intendedUsers.length, 13)
     assert.deepEqual(Object.fromEntries(['full', 'coordinator', 'office', 'book'].map((profile) => [profile, assignments.intendedUsers.filter((user: { profile: string }) => user.profile === profile).length])), {
-        full: 1, coordinator: 3, office: 2, book: 5,
+        full: 1, coordinator: 3, office: 2, book: 7,
     })
-    assert.equal(assignments.intendedUsers.filter((user: { dataverseAdmission: string }) => user.dataverseAdmission !== 'present').length, 0)
+    assert.equal(assignments.intendedUsers.filter((user: { dataverseAdmission?: string }) => !user.dataverseAdmission?.trim()).length, 0)
+    const jess = assignments.intendedUsers.find((user: { upn: string }) => user.upn === 'jessamynb@liftrucks.co.nz')
+    assert.deepEqual(jess.additiveProfiles, ['quoteCreator'])
+    assert.match(jess.dataverseAdmission, /Office Admin plus Quote Creator/)
     const pubudu = assignments.intendedUsers.find((user: { upn: string }) => user.upn === 'pubudu@liftrucks.co.nz')
     assert.equal(pubudu.profile, 'coordinator')
     assert.equal(pubudu.currentAppAssignment, 'ServiceCoordinator')

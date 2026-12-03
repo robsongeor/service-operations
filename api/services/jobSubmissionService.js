@@ -11,6 +11,8 @@ const { readExpectedReturns } = require('./jobCardExpectedReturns')
 const { coordinationSummary } = require('./jobCardCoordinationSummary')
 const {
     allRequiredTechnicianSubmissionsReceived,
+    allRequiredJobCardsProcessed,
+    completeJobAfterAllRequiredCardsProcessed,
     moveJobToCompletionReviewAfterAllRequiredSubmissions,
     returnJobToUnallocatedAfterFinalWithdrawal,
 } = require('./jobOperationalStatusAutomation')
@@ -24,6 +26,11 @@ const MAX_PARTS = 100
 const PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/heic', 'image/heif'])
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/
 const GUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+const JOB_CARD_REVIEWER_DATAVERSE_ROLES = new Set([
+    'system administrator',
+    'service operations',
+    'service operations - office admin',
+])
 const PILOT_RECIPIENTS = new Set([
     'mou@liftrucks.co.nz',
     'ricardo@liftrucks.co.nz',
@@ -428,13 +435,19 @@ function historySummary(record) {
 
 async function authorizeReviewer(identity) {
     if (isLocalDevelopment()) return identity
-    const allowed = (process.env.JOB_CARD_REVIEWER_EMAILS || '').split(',').map((email) => email.trim().toLowerCase()).filter(Boolean)
-    if (!GUID_PATTERN.test(identity.userId) || !allowed.length) return null
-    const userResponse = await fetch(`${dataverseOrigin()}/api/data/v9.2/systemusers(${identity.userId})?$select=fullname,internalemailaddress,domainname`, { headers: { Authorization: identity.authorization, Accept: 'application/json' } })
+    if (!GUID_PATTERN.test(identity.userId)) return null
+    const select = '$select=fullname,internalemailaddress,domainname,isdisabled'
+    const expand = '$expand=systemuserroles_association($select=name),teammembership_association($select=teamid;$expand=teamroles_association($select=name))'
+    const userResponse = await fetch(`${dataverseOrigin()}/api/data/v9.2/systemusers(${identity.userId})?${select}&${expand}`, { headers: { Authorization: identity.authorization, Accept: 'application/json' } })
     if (!userResponse.ok) return null
     const user = await userResponse.json()
-    const email = [user.internalemailaddress, user.domainname].find((value) => typeof value === 'string' && allowed.includes(value.trim().toLowerCase()))
-    return email ? { ...identity, displayName: String(user.fullname || email).trim(), email: email.trim().toLowerCase() } : null
+    const directRoles = Array.isArray(user.systemuserroles_association) ? user.systemuserroles_association : []
+    const teamRoles = (Array.isArray(user.teammembership_association) ? user.teammembership_association : [])
+        .flatMap((team) => Array.isArray(team?.teamroles_association) ? team.teamroles_association : [])
+    const admitted = [...directRoles, ...teamRoles].some((role) => JOB_CARD_REVIEWER_DATAVERSE_ROLES.has(String(role?.name || '').trim().toLowerCase()))
+    if (user.isdisabled === true || !admitted) return null
+    const email = [user.internalemailaddress, user.domainname].find((value) => typeof value === 'string' && value.trim())?.trim().toLowerCase() || ''
+    return { ...identity, displayName: String(user.fullname || email || identity.userId).trim(), email }
 }
 
 async function handleReviewRequest(request) {
@@ -560,9 +573,9 @@ async function handleReviewRequest(request) {
         return jsonResponse(400, { error: 'Mark reviewed has been replaced by an explicit office outcome.' })
     }
     if (request.method === 'POST' && request.body?.action === 'retryMeterSync') {
-        if (!meterApprovalEnabled()) return jsonResponse(503, { error: 'Hour-meter approval has not been enabled on this backend.' })
+        if (!meterApprovalEnabled()) return jsonResponse(503, { error: 'Automatic Job Card meter processing has not been enabled on this backend.' })
         if (Object.keys(request.body).some((key) => !['action', 'etag'].includes(key)) || request.body.etag !== record.etag) return jsonResponse(409, { error: 'Refresh this card before retrying the meter update.' })
-        if (!record.meterApprovalJson || !['pending', 'failed'].includes(record.meterSyncStatus)) return jsonResponse(400, { error: 'No pending approved meter update is available.' })
+        if (!record.meterApprovalJson || !['pending', 'failed'].includes(record.meterSyncStatus)) return jsonResponse(400, { error: 'No pending processed meter update is available.' })
         return jsonResponse(200, reviewDetails(await synchronizeMeter(record)))
     }
     if (request.method === 'POST') {
@@ -577,7 +590,32 @@ async function handleReviewRequest(request) {
             if (error?.statusCode) return jsonResponse(error.statusCode, { code: error.code, error: error.message })
             throw error
         }
-        return jsonResponse(200, reviewDetails(updated))
+        let operationalStatusWarning
+        if (request.body?.action === 'completeGreenTreeProcessing') {
+            try {
+                const records = await getJobCardStore().listByJobId(record.sourceJobId, 501)
+                const allProcessed = allRequiredJobCardsProcessed(records)
+                const pendingMeter = allProcessed && records.some((item) => item.hourMeter != null
+                    && !['applied', 'superseded'].includes(item.meterSyncStatus))
+                if (pendingMeter) {
+                    operationalStatusWarning = meterApprovalEnabled()
+                        ? 'All Job Cards are processed, but at least one hour-meter update is not confirmed. The Job remains in Completion Review until the meter update is reconciled.'
+                        : 'All Job Cards are processed, but automatic hour-meter processing is not enabled. The Job remains in Completion Review.'
+                } else if (allProcessed) {
+                    const statusToken = await getGreenTreeDataverseApplicationToken()
+                    await completeJobAfterAllRequiredCardsProcessed({
+                        jobId: record.sourceJobId,
+                        records,
+                        dataverseOrigin: dataverseOrigin(),
+                        authorization: `Bearer ${statusToken}`,
+                        completedOn: updated.outcomeOn || new Date().toISOString(),
+                    })
+                }
+            } catch {
+                operationalStatusWarning = 'The Job Card outcome was saved, but the Job could not be changed to Complete automatically. Refresh the Job and reconcile its operational status.'
+            }
+        }
+        return jsonResponse(200, { ...reviewDetails(updated), operationalStatusWarning })
     }
     return jsonResponse(200, reviewDetails(record))
 }
@@ -599,5 +637,5 @@ async function synchronizeMeter(record) {
 
 module.exports = {
     generate, handlePublicGet, handlePublicPost, handleReviewRequest, jsonResponse,
-    test: { generateToken, hashToken, publicDetails, validateSubmission, validatePhotoUpload, pilotRecipientEnabled, reset: resetJobCardStore },
+    test: { generateToken, hashToken, publicDetails, validateSubmission, validatePhotoUpload, pilotRecipientEnabled, authorizeReviewer, reset: resetJobCardStore },
 }

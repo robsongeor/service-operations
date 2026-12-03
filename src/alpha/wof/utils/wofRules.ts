@@ -1,5 +1,6 @@
 import type { JobScheduleOption } from '../../jobs/types/jobSchedule.types'
 import { JOB_STATUSES } from '../../jobs/types/jobStatus.types.ts'
+import { JOB_TYPES } from '../../jobs/types/jobType.types.ts'
 import type { Equipment } from '../../jobs/types/equipment.types'
 import { WOF_RESULTS, type QualificationStatus, type QualificationType, type TechnicianQualification, type TechnicianQualificationInput, type WofInspection, type WofWorkflowStatus } from '../types/wof.types.ts'
 import { canBeAssignedJobs } from '../../mechanics/staffDirectory.ts'
@@ -66,7 +67,8 @@ export function getWofDueStatus(required?: boolean | null, expiry?: string | nul
 
 export function getLatestWofInspection(inspections: WofInspection[], equipmentId: string) {
     return inspections
-        .filter((inspection) => inspection.equipmentId?.toLowerCase() === equipmentId.toLowerCase())
+        .filter((inspection) => inspection.equipmentId?.toLowerCase() === equipmentId.toLowerCase()
+            && (!inspection.gr_Job || inspection.gr_Job.gr_jobtype === JOB_TYPES.WOF))
         .sort((left, right) => (right.createdon || right.gr_inspectiondate || '').localeCompare(left.createdon || left.gr_inspectiondate || ''))[0]
 }
 
@@ -76,7 +78,9 @@ export function getWofWorkflowStatus(
     schedule: JobScheduleOption | undefined,
     dueSoonDays = WOF_DUE_SOON_DAYS,
 ): WofWorkflowStatus {
-    if (!inspection?.gr_Job) return getWofDueStatus(true, equipment.gr_currentwofexpiry, undefined, dueSoonDays) as WofWorkflowStatus
+    if (!inspection?.gr_Job || inspection.gr_Job.gr_jobtype !== JOB_TYPES.WOF) {
+        return getWofDueStatus(true, equipment.gr_currentwofexpiry, undefined, dueSoonDays) as WofWorkflowStatus
+    }
     if (inspection.gr_wofresult === WOF_RESULTS.CANCELLED) {
         return getWofDueStatus(true, equipment.gr_currentwofexpiry, undefined, dueSoonDays) as WofWorkflowStatus
     }

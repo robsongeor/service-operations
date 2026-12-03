@@ -1,10 +1,10 @@
 import { applicationAccessFromEnvironment } from '../../../auth/applicationAccess'
-import { updateEquipmentDetails } from '../services/equipmentDetailsApi'
+import { updateEquipmentDetails, updateEquipmentServicingStatus as updateEquipmentServicingStatusApi } from '../services/equipmentDetailsApi'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMsal } from '@azure/msal-react'
 import { useActiveMsalAccount } from '../../../auth/useActiveMsalAccount'
 import { createCustomer as createCustomerApi, fetchCustomers, searchCustomers, updateCustomer as updateCustomerApi } from '../../jobs/services/customersApi'
-import { updateEquipmentSite } from '../../jobs/services/equipmentApi'
+import { invalidateEquipmentCache, updateEquipmentSite } from '../../jobs/services/equipmentApi'
 import { createSite as createSiteApi, fetchCustomerSites, fetchSites, updateSite as updateSiteApi } from '../../jobs/services/sitesApi'
 import type { Customer, CustomerSaveInput } from '../../jobs/types/customer.types'
 import type { Equipment } from '../../jobs/types/equipment.types'
@@ -33,6 +33,7 @@ import {
 } from '../servicePlans/servicePlanApi'
 import type { EquipmentServicePlan } from '../servicePlans/equipmentServicePlan.types'
 import type { MaintenanceProfile } from '../servicePlans/maintenanceConfiguration'
+import type { EquipmentServicingStatus } from '../types/equipmentServicingStatus'
 import { updateEquipmentCurrentHourMeter } from '../servicePlans/servicePlanApi'
 import type { SignedInUserInfo } from '../../../auth/signedInUser'
 import {
@@ -284,6 +285,108 @@ export function useEquipmentManager(options: UseEquipmentManagerOptions = {}) {
             const message = error instanceof Error ? error.message : 'Equipment could not be saved.'
             setSaveError(message)
             throw error
+        } finally {
+            setIsSaving(false)
+        }
+    }
+
+    const updateEquipmentServicingStatuses = async (
+        records: readonly Equipment[],
+        servicingStatus: EquipmentServicingStatus,
+    ) => {
+        const succeeded: string[] = []
+        const failures: Array<{ equipmentId: string; message: string }> = []
+        setIsSaving(true)
+        setSaveError('')
+        try {
+            const access = applicationAccessFromEnvironment(account)
+            if (!access.canEditEquipmentDetails) throw new Error('Servicing Status editing is not permitted.')
+            const token = await getToken()
+            for (let index = 0; index < records.length; index += 8) {
+                const batch = records.slice(index, index + 8)
+                await Promise.all(batch.map(async (record) => {
+                    try {
+                        await updateEquipmentServicingStatusApi(token, record, servicingStatus, { invalidate: false })
+                        succeeded.push(record.gr_equipmentid)
+                    } catch (error) {
+                        failures.push({
+                            equipmentId: record.gr_equipmentid,
+                            message: error instanceof Error ? error.message : 'Servicing Status could not be saved.',
+                        })
+                    }
+                }))
+            }
+            if (succeeded.length) {
+                invalidateEquipmentCache(token)
+                const changed = new Set(succeeded)
+                setEquipment((current) => current.map((item) => changed.has(item.gr_equipmentid)
+                    ? { ...item, gr_servicingstatus: servicingStatus }
+                    : item))
+                await onScopedDataChangedRef.current?.()
+            }
+            return { succeeded, failures }
+        } finally {
+            setIsSaving(false)
+        }
+    }
+
+    const updateEquipmentMaintenanceProfiles = async (
+        records: readonly Equipment[],
+        maintenanceProfile: MaintenanceProfile,
+    ) => {
+        const succeeded: string[] = []
+        const failures: Array<{ equipmentId: string; message: string }> = []
+        const profileWritten = new Set<string>()
+        const syncedPlans: EquipmentServicePlan[] = []
+        setIsSaving(true)
+        setSaveError('')
+        try {
+            const access = applicationAccessFromEnvironment(account)
+            if (!access.canEditEquipment) throw new Error('Maintenance Profile editing is not permitted.')
+            const token = await getToken()
+            for (let index = 0; index < records.length; index += 8) {
+                const batch = records.slice(index, index + 8)
+                await Promise.all(batch.map(async (record) => {
+                    let savedProfile = false
+                    try {
+                        await updateEquipmentMaintenanceProfile(token, record.gr_equipmentid, maintenanceProfile, {
+                            etag: record['@odata.etag'],
+                            invalidate: false,
+                        })
+                        savedProfile = true
+                        profileWritten.add(record.gr_equipmentid)
+                        const updated = { ...record, gr_maintenanceprofile: maintenanceProfile }
+                        const recordPlans = servicePlans.filter((plan) =>
+                            plan._gr_equipment_value?.toLowerCase() === record.gr_equipmentid.toLowerCase())
+                        syncedPlans.push(...await syncEquipmentServiceProgramme(token, updated, recordPlans, { createMissing: false }))
+                        succeeded.push(record.gr_equipmentid)
+                    } catch (error) {
+                        failures.push({
+                            equipmentId: record.gr_equipmentid,
+                            message: savedProfile
+                                ? 'The profile was saved, but its service schedule could not be refreshed. Retry this machine.'
+                                : error instanceof Error ? error.message : 'Maintenance Profile could not be saved.',
+                        })
+                    }
+                }))
+            }
+            if (profileWritten.size) {
+                invalidateEquipmentCache(token)
+                setEquipment((current) => current.map((item) => profileWritten.has(item.gr_equipmentid)
+                    ? { ...item, gr_maintenanceprofile: maintenanceProfile }
+                    : item))
+                if (syncedPlans.length) {
+                    const changedEquipment = new Set(syncedPlans
+                        .map((plan) => plan._gr_equipment_value?.toLowerCase())
+                        .filter((id): id is string => Boolean(id)))
+                    setServicePlans((current) => [
+                        ...current.filter((plan) => !changedEquipment.has(plan._gr_equipment_value?.toLowerCase() ?? '')),
+                        ...syncedPlans,
+                    ])
+                }
+                await onScopedDataChangedRef.current?.()
+            }
+            return { succeeded, failures }
         } finally {
             setIsSaving(false)
         }
@@ -686,6 +789,8 @@ export function useEquipmentManager(options: UseEquipmentManagerOptions = {}) {
         downloadSiteInductionDocument,
         createEquipment,
         updateEquipment,
+        updateEquipmentServicingStatuses,
+        updateEquipmentMaintenanceProfiles,
         loadEquipmentServicePlans,
         loadEquipmentServicePlansForIds,
         searchEquipmentCustomers,

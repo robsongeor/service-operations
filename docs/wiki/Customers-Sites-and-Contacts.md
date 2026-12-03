@@ -28,7 +28,8 @@ Before creating anything:
    - **Jobs** shows the Customer's Jobs;
    - **Contacts** shows Customer-wide and Site-linked Contacts;
    - **Info** shows accounts information, purchase-order requirements and long-term notes; and
-   - **Quotes** is also visible to Office Admins.
+   - **Quotes** is also visible to Office Admins. An Office Admin with the separate Quote Creator
+     access can open and edit a Quote from this tab; other Office Admins retain read-only access.
 
 Job Book Admin and Office Admin access is intentionally restricted. These roles can view Customer
 information but cannot directly edit the Customer's accounts contact, accounts phone, accounts
@@ -110,4 +111,4 @@ support email.
 
 Back to [Service Operations user guides](Home) · [Job Book Admin guide](Job-Book-Admin-Guide) · [Office Admin guide](Office-Admin-Guide) · [Equipment guide](Equipment-Guide)
 
-_Last reviewed: 21 October 2026._
+_Last reviewed: 2 December 2026._

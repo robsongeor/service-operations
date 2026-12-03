@@ -25,7 +25,7 @@ See the [audit](../reviews/2026-10-10-application-audit.md) for current release 
 
 | Candidate | Source evidence | Removal procedure / what would break |
 | --- | --- | --- |
-| `src/alpha/job-api-test/JobApiTestScreen.tsx` and its CSS | No current route/import consumer found | Recheck repository-wide references, remove screen and only exclusively owned CSS, build both variants. Do not delete shared API helpers used by GreenTree review |
+| `src/alpha/job-api-test/JobApiTestScreen.tsx` and its CSS | No current route/import consumer found | Recheck repository-wide references, remove the screen and only its exclusively owned CSS, then build both variants. |
 | `src/alpha/test-screen/TestScreen.tsx` | No current route/import consumer found | Check developer scripts/deep links, then remove isolated screen. Its imported shared services are not thereby obsolete |
 | `src/alpha/customers/CustomerOpenJobsTab.tsx` | Current dashboard uses `CustomerJobsTab`; no importer of old tab found | Remove after checking tests and open-Job filtering replacement; test Customer Jobs navigation and status filters |
 | `src/alpha/customers/SiteMaintenanceSettingsDrawer.tsx` | No current importer found | Remove component only after recheck. **Keep its CSS:** `SiteSettingsDrawer` and Site Check schedule settings import it. Move/rename shared styles first if cleaning filenames |
@@ -111,7 +111,7 @@ and deployment runbooks, with backups and rollback, rather than deleting feature
 | `JobsTableSortIcon` compatibility wrapper | Migrate WOF and Quotes imports to the shared owner, test sorting/accessibility, then remove wrapper |
 | Custom mechanic/equipment selectors | Extend shared selector contracts for portal placement, async search, action rows and focus first; migrate with keyboard tests. Deleting them loses supplier/unknown-equipment or drawer behavior |
 | `JobBookPrototypeScreen` name | Live `/job-book` route. Rename imports/tests/docs only; it is not an unused prototype |
-| `GreentreeEquipmentTestScreen` name | Live `/equipment/greentree-test` review route. Review operational consumers before any removal |
+| `GreentreeEquipmentTestScreen` and Maintenance Booking | Removed 1 December 2026 after repository-wide consumer review; replaced by `/servicing`. |
 | `/mechanics` route and `mechanics` filenames | Route is a Staff compatibility redirect; Dataverse still uses mechanic schema. Preserve deep links or announce migration. Never rename/delete schema as a UI-label cleanup |
 | `realtime-api` old handler directories | v4 `src/functions` wrappers still require handlers in the older directory layout. Migrate imports/runtime deployment before deleting them; otherwise Functions fail to load |
 | Direct Add Site header button | Removed from Customer header intentionally. Shared inline Site creation and existing Site settings remain in use; do not delete those capabilities with the button |

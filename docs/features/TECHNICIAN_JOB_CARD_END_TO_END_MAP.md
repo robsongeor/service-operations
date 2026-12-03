@@ -27,7 +27,7 @@ It does not replace the detailed security, storage or rollout documents.
 - Technician form, draft recovery, time/travel, parts, meter, observations and photos.
 - Immutable submission evidence and private office access.
 - Open jobs, Submitted, Needs follow-up and Completed office queues.
-- Office audit, correction, follow-up, GreenTree-entry confirmation and optional approved meter sync.
+- Office audit, correction, follow-up, GreenTree-entry confirmation and optional automatic meter sync.
 - Conservative multi-technician completeness and the With Technician → Completion Review attempt.
 
 ### Deliberately outside this workflow
@@ -68,7 +68,7 @@ route alone is not authorization.
 | Where is office processing up to? | Azure office status, activity audit and ETag. |
 | What is the operational Job status? | Dataverse `gr_status`; never inferred from office display labels. |
 | Was GreenTree updated? | GreenTree itself. “Mark complete” records that an administrator says entry is complete. |
-| Is a meter approved/applied? | Saved office approval plus the separate meter-sync status and bound Job provenance. |
+| Was the submitted meter processed/applied? | Saved office-processing evidence plus the separate meter-sync status and bound Job provenance. |
 
 ## End-to-end primary path
 
@@ -86,8 +86,8 @@ route alone is not authorization.
 | 10 | Every current required return is verified. | Only an Allocated Job may move to Completion Review; incomplete/unavailable checks block. | Multi-tech progress becomes all received/withdrawn. |
 | 11 | Reviewer checks evidence and optionally starts GreenTree entry. | Azure office audit records actor/time; no evidence is changed and no lock is taken. | Pending → In review, shown under Needs follow-up. |
 | 12 | Reviewer records follow-up/corrections as needed. | Required notes append to audit; Resume returns follow-up to In review. | Shared queue reflects latest ETag-protected action. |
-| 13 | GreenTree entry is genuinely finished; reviewer marks complete. | Office outcome becomes Processed in GreenTree; optional approved meter is handled separately. | Card moves to Completed. |
-| 14 | Operational completion occurs through its own accepted workflow. | Job completion and Service/WOF side effects remain separate. | Office filing alone never sets Job Complete. |
+| 13 | GreenTree entry is genuinely finished; reviewer marks complete. | Office outcome becomes Processed in GreenTree; when enabled, a valid submitted meter/date is automatically synchronized to the linked Job. | Card moves to Completed; meter state reports applied, superseded, pending, or failed. |
+| 14 | Every current required card is processed and any submitted meter work is settled. | The protected reconciliation changes an eligible Job to Complete and stamps its server completion date; Service plan baselines are not written. WOF retains its separate accepted workflow. | Pending, failed or conflicting meter work keeps the Job in Completion Review. |
 
 ## State models
 
@@ -314,7 +314,7 @@ Compatibility rules:
 | JC-A05 | Missing technician or invalid/missing email | No secure link or dispatch is created. | Current |
 | JC-A06 | Recipient outside approved pilot | Client disables and server rejects generation. | Current release restriction |
 | JC-A07 | Localhost/loopback send | Rejected before token-dependent reads, link generation or dispatch. | Current |
-| JC-A08 | Unauthorized sender/reviewer | Route/action is denied; valid sign-in alone is insufficient. | Current; live named-user acceptance remains open |
+| JC-A08 | Unauthorized sender/reviewer | Route/action is denied; valid sign-in alone is insufficient. Review requires Full Access, Service Coordinator, or Office Admin / Job Card Admin. | Current; live role acceptance remains open |
 | JC-A09 | Primary versus additional technician | Each uses an independent scope; one cannot replace another's link/evidence. | Current |
 | JC-A10 | Job or assignment changes while composing | Guarded workflow rejects stale version/details; reopen preview. | Current |
 | JC-A11 | First confirmed send while Job is Staging | Move only Staging → With Technician after confirmed dispatch. | Current contract; deployed acceptance required |
@@ -419,10 +419,12 @@ Compatibility rules:
 | JC-F10 | Stale ETag/two reviewers | Reject write, keep local draft, require refresh before deciding again. | Current |
 | JC-F11 | Unsupported fields/actor spoofing/activity overflow | Fail closed. Server authors identity/time. | Current |
 | JC-F12 | Card has a meter but approval feature is off | Complete office filing without silently approving/writing the meter. | Current release behavior |
-| JC-F13 | Meter approval enabled | Require explicit confirmation and valid recorded date; correction/lower/large jump needs reason. | Gated/off in released build |
+| JC-F13 | Automatic meter sync enabled | Mark complete uses the immutable submitted whole-hour reading and submitted valid recorded date without a second office confirmation; missing/invalid dates block filing. | Gated/off in released build |
 | JC-F14 | Meter write succeeds | Patch only bound Job reading/date/type/reference under ETag; no completion/maintenance fields. | Gated |
-| JC-F15 | Meter write fails after approval saved | Show pending/failed and allow idempotent retry; office evidence remains filed. | Gated |
+| JC-F15 | Meter write fails after processing evidence is saved | Show pending/failed and allow idempotent retry; office evidence remains filed. | Gated |
 | JC-F16 | Newer reading, changed Equipment, completed Job, same-day conflict or provenance mismatch | Do not overwrite silently; require operations reconciliation. | Gated fail-closed rule |
+| JC-F17 | Every current required card is office-processed | After submitted meter work is applied or safely superseded, change eligible With Technician/Completion Review Job to Complete and stamp the server completion date. | Implemented locally; deployment gated |
+| JC-F18 | Required meter work is pending, failed or conflicting | Keep the Job in Completion Review; do not complete around the meter writer. | Implemented locally; fail closed |
 
 ### G. Compatibility, failures and security
 
@@ -432,7 +434,7 @@ Compatibility rules:
 | JC-G02 | Backend lacks recovery capability | Hide Resume/corrections/returns while retaining established review and downloads. | Current compatibility |
 | JC-G03 | Backend lacks meter-date capability | Do not render, validate or send the new meter date. | Current compatibility |
 | JC-G04 | Anonymous review/photo request | Reject. Public token authorizes only its own active submission flow. | Current |
-| JC-G05 | Authenticated user outside reviewer allowlist | Reject even if identity/token is otherwise valid. | Current |
+| JC-G05 | Authenticated user outside the three approved reviewer roles | Reject even if identity/token is otherwise valid; direct and team-derived roles are evaluated. | Current |
 | JC-G06 | Hosted server tries memory-store/local bypass | Fail closed. | Current |
 | JC-G07 | Upstream/shared backend unavailable | Show unavailable/error, not an empty queue/history. | Current |
 | JC-G08 | Per-Job history exceeds bound | Return explicit truncation and block destructive assignment decisions. | Current |
@@ -500,7 +502,7 @@ each run. Never use production evidence mutation merely to prove a UI state.
 12. Status automation failure followed by scheduled recovery after office filing.
 13. Assignment/history permission failure and ≥501-history fail-closed behavior.
 14. Legacy Dataverse evidence beside a current Azure cycle.
-15. Gated meter approval: success, failed write/retry, newer reading and changed Equipment.
+15. Gated automatic meter processing: success, failed write/retry, newer reading and changed Equipment.
 16. Narrow/mobile portal and office review, private photo/PDF/ZIP downloads, cancellation and account switch.
 17. Parts handover: Mo remains Awaiting while Rick is added/sent; both returns remain independently required.
 18. Sick before attendance: withdraw Mo with a reason, add/send Rick and verify Mo remains visible but not required.

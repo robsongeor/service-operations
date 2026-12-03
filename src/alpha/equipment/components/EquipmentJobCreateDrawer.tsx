@@ -4,16 +4,19 @@ import type { Site } from '../../jobs/types/site.types'
 import JobCreateDrawer, { type JobCreateInitialValues } from '../../jobs/components/JobCreateDrawer'
 import JobEditDrawer from '../../jobs/components/JobEditDrawer'
 import type { Job } from '../../jobs/types/job.types'
+import type { JobSaveInput } from '../../jobs/types/jobSave.types'
 import { useJobs } from '../../jobs/hooks/useJobs'
 
 type Props = {
     equipment: Equipment
     initialContactId?: string
+    initialValues?: Pick<JobCreateInitialValues, 'jobType' | 'serviceType' | 'description'>
+    jobCreationContext?: Pick<JobSaveInput, 'coordinatorManaged' | 'operatingBranch'>
     onClose: () => void
     onCreated: () => void | Promise<void>
 }
 
-export default function EquipmentJobCreateDrawer({ equipment, initialContactId, onClose, onCreated }: Props) {
+export default function EquipmentJobCreateDrawer({ equipment, initialContactId, initialValues: requestedInitialValues, jobCreationContext, onClose, onCreated }: Props) {
     const [createdJob, setCreatedJob] = useState<Job | null>(null)
     const scopedData = useMemo(() => ({
         jobs: [],
@@ -78,6 +81,7 @@ export default function EquipmentJobCreateDrawer({ equipment, initialContactId, 
         ? siteContacts.filter((siteContact) => siteContact.gr_Site?.gr_siteid === siteId)
         : []
     const initialValues: JobCreateInitialValues = {
+        ...requestedInitialValues,
         equipmentId: equipment.gr_equipmentid,
         siteId,
         customerId: equipment.gr_Site?.gr_Customer?.gr_customerid ?? '',
@@ -150,7 +154,7 @@ export default function EquipmentJobCreateDrawer({ equipment, initialContactId, 
     return <JobCreateDrawer
         {...sharedProps}
         initialValues={initialValues}
-        onCreateJob={createJob}
+        onCreateJob={(input) => createJob({ ...input, ...jobCreationContext })}
         closeAfterCreate={false}
         onCreated={async (jobId) => {
             const refreshed = await fetchJobForDrawer(jobId)

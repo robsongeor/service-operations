@@ -1,4 +1,6 @@
 import { JOB_BOOKS, jobNumberBelongsToBook, REGIONAL_JOB_BOOK_ALLOCATION_ENABLED, type JobBookKey } from '../../job-book/jobBookConfig.ts'
+import { JOB_TYPES, type JobType } from '../types/jobType.types.ts'
+import { SERVICE_TYPES, type ServiceType } from '../../equipment/servicePlans/equipmentServicePlan.types.ts'
 
 export type RegisterJobBookCommand = Readonly<{
     kind: 'register'
@@ -6,6 +8,8 @@ export type RegisterJobBookCommand = Readonly<{
     requestId: string
     book: JobBookKey
     description: string
+    jobType: JobType
+    serviceType?: ServiceType
     orderNumber?: string
     siteId: string
     equipmentId?: string
@@ -60,11 +64,11 @@ function text(value: string | undefined, maximum: number, required = false) {
 export function buildJobRegistrationAction(command: JobRegistrationCommand) {
     if (!command || (command.kind !== 'register' && command.kind !== 'allocate')) throw new JobRegistrationError('invalid', 'Select a supported registration action.')
     const allowed = command.kind === 'register'
-        ? ['kind', 'requestId', 'book', 'description', 'orderNumber', 'siteId', 'equipmentId', 'equipmentUnknown', 'contactId', 'mechanicId', 'externalSupplierDetails']
+        ? ['kind', 'requestId', 'book', 'description', 'jobType', 'serviceType', 'orderNumber', 'siteId', 'equipmentId', 'equipmentUnknown', 'contactId', 'mechanicId', 'externalSupplierDetails']
         : ['kind', 'requestId', 'book', 'jobId', 'etag']
     if (Object.keys(command).some((field) => !allowed.includes(field))) throw new JobRegistrationError('invalid', 'Registration cannot change operational controls or accept additional fields.')
     if (!Object.hasOwn(JOB_BOOKS, command.book)) throw new JobRegistrationError('invalid', 'Select a supported regional Job Book.')
-    const parameters: Record<string, string | boolean> = { RequestId: id(command.requestId), Book: command.book }
+    const parameters: Record<string, string | boolean | number> = { RequestId: id(command.requestId), Book: command.book }
     if (command.kind === 'allocate') {
         const version = typeof command.etag === 'string' && command.etag.match(/^W\/"([0-9]+)"$/)
         if (!version) throw new JobRegistrationError('invalid', 'Reload the Job to obtain its exact current version.')
@@ -73,6 +77,19 @@ export function buildJobRegistrationAction(command: JobRegistrationCommand) {
     } else {
         if (typeof command.equipmentUnknown !== 'boolean' || command.equipmentUnknown === Boolean(command.equipmentId)) throw new JobRegistrationError('invalid', 'Select Equipment or explicitly confirm it is not known yet.')
         parameters.Description = text(command.description, 4000, true)
+        const allowedJobTypes: readonly JobType[] = [JOB_TYPES.BREAKDOWN, JOB_TYPES.SERVICE, JOB_TYPES.WORKSHOP, JOB_TYPES.TRANSPORT, JOB_TYPES.OTHER]
+        if (!allowedJobTypes.includes(command.jobType)) {
+            throw new JobRegistrationError('invalid', 'Select a supported Job Book job type.')
+        }
+        parameters.JobType = command.jobType
+        if (command.jobType === JOB_TYPES.SERVICE) {
+            if (command.serviceType == null || command.serviceType === SERVICE_TYPES.NONE || ![
+                SERVICE_TYPES.CHECKOVER, SERVICE_TYPES.A, SERVICE_TYPES.B, SERVICE_TYPES.C,
+            ].includes(command.serviceType)) throw new JobRegistrationError('invalid', 'Select Checkover, A, B or C for a Service job.')
+            parameters.ServiceType = command.serviceType
+        } else if (command.serviceType != null && command.serviceType !== SERVICE_TYPES.NONE) {
+            throw new JobRegistrationError('invalid', 'A Service type can only be set on a Service job.')
+        }
         parameters.OrderNumber = text(command.orderNumber, 100)
         parameters.SiteId = id(command.siteId)
         parameters.EquipmentUnknown = command.equipmentUnknown
@@ -86,7 +103,7 @@ export function buildJobRegistrationAction(command: JobRegistrationCommand) {
     return {
         action: command.kind === 'register' ? 'gr_RegisterJobBookJob' : 'gr_AllocateJobBookNumber',
         parameters: Object.freeze(parameters),
-        expectedJobId: command.kind === 'register' ? parameters.RequestId : parameters.JobId,
+        expectedJobId: command.kind === 'register' ? parameters.RequestId as string : parameters.JobId as string,
     }
 }
 

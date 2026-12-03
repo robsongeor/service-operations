@@ -2,11 +2,11 @@
 
 Recorded status: thirteen-account Entra and Dataverse roster and home branches re-audited live on
 21 October 2026.
-The restricted-access server guard `1.0.26.0` is recorded deployed; named-user acceptance remains
-required. Nargiza's 22 October Site-create attempt exposed a rejected safe Site default. The narrow
-release permits exactly that safe Boolean default without broadening Site master-data access.
-The 10 October source audit found the guard disagrees with approved mechanic and Equipment
-editing capabilities. See [release gates](../../RELEASE_READINESS.md) and
+The restricted-access server guard `1.0.32.0` is deployed; named-user end-to-end acceptance remains
+required. Nargiza's 22 October Site-create attempt exposed a rejected safe Site default, corrected
+without broadening Site master-data access. The approved WOF/REGO Equipment fields were added to
+the guard on 1 December, resolving the client/server Equipment payload mismatch. See
+[release gates](../../RELEASE_READINESS.md) and
 [audit A01](../reviews/2026-10-10-application-audit.md#a01--client-permissions-and-server-allowlists-disagree).
 Do not treat the intended matrix below as proof that every operation succeeds.
 
@@ -75,15 +75,16 @@ The JobBookAdmin profile permits correction and mechanic selection but must sepa
 GT/Timecloud marker writes and review access. The existing JobBookOnly profile cannot substitute:
 it does not permit corrections to managed Jobs. Keep Office Admin on the existing JobCardAdmin
 profile and implement the distinct restricted profile, including navigation, landing route and
-server/Dataverse enforcement. Job Card API/private evidence access must match the approved
-reviewer set. Inspect existing production reviewers before applying a reconciled manifest.
-The live authoritative yellow-cliff backend reviewer allowlist was re-read on 20 October 2026. The current reviewer
-set is George, Bruce, Andy, Pubudu, Jess and Nargiza. Recreate only this approved reviewer set
-when the permanent V2/shared backend replaces the temporary proxy.
+server/Dataverse enforcement. Job Card API/private evidence access must match the approved role
+set. Local source now verifies direct and team-derived Dataverse roles instead of duplicating the
+roster in an email setting. A read-only 30 November live audit confirmed George, Bruce, Andy,
+Pubudu, Jess and Nargiza hold the admitted roles; the seven Job Book Admin users hold only the
+denied workflow role. Compatible backend deployment and actual-account acceptance remain required.
 
 ## Job Book Admin correction scope
 
-- Create Job Book entries and correct Equipment, Customer/Site, Contact, description and PO.
+- Create Job Book entries and correct Equipment, Customer/Site, Contact, description, PO and the
+  standard Job Type. Service corrections also require Checkover/A/B/C.
 - Continue making those factual corrections after the same Job enters Service coordination.
 - May mark eligible entries Void with a required reason. Preserve the allocated number, original
   evidence and audit history. Existing eligibility rules still apply: coordinator-managed work and
@@ -91,8 +92,9 @@ when the permanent V2/shared backend replaces the temporary proxy.
   versions and atomic Job/ledger updates where linked; reject concurrent changes safely.
 - Mechanic selection is permitted through the shared approved workflow. Do not send technician emails, review Job Cards,
   mark Processed in GreenTree or change GreenTree/Timecloud entry ticks.
-- Do not change coordinator membership, scheduling, Job type, operational status, permanent
-  numbers or original technician evidence through the correction workflow.
+- Do not change coordinator membership, scheduling, operational status, permanent numbers or
+  original technician evidence through the correction workflow. WOF and Site Check remain owned by
+  their specialist workflows and cannot be selected as ordinary Job Book corrections.
 - Address follows the selected Site; correcting a Job does not implicitly move Equipment or
   rewrite shared Site details. Use the existing narrow correction service and exact ETags.
 - Enforce field allowlists server-side; never grant broad Job Write and rely on hidden controls.
@@ -158,8 +160,8 @@ and tested for the final approved reviewer roster.
 
 These are intended navigation and action boundaries. They must also hold for direct links,
 related-record drawers and API requests. The profiles and restricted screens are implemented;
-the current signed live server guard is `1.0.26.0`. It permits only the Boolean `false` induction
-default during restricted Site creation and still requires Nargiza's acceptance. All 14
+the current signed live server guard is `1.0.32.0`. It permits only the Boolean `false` induction
+default during restricted Site creation and the approved Equipment compliance fields. All 14
 restricted-access and 15 numbering-invariant
 steps are enabled and independently verified. That deployment evidence still does not prove every
 capability above works with real restricted accounts.
@@ -169,7 +171,7 @@ capability above works with real restricted accounts.
 Service Coordinators can use Customers, Equipment, WOF, Service Jobs,
 Job Card Reviews, Job Book, Scheduling, Quotes and Pricing. Job Import is restricted to Full Access.
 
-They cannot open Overview, Staff, Maintenance Booking, Greentree Review, Equipment Photos, Equipment Map, Job Map, Site Checks,
+They cannot open Overview, Staff, Servicing, Equipment Photos, Equipment Map, Job Map, Site Checks,
 Chargeable Invoices or Checklist Admin. These items are absent from the menu and their direct URLs
 fail closed. George's FullAccess profile remains unrestricted.
 
@@ -192,11 +194,15 @@ remains separate from assignment verification.
   coordinator-membership and concurrency safeguards.
 - [x] Job Book Admins may create Customers/Sites, explicitly move Equipment and update Equipment details.
 - [x] Office Admins Jess and Nargiza receive the same Equipment-detail editing permission as Job Book Admins.
+- [x] New Job Book entries require one of Service, Breakdown, Transport, Workshop/Prep or Other.
+  Service requires Checkover/A/B/C beside Job Type; no maintenance schedule is loaded in the create
+  drawer. The Choice and API fields are provisioned; unified workflow `1.0.30.0` includes the
+  verified temporary legacy-client bridge until the compatible clients are deployed.
 - [x] Job Book Admins have separate Customers and Equipment screens, with the agreed permissions;
   Office Admins retain those screens too.
-- [ ] Reconcile the approved Equipment-detail scope with the server allowlist: fleet/aliases,
-  make/model, serial, Site and approved WOF/REGO edits. Current guard excludes compliance while the
-  client sends it. Maintenance plans, ownership changes and historical readings are not implied.
+- [x] Reconciled the approved Equipment-detail scope with the server allowlist: fleet/aliases,
+  make/model, serial, Site, registration number, compliance status, WOF-required, current WOF expiry
+  and REGO expiry. Maintenance plans, last-WOF evidence, ownership changes and readings remain denied.
 - [x] Define the Service coordinator screen boundary and deny the eight excluded direct routes.
 - [x] Use the reviewed named roster in the V3 yellow-cliff acceptance environment; real-account
   operation checks remain open.
@@ -208,16 +214,18 @@ remains separate from assignment verification.
 - [ ] Accept the implemented JobBookAdmin profile separately from JobBookOnly and JobCardAdmin.
   Verify corrections, mechanic selection and eligible Void; deny email, marker writes, review and coordinator operations
   through both the UI and direct APIs.
-- [ ] Implement and verify the approved Customer/Site creation, Equipment movement and detail-edit
-  permissions; test stale saves, historical preservation and denial of unrelated actions.
+- [ ] Complete actual-account acceptance for the deployed Customer/Site creation, Equipment movement
+  and detail-edit permissions; test stale saves, historical preservation and denial of unrelated
+  actions. The `1.0.32.0` compliance allowlist and offline denial tests are complete.
 - [x] Verify all thirteen target accounts, environment access, existing roles/team membership and
   authoritative permissions. Do not infer permissions from Staff records or menu visibility.
 - [x] Provision/assign the reviewed roles through separately authorized rollout actions and verify
   the final direct assignments.
 - [ ] Test each role with its actual account, including denied actions and direct API requests.
 - [ ] Keep George's FullAccess and the coordinator role distinct in the assignment manifest.
-- [x] Reconcile the live authoritative Job Card reviewer allowlist to the approved six users, preserving
-  existing authorized access. Repeat verification when the permanent V2/shared backend is provisioned.
+- [x] Replace the separate reviewer email list with direct/team-derived Dataverse role admission for
+  Full Access, Service Coordinator and Office Admin, and verify the 13-user live Dataverse roster.
+  Repeat allowed/denied acceptance after the compatible shared backend is deployed.
 
 Related: [rollout plan](JOB_BOOK_ROLLOUT_PLAN.md),
 [Admin review design](JOB_CARD_ADMIN_REVIEW_IMPLEMENTATION_PLAN.md),
@@ -230,6 +238,7 @@ The 3 October local/sample verification and earlier 785-test result are preserve
 real-user authorization and their “guard not installable” and “no assignment” statements were
 superseded by later deployment and mechanic-selection decisions.
 
-The current offline baseline is in the [10 October audit](../reviews/2026-10-10-application-audit.md):
-835/838 Node tests, 64 restricted-policy checks, 47 registration checks and six lint errors.
-The server-policy mismatch must be corrected before named-user acceptance can pass.
+The historical baseline is in the [10 October audit](../reviews/2026-10-10-application-audit.md).
+The current restricted guard has 249 passing offline checks, and the exact signed `1.0.32.0` binary
+is live. Actual-account allowed/denied acceptance is still required; offline tests and assignment
+verification do not substitute for that walkthrough.

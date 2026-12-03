@@ -188,6 +188,8 @@ namespace ServiceOperations.Access
                 if (target.LogicalName == "gr_job" && context.MessageName == "Create" && creating)
                 {
                     var expected = new HashSet<string>(new[] { "gr_description", "gr_ordernumber", "gr_site", "gr_status", "gr_coordinatormanaged", "gr_operatingbranch" });
+                    if (SuppliedChoice(parent.InputParameters, "JobType")) expected.Add("gr_jobtype");
+                    if (SuppliedChoice(parent.InputParameters, "ServiceType")) expected.Add("gr_servicetype");
                     foreach (var pair in new[] { new[] { "EquipmentId", "gr_equipment", "gr_equipment" }, new[] { "ContactId", "gr_contact", "gr_contact" }, new[] { "MechanicId", "gr_mechanic", "gr_mechanic" } })
                         if (parent.InputParameters.Contains(pair[0]) && parent.InputParameters[pair[0]] is Guid && (Guid)parent.InputParameters[pair[0]] != Guid.Empty) expected.Add(pair[1]);
                     string externalSupplier = parent.InputParameters.Contains("ExternalSupplierDetails") ? parent.InputParameters["ExternalSupplierDetails"] as string : null;
@@ -205,6 +207,8 @@ namespace ServiceOperations.Access
                         branch != null && branch.Value == BranchValue(book) &&
                         !target.GetAttributeValue<bool>("gr_coordinatormanaged") &&
                         SameText(parent.InputParameters, "Description", target.GetAttributeValue<string>("gr_description")) &&
+                        SameOptionalChoice(parent.InputParameters, "JobType", target, "gr_jobtype") &&
+                        SameOptionalChoice(parent.InputParameters, "ServiceType", target, "gr_servicetype") &&
                         SameText(parent.InputParameters, "OrderNumber", target.GetAttributeValue<string>("gr_ordernumber")) &&
                         SameText(parent.InputParameters, "ExternalSupplierDetails", target.GetAttributeValue<string>("gr_externalsupplierdetails"));
                 }
@@ -285,6 +289,23 @@ namespace ServiceOperations.Access
         {
             string supplied = inputs.Contains(input) ? inputs[input] as string : null;
             return String.Equals((supplied ?? "").Trim(), value ?? "", StringComparison.Ordinal);
+        }
+        static bool SameChoice(ParameterCollection inputs, string input, Entity target, string field)
+        {
+            var value = target.GetAttributeValue<OptionSetValue>(field);
+            return inputs.Contains(input) && inputs[input] is int && value != null && value.Value == (int)inputs[input];
+        }
+        static bool SameOptionalChoice(ParameterCollection inputs, string input, Entity target, string field)
+        {
+            bool supplied = SuppliedChoice(inputs, input);
+            return supplied ? SameChoice(inputs, input, target, field) : !target.Contains(field) ||
+                (target.GetAttributeValue<OptionSetValue>(field) != null && target.GetAttributeValue<OptionSetValue>(field).Value == 122830003);
+        }
+        static bool SuppliedChoice(ParameterCollection inputs, string input)
+        {
+            // Optional Integer Custom API parameters can arrive as zero when omitted by
+            // legacy Web API clients. Zero is not a valid classification Choice value.
+            return inputs.Contains(input) && inputs[input] is int && (int)inputs[input] != 0;
         }
         static bool ValidNumber(string book, string number)
         {
@@ -524,8 +545,12 @@ namespace ServiceOperations.Access
     public static class RestrictedWritePolicy
     {
         static readonly string[] Ledgers = { "gr_jobbookentry", "gr_waikatojobbookentry", "gr_hastingsjobbookentry", "gr_christchurchjobbookentry" };
-        static readonly string[] JobDetails = { "gr_description", "gr_ordernumber", "gr_equipment", "gr_site", "gr_contact", "gr_mechanic", "gr_externalsupplierdetails" };
-        static readonly string[] EquipmentDetails = { "gr_fleet", "gr_alternatefleetnumbers", "gr_make", "gr_model", "gr_serial", "gr_site" };
+        static readonly string[] JobDetails = { "gr_description", "gr_ordernumber", "gr_jobtype", "gr_servicetype", "gr_equipment", "gr_site", "gr_contact", "gr_mechanic", "gr_externalsupplierdetails" };
+        static readonly string[] EquipmentDetails = {
+            "gr_fleet", "gr_alternatefleetnumbers", "gr_make", "gr_model", "gr_serial", "gr_site",
+            "gr_registrationnumber", "gr_compliancestatus", "gr_wofrequired", "gr_currentwofexpiry", "gr_regoexpiry",
+            "gr_servicingstatus"
+        };
         static readonly string[] IntakeDetails = { "gr_description", "gr_customerpo", "gr_equipment", "gr_customer", "gr_site", "gr_contact", "gr_fleetsnapshot", "gr_serialsnapshot", "gr_makesnapshot", "gr_modelsnapshot", "gr_customersnapshot", "gr_sitesnapshot", "gr_addresssnapshot", "gr_addressverified", "gr_addressnotfoundconfirmed", "gr_equipmentreviewrequired" };
         static readonly string[] SiteCreateDefaults = { "gr_inductionrequired" };
         // Dataverse can enrich a Create Target before a synchronous PreOperation plug-in runs.
@@ -555,6 +580,24 @@ namespace ServiceOperations.Access
                 if (!target.Contains(marker) || !(target[marker] is bool) || !(bool)target[marker] ||
                     !new[] { "open", "closed", "finalised" }.Contains(value, StringComparer.Ordinal)) Deny();
             }
+        }
+        static void ValidateJobClassification(Entity target, Entity before)
+        {
+            if (!target.Contains("gr_jobtype") && !target.Contains("gr_servicetype")) return;
+            var jobType = target.Contains("gr_jobtype") ? target.GetAttributeValue<OptionSetValue>("gr_jobtype") : before.GetAttributeValue<OptionSetValue>("gr_jobtype");
+            var serviceType = target.Contains("gr_servicetype") ? target.GetAttributeValue<OptionSetValue>("gr_servicetype") : before.GetAttributeValue<OptionSetValue>("gr_servicetype");
+            if (jobType == null || !new[] { 122830000, 122830001, 122830002, 122830005, 122830006 }.Contains(jobType.Value)) Deny();
+            if (jobType.Value == 122830001)
+            {
+                if (serviceType == null || !new[] { 122830000, 122830001, 122830002, 122830004 }.Contains(serviceType.Value)) Deny();
+            }
+            else if (serviceType != null && serviceType.Value != 122830003) Deny();
+        }
+        static void ValidateEquipmentServicingStatus(Entity target)
+        {
+            if (!target.Contains("gr_servicingstatus")) return;
+            var value = target.GetAttributeValue<OptionSetValue>("gr_servicingstatus");
+            if (value == null || !new[] { 122830000, 122830001, 122830002 }.Contains(value.Value)) Deny();
         }
         public static void ValidateJobAssignment(Entity target, Entity current, Entity mechanic)
         {
@@ -676,11 +719,12 @@ namespace ServiceOperations.Access
                 Deny(); return;
             }
             if (message != "Update" || before == null || before.Id != target.Id || before.LogicalName != target.LogicalName) { Deny(); return; }
-            if (target.LogicalName == "gr_equipment") { ValidateUpdate(target, before, EquipmentDetails, initiatingUserId); return; }
+            if (target.LogicalName == "gr_equipment") { ValidateUpdate(target, before, EquipmentDetails, initiatingUserId); ValidateEquipmentServicingStatus(target); return; }
             if (target.LogicalName == "gr_job")
             {
                 if (before.GetAttributeValue<bool>("gr_registrationvoid")) Deny();
                 ValidateUpdate(target, before, JobDetails.Concat(office ? new[] { "gr_gtentered", "gr_greentreestatus", "gr_greentreestatuscheckedon", "gr_timecloudentered" } : new string[0]), initiatingUserId);
+                ValidateJobClassification(target, before);
                 GreenTreeStatus(target, "gr_gtentered");
                 return;
             }

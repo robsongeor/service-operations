@@ -1,7 +1,7 @@
 # Routing architecture
 
 Source owners: [App.tsx](../../src/App.tsx), [Sidebar](../../src/Sidebar.tsx) and
-[capabilities](../../src/auth/applicationAccess.ts). Reviewed 10 October 2026.
+[capabilities](../../src/auth/applicationAccess.ts). Reviewed 1 December 2026.
 
 ## Management routes
 
@@ -19,11 +19,10 @@ L = legacy JobBookOnly. These are navigation boundaries, not server authorizatio
 | `/job-card-reviews`, `/job-card-reviews/:reviewId` | Office review queue/workspace | F/C/O |
 | `/scheduling` | Scheduler | F/C |
 | `/wof` | WOF/REGO | F/C |
-| `/quotes` | Quotes; O read-only | F/C/O |
+| `/servicing` | Upcoming Equipment servicing register and Service Job creation | F/C |
+| `/quotes` | Quotes; O read-only unless the additive Quote Creator claim is assigned | F/C/O |
 | `/pricing` | Pricing | F/C |
 | `/staff`, `/mechanics` | Staff; old mechanics URL redirects to Staff | F |
-| `/maintenance-booking` | Maintenance Booking | F |
-| `/equipment/greentree-test` | GreenTree review; not dead despite filename | F |
 | `/equipment-map`, `/job-map` | Operational maps | F |
 | `/job-import` | Spreadsheet Job import | F |
 | `/equipment-photos` | Office Equipment photo upload | F |

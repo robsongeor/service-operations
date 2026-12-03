@@ -13,8 +13,7 @@ const menuItems = [
     { label: 'Customers', shortLabel: 'C', path: '/customers' },
     { label: 'Staff', shortLabel: 'S', path: '/staff' },
     { label: 'Equipment', shortLabel: 'E', path: '/equipment' },
-    { label: 'Maintenance Booking', shortLabel: 'MB', path: '/maintenance-booking' },
-    { label: 'Greentree Review', shortLabel: 'GT', path: '/equipment/greentree-test' },
+    { label: 'Servicing', shortLabel: 'SV', path: '/servicing' },
     { label: 'Equipment Map', shortLabel: 'M', path: '/equipment-map' },
     { label: 'WOF', shortLabel: 'W', path: '/wof' },
     { label: 'Service coordination', shortLabel: 'SC', path: '/jobs' },
@@ -28,6 +27,7 @@ const menuItems = [
     { label: 'Quotes', shortLabel: 'Q', path: '/quotes' },
     { label: 'Chargeable Invoices', shortLabel: 'I', path: '/chargeable-invoices' },
     { label: 'Pricing', shortLabel: '$', path: '/pricing' },
+    { label: 'Servicing pricing', shortLabel: 'SP', path: '/service-pricing' },
 ]
 
 export default function Sidebar({ access }: { access: ApplicationAccess }) {

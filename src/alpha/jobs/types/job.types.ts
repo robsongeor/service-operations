@@ -65,7 +65,7 @@ export type Job = {
     gr_hourmeter?: number | null
     gr_hourmeterreadingtype?: HourMeterReadingType | null
     gr_hourmeterrecordeddate?: string | null
-    /** Written only from the server's immutable office-approved Job Card evidence. */
+    /** Written only from the server's immutable office-processed Job Card evidence. */
     gr_hourmeterapprovalreference?: string | null
     gr_completeddate?: string | null
     _gr_sitecheck_value?: string | null

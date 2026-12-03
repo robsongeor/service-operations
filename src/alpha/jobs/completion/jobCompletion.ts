@@ -2,7 +2,7 @@ import type { Equipment } from '../types/equipment.types.ts'
 import type { Job } from '../types/job.types.ts'
 import type { JobSaveInput } from '../types/jobSave.types.ts'
 import { JOB_TYPES, jobRequiresMaintenance } from '../types/jobType.types.ts'
-import { SERVICE_TYPES, type PlannedServiceType } from '../../equipment/servicePlans/equipmentServicePlan.types.ts'
+import { SERVICE_TYPES, type ServiceJobType } from '../../equipment/servicePlans/equipmentServicePlan.types.ts'
 import { currentNewZealandDateOnly, newZealandDateOnly } from '../../shared/dates/dateOnly.ts'
 
 export const LARGE_HOUR_METER_INCREASE = 1000
@@ -126,7 +126,7 @@ export function resolveCompletionEquipment(
     return equipment.find((item) => item.gr_equipmentid === equipmentId)
 }
 
-export function resolveCompletionServiceType(request: JobCompletionRequest): PlannedServiceType | null {
+export function resolveCompletionServiceType(request: JobCompletionRequest): ServiceJobType | null {
     const serviceType = request.pendingSave?.serviceType ?? request.job.gr_servicetype
-    return serviceType && serviceType !== SERVICE_TYPES.NONE ? serviceType : null
+    return serviceType != null && serviceType !== SERVICE_TYPES.NONE ? serviceType : null
 }

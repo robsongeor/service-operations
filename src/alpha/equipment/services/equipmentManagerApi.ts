@@ -1,7 +1,7 @@
 import { fetchEquipment, invalidateEquipmentCache, subscribeToEquipmentData } from '../../jobs/services/equipmentApi'
 import type { Equipment } from '../../jobs/types/equipment.types'
 import { normalizeEquipmentInput, type EquipmentUpdateInput } from '../types/equipmentManager.types'
-import type { EquipmentMaintenanceSetupInput, MaintenanceProfile } from '../servicePlans/maintenanceConfiguration'
+import { MAINTENANCE_PROFILES, type EquipmentMaintenanceSetupInput, type MaintenanceProfile } from '../servicePlans/maintenanceConfiguration'
 
 const API_URL = `${import.meta.env.VITE_DATAVERSE_URL}/api/data/v9.2`
 
@@ -23,6 +23,7 @@ function equipmentPayload(input: EquipmentUpdateInput) {
         gr_powertype: normalized.powerType,
         gr_serviceprogramme: normalized.serviceProgramme,
         gr_maintenanceprofile: normalized.maintenanceProfile,
+        gr_servicingstatus: normalized.servicingStatus,
         gr_ownershiptype: normalized.ownershipType,
         gr_sitecheckavailability: normalized.siteCheckAvailability,
         gr_customaenabled: normalized.customAEnabled,
@@ -84,21 +85,25 @@ export async function updateEquipmentMaintenanceProfile(
     token: string,
     equipmentId: string,
     maintenanceProfile: MaintenanceProfile,
+    options: { etag?: string; invalidate?: boolean } = {},
 ): Promise<void> {
+    if (!Object.values(MAINTENANCE_PROFILES).includes(maintenanceProfile)) throw new Error('Select a valid maintenance profile.')
     const response = await fetch(`${API_URL}/gr_equipments(${equipmentId})`, {
         method: 'PATCH',
         headers: {
             Authorization: `Bearer ${token}`,
             Accept: 'application/json',
             'Content-Type': 'application/json',
+            ...(options.etag ? { 'If-Match': options.etag } : {}),
         },
         body: JSON.stringify({ gr_maintenanceprofile: maintenanceProfile }),
     })
+    if (response.status === 412) throw new Error('Someone else changed this Equipment. Refresh the Customer before retrying.')
     if (!response.ok) {
         const detail = await response.text()
         throw new Error(`Failed to update Equipment maintenance profile: ${detail || `${response.status} ${response.statusText}`}`)
     }
-    invalidateEquipmentCache(token)
+    if (options.invalidate !== false) invalidateEquipmentCache(token)
 }
 
 export async function updateEquipmentMaintenanceSetup(
@@ -165,6 +170,7 @@ export function applyEquipmentUpdate(
         gr_powertype: normalized.powerType,
         gr_serviceprogramme: normalized.serviceProgramme,
         gr_maintenanceprofile: normalized.maintenanceProfile,
+        gr_servicingstatus: normalized.servicingStatus,
         gr_ownershiptype: normalized.ownershipType,
         gr_sitecheckavailability: normalized.siteCheckAvailability,
         gr_customaenabled: normalized.customAEnabled,

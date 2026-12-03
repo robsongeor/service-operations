@@ -1,5 +1,4 @@
-const LIFTTRUCKS_API_ORIGIN = 'https://webview.liftrucks.co.nz'
-const LIFTTRUCKS_API_KEY = '500256'
+const DEFAULT_LIFTTRUCKS_API_ORIGIN = 'https://webview.liftrucks.co.nz'
 const LIFTTRUCKS_TIMEOUT_MS = 15_000
 
 function jsonResponse(status, body, headers = {}) {
@@ -112,7 +111,8 @@ module.exports = async function jobLookup(context, request) {
 
     const username = process.env.LIFTTRUCKS_API_USERNAME
     const password = process.env.LIFTTRUCKS_API_PASSWORD
-    if (!username || !password) {
+    const apiKey = process.env.LIFTTRUCKS_API_KEY
+    if (!username || !password || !apiKey) {
         context.res = jsonResponse(500, {
             error: 'Lift Trucks API credentials are not configured on the server.',
             source: 'internal-proxy',
@@ -124,10 +124,13 @@ module.exports = async function jobLookup(context, request) {
     const timeout = setTimeout(() => controller.abort(), LIFTTRUCKS_TIMEOUT_MS)
 
     try {
-        const upstreamUrl = new URL(`/api/01/JCJob/${encodeURIComponent(jobNumber)}`, LIFTTRUCKS_API_ORIGIN)
+        const upstreamUrl = new URL(
+            `/api/01/JCJob/${encodeURIComponent(jobNumber)}`,
+            process.env.LIFTTRUCKS_API_ORIGIN || DEFAULT_LIFTTRUCKS_API_ORIGIN,
+        )
         upstreamUrl.searchParams.set('page', '1')
         upstreamUrl.searchParams.set('pageSize', '50')
-        upstreamUrl.searchParams.set('ApiKey', LIFTTRUCKS_API_KEY)
+        upstreamUrl.searchParams.set('ApiKey', apiKey)
 
         const upstreamResponse = await fetch(upstreamUrl, {
             headers: {

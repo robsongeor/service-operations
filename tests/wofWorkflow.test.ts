@@ -68,6 +68,7 @@ function inspection(overrides: Partial<WofInspection> = {}): WofInspection {
             createdon: '2026-07-24T00:00:00Z',
             gr_jobnumber: 'WOF-1',
             gr_status: JOB_STATUSES.UNALLOCATED,
+            gr_jobtype: JOB_TYPES.WOF,
             gr_ordernumber: null,
             gr_description: 'WOF',
         },
@@ -245,6 +246,24 @@ test('latest WOF inspection is selected by Dataverse created date', () => {
     const older = inspection({ gr_wofinspectionid: 'older', createdon: '2026-06-01T00:00:00Z' })
     const newer = inspection({ gr_wofinspectionid: 'newer', createdon: '2026-07-01T00:00:00Z' })
     assert.equal(getLatestWofInspection([older, newer], equipment.gr_equipmentid)?.gr_wofinspectionid, 'newer')
+})
+
+test('a separate non-WOF Job cannot claim the Equipment WOF cycle', () => {
+    const validWof = inspection({ gr_wofinspectionid: 'valid-wof', createdon: '2026-06-01T00:00:00Z' })
+    const separateJob = inspection({
+        gr_wofinspectionid: 'incorrect-link',
+        createdon: '2026-07-01T00:00:00Z',
+        gr_Job: {
+            ...inspection().gr_Job!,
+            gr_jobid: 'separate-job',
+            gr_jobnumber: '147257',
+            gr_jobtype: JOB_TYPES.SERVICE,
+        },
+    })
+
+    assert.equal(getLatestWofInspection([validWof, separateJob], equipment.gr_equipmentid)?.gr_wofinspectionid, 'valid-wof')
+    assert.equal(getLatestWofInspection([separateJob], equipment.gr_equipmentid), undefined)
+    assert.equal(getWofWorkflowStatus({ ...equipment, gr_currentwofexpiry: '2026-01-01' }, separateJob, undefined), 'expired')
 })
 
 test('WOF completion requires a valid new expiry', () => {

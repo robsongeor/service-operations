@@ -2,9 +2,11 @@
 
 ## Status
 
-Provisioned, published, and structurally verified in
-`https://org0d4246d7.crm6.dynamics.com` / `ServiceOperationsNew` on 14 August 2026. The local
-development gate is enabled; deployment and real-Job completion smoke testing remain unperformed.
+The reading type and recorded-date columns were provisioned, published, and structurally verified in
+`https://org0d4246d7.crm6.dynamics.com` / `ServiceOperationsNew` on 14 August 2026. The optional
+`gr_hourmeterapprovalreference` String(100) column was provisioned, published, and verified on
+30 November 2026. Meter-writer identity/role activation, feature flags, deployment, and a controlled
+real-Job smoke test remain outstanding.
 
 ## Purpose
 
@@ -19,6 +21,7 @@ as mutable labels.
 | --- | --- | --- | --- | --- |
 | Hour Meter Reading Type | `gr_hourmeterreadingtype` | Local Choice | Optional | Actual `122830000`; Estimated `122830001` |
 | Hour Meter Recorded Date | `gr_hourmeterrecordeddate` | Date and Time: Date Only | Optional | Copied from the selected Job Completion Date |
+| Hour Meter Approval Reference | `gr_hourmeterapprovalreference` | Text (100) | Optional | Server provenance `reviewId|hours|YYYY-MM-DD|equipmentId` for an automatically processed Job Card reading |
 
 Null historical rows are interpreted as Actual for backward compatibility. A later approved migration
 may backfill non-null historical Job readings to Actual, but the application does not require that

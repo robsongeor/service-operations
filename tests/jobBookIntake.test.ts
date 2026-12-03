@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
     createBlankJobBookRow,
+    applyEquipmentToRow,
     applyIntakeCustomerToRow,
     greenTreeJobStatusLabel,
     timecloudJobStatusLabel,
@@ -23,6 +24,33 @@ import {
     readPersistedJobBookEquipmentIndex,
     writePersistedJobBookEquipmentIndex,
 } from '../src/alpha/job-book/jobBookEquipmentIndexCache.ts'
+
+test('Job Book keeps alternate fleets with the selected Equipment and renders them as compact secondary text', () => {
+    const selected = applyEquipmentToRow(createBlankJobBookRow(0), {
+        id: 'equipment-1',
+        fleet: 'FN100',
+        alternateFleetNumbers: 'AIRNZ-12\nFN100\nCargo 7',
+        serial: 'SERIAL-1',
+        make: 'Still',
+        model: 'RX60',
+        customer: 'Air New Zealand',
+        customerId: 'customer-1',
+        site: 'Cargo',
+        siteId: 'site-1',
+        address: '1 Cargo Road',
+        addressVerified: true,
+        addressNotFoundConfirmed: false,
+        isLocal: false,
+    })
+    assert.equal(selected.alternateFleetNumbers, 'AIRNZ-12\nFN100\nCargo 7')
+
+    const screen = readFileSync(new URL('../src/alpha/job-book/JobBookPrototypeScreen.tsx', import.meta.url), 'utf8')
+    const styles = readFileSync(new URL('../src/alpha/job-book/JobBookPrototypeScreen.css', import.meta.url), 'utf8')
+    assert.match(screen, /parseAlternateFleetNumbers\(row\.alternateFleetNumbers\)/)
+    assert.match(screen, /className="job-book-equipment-alternates"/)
+    assert.match(styles, /\.job-book-equipment-value \.job-book-equipment-alternates/)
+    assert.match(styles, /text-overflow:\s*ellipsis/)
+})
 
 function jwt(claims: Record<string, string>) {
     const payload = Buffer.from(JSON.stringify(claims)).toString('base64url')
@@ -527,11 +555,16 @@ test('Job Book server filters cover visible columns, escape input and use Auckla
     assert.match(managed, /gr_jobnumber ne null/)
     assert.match(managed, /contains\(gr_description,'Godfrey''s'\)/)
     assert.match(managed, /contains\(gr_Equipment\/gr_fleet,'FN2131'\)/)
+    assert.match(managed, /contains\(gr_Equipment\/gr_alternatefleetnumbers,'FN2131'\)/)
     assert.match(managed, /contains\(gr_Site\/gr_Customer\/gr_name,'Kerrs'\)/)
     assert.match(managed, /createdon ge 2026-10-06T11:00:00\.000Z/)
     assert.match(managed, /createdon lt 2026-10-07T11:00:00\.000Z/)
     assert.match(intake, /contains\(gr_customersnapshot,'Kerrs'\)/)
     assert.match(intake, /contains\(gr_customerpo,'Godfrey''s'\)/)
+    assert.match(intake, /contains\(gr_Equipment\/gr_alternatefleetnumbers,'FN2131'\)/)
+
+    const screen = readFileSync(new URL('../src/alpha/job-book/JobBookPrototypeScreen.tsx', import.meta.url), 'utf8')
+    assert.match(screen, /row\.fleet, row\.alternateFleetNumbers, row\.serial/)
 })
 
 test('TimeCloud status labels distinguish in-flight, confirmed, and failed entry', () => {

@@ -33,4 +33,5 @@
 .wof-row-action { min-height: 32px; padding: 0 11px; border: 1px solid #176f66; border-radius: 7px; background: #fff; color: #176f66; font: inherit; font-size: .7rem; font-weight: 800; cursor: pointer; }
 .wof-row-action.primary { border-color: #a23c3c; background: #a23c3c; color: #fff; }
 .wof-row-action.subtle { border-color: #cbd5d0; color: #596760; }
+.wof-row-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .wof-admin-link { display: block; margin-top: 5px; padding: 0; border: 0; background: transparent; color: #70438a; font: inherit; font-size: .68rem; font-weight: 750; text-decoration: underline; cursor: pointer; }

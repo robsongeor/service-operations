@@ -3,7 +3,7 @@ import { useMsal } from '@azure/msal-react'
 import { useActiveMsalAccount } from '../../auth/useActiveMsalAccount'
 import { acquireDataverseAccessToken } from '../../auth/dataverseAuthentication'
 import { fetchJobCardPhoto, fetchJobCardPhotoBlob, fetchJobCardReview, fetchJobCardReviews, JobCardReviewApiError, retryJobCardNotification, updateJobCardOfficeReview } from './jobCardReviewApi'
-import type { JobCardOfficeAction, JobCardReview, JobCardReviewQueueView, JobCardQueueItem, JobCardMeterApprovalInput } from './jobCardReview.types'
+import type { JobCardOfficeAction, JobCardReview, JobCardReviewQueueView, JobCardQueueItem } from './jobCardReview.types'
 import { queueItemId } from './jobCardReviewQueueModel'
 import { createJobCardReviewPdf, downloadJobCardReviewPdf, jobCardPdfFilename } from './jobCardReviewPdf'
 import { fetchJobCardContact, type JobCardContact } from './jobCardOfficeContextApi'
@@ -81,7 +81,7 @@ export function useJobCardReviews(reviewId?: string, queueView: JobCardReviewQue
     }, [accessToken, jobId, revision])
 
     const refresh = () => { setBusy(true); setError(''); setRevision((value) => value + 1) }
-    const transition = async (action: JobCardOfficeAction | 'retryMeterSync', values: { note?: string; greentreeReference?: string; meterApproval?: JobCardMeterApprovalInput } = {}) => {
+    const transition = async (action: JobCardOfficeAction | 'retryMeterSync', values: { note?: string; greentreeReference?: string } = {}) => {
         if (JOB_CARD_READ_ONLY) { setError(JOB_CARD_READ_ONLY_MESSAGE); return }
         if (!reviewId || !review) return
         if (['resumeReview', 'recordCorrection'].includes(action) && review.officeRecoveryAvailable !== true) throw new Error('This action requires the updated Job Card backend.')
@@ -89,7 +89,11 @@ export function useJobCardReviews(reviewId?: string, queueView: JobCardReviewQue
         setBusy(true)
         setError('')
         setConflict(false)
-        try { setReview(await updateJobCardOfficeReview(await accessToken(), reviewId, { action, etag: review.etag, ...values })) }
+        try {
+            const updated = await updateJobCardOfficeReview(await accessToken(), reviewId, { action, etag: review.etag, ...values })
+            setReview(updated)
+            if (updated.operationalStatusWarning) setError(updated.operationalStatusWarning)
+        }
         catch (reason) {
             setConflict(reason instanceof JobCardReviewApiError && reason.status === 409)
             setError(reason instanceof Error ? reason.message : 'The review could not be updated.')

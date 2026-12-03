@@ -3,6 +3,7 @@ import PricingItemDialog from './components/PricingItemDialog'
 import { usePricingItems } from './hooks/usePricingItems'
 import {
     PRICING_CATEGORY_LABELS,
+    type PricingCategory,
     type PricingItem,
     type PricingItemInput,
 } from './types/pricing.types'
@@ -32,17 +33,19 @@ export default function PricingScreen() {
     const [editingItem, setEditingItem] = useState<PricingItem | null | undefined>(undefined)
     const [search, setSearch] = useState('')
     const [showInactive, setShowInactive] = useState(false)
+    const [categoryFilter, setCategoryFilter] = useState<'all' | PricingCategory>('all')
     const [deletingItem, setDeletingItem] = useState<PricingItem | null>(null)
 
     const visibleItems = useMemo(() => {
         const query = search.trim().toLowerCase()
         return items.filter((item) => {
             if (!showInactive && item.statecode !== 0) return false
+            if (categoryFilter !== 'all' && item.gr_category !== categoryFilter) return false
             if (!query) return true
             return [item.gr_name, item.gr_code, item.gr_description, item.gr_unitlabel]
                 .some((value) => value?.toLowerCase().includes(query))
         })
-    }, [items, search, showInactive])
+    }, [categoryFilter, items, search, showInactive])
 
     const closeDialog = () => {
         clearSaveError()
@@ -110,14 +113,23 @@ export default function PricingScreen() {
                         placeholder="Search name, code or description"
                     />
                 </label>
-                <label className="pricing-show-inactive">
-                    <input
-                        type="checkbox"
-                        checked={showInactive}
-                        onChange={(event) => setShowInactive(event.target.checked)}
-                    />
-                    Show inactive
-                </label>
+                <div className="pricing-toolbar-filters">
+                    <label className="pricing-category-filter">
+                        <span>Category</span>
+                        <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value === 'all' ? 'all' : Number(event.target.value) as PricingCategory)}>
+                            <option value="all">All categories</option>
+                            {Object.entries(PRICING_CATEGORY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                        </select>
+                    </label>
+                    <label className="pricing-show-inactive">
+                        <input
+                            type="checkbox"
+                            checked={showInactive}
+                            onChange={(event) => setShowInactive(event.target.checked)}
+                        />
+                        Show inactive
+                    </label>
+                </div>
             </div>
 
             {saveError && editingItem === undefined && (

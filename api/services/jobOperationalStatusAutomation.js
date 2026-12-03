@@ -1,6 +1,7 @@
 const JOB_STATUS_ALLOCATED = 122830000
 const JOB_STATUS_UNALLOCATED = 122830001
 const JOB_STATUS_COMPLETION_REVIEW = 122830004
+const JOB_STATUS_COMPLETE = 122830003
 const MAX_PENDING_RECONCILIATION_JOBS = 100
 const { enabled: meterApprovalEnabled, syncApprovedMeter } = require('./jobCardMeterApproval')
 const { readExpectedReturns } = require('./jobCardExpectedReturns')
@@ -39,12 +40,19 @@ function allRequiredTechnicianSubmissionsReceived(records) {
     return required.length > 0 && required.every((record) => ['pendingReview', 'reviewed'].includes(record.status))
 }
 
+function allRequiredJobCardsProcessed(records) {
+    if (!records.length || records.length >= 501) return false
+    const required = latestTechnicianLifecycles(records)
+        .filter((record) => !['withdrawn', 'superseded'].includes(record.status))
+    return required.length > 0 && required.every((record) => record.status === 'reviewed')
+}
+
 function hasCurrentTechnicianOwnership(records, now = Date.now()) {
     return records.some((record) => ['pendingReview', 'reviewed'].includes(record.status)
         || (record.status === 'active' && Date.parse(record.expiresOn) > now))
 }
 
-async function transitionAllocatedJob({ jobId, targetStatus, dataverseOrigin, authorization, expectedJobEtag, fetchImpl = fetch }) {
+async function transitionAllocatedJob({ jobId, targetStatus, dataverseOrigin, authorization, expectedJobEtag, additionalFields = {}, currentStatuses = [JOB_STATUS_ALLOCATED], fetchImpl = fetch }) {
     if (!dataverseOrigin || !/^Bearer\s+\S+$/i.test(authorization || '')) return false
     for (let attempt = 0; attempt < 2; attempt += 1) {
         const currentResponse = await fetchImpl(
@@ -54,7 +62,7 @@ async function transitionAllocatedJob({ jobId, targetStatus, dataverseOrigin, au
         if (!currentResponse.ok) throw new Error('The Job status could not be verified.')
         const current = await currentResponse.json()
         if (String(current.gr_jobid || '').toLowerCase() !== jobId.toLowerCase()) throw new Error('The Job could not be verified.')
-        if (current.gr_status !== JOB_STATUS_ALLOCATED) return false
+        if (!currentStatuses.includes(current.gr_status)) return false
         const etag = current['@odata.etag'] || currentResponse.headers.get('ETag') || ''
         if (!/^(W\/)?"[^"\r\n]+"$/.test(etag)) throw new Error('The Job version could not be verified.')
         if (expectedJobEtag && etag !== expectedJobEtag) throw new Error('The Job changed after its technician returns were checked.')
@@ -66,13 +74,26 @@ async function transitionAllocatedJob({ jobId, targetStatus, dataverseOrigin, au
                 'Content-Type': 'application/json',
                 'If-Match': etag,
             },
-            body: JSON.stringify({ gr_status: targetStatus }),
+            body: JSON.stringify({ gr_status: targetStatus, ...additionalFields }),
         })
         if (updateResponse.status === 412) continue
         if (!updateResponse.ok) throw new Error('The Job status could not be updated automatically.')
         return true
     }
     throw new Error('The Job changed while its status was being updated.')
+}
+
+async function completeJobAfterAllRequiredCardsProcessed(options) {
+    if (!allRequiredJobCardsProcessed(options.records)) return false
+    const expected = await readExpectedReturns({ ...options, origin: options.dataverseOrigin })
+    if (!expected.items.length || !expected.items.every((item) => ['received', 'withdrawn'].includes(item.state))) return false
+    return transitionAllocatedJob({
+        ...options,
+        expectedJobEtag: expected.jobEtag,
+        currentStatuses: [JOB_STATUS_ALLOCATED, JOB_STATUS_COMPLETION_REVIEW],
+        targetStatus: JOB_STATUS_COMPLETE,
+        additionalFields: { gr_completeddate: options.completedOn || new Date().toISOString() },
+    })
 }
 
 async function moveJobToCompletionReviewAfterAllRequiredSubmissions(options) {
@@ -156,16 +177,20 @@ async function returnJobToUnallocatedAfterFinalWithdrawal({ jobId, records, data
 
 module.exports = {
     allRequiredTechnicianSubmissionsReceived,
+    allRequiredJobCardsProcessed,
     moveJobToCompletionReviewAfterAllRequiredSubmissions,
+    completeJobAfterAllRequiredCardsProcessed,
     reconcilePendingCompletionReviews,
     returnJobToUnallocatedAfterFinalWithdrawal,
     _test: {
         allRequiredTechnicianSubmissionsReceived,
+        allRequiredJobCardsProcessed,
         latestTechnicianLifecycles,
         hasCurrentTechnicianOwnership,
         JOB_STATUS_ALLOCATED,
         JOB_STATUS_UNALLOCATED,
         JOB_STATUS_COMPLETION_REVIEW,
+        JOB_STATUS_COMPLETE,
         MAX_PENDING_RECONCILIATION_JOBS,
     },
 }

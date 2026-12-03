@@ -17,8 +17,9 @@ No role definitions, grants, assignments, environment settings or business data 
 Post-audit update: on 9 October 2026 Pubudu was briefly switched from Office Admin to Job Book Admin,
 then returned to Office Admin in both Entra and Dataverse by explicit owner request. Each change used
 replacement-first exact verification and preserved unrelated assignments. The shared Job Card
-reviewer allowlist already includes Pubudu, consistent with the final Office Admin role. This
-historical audit table remains the 3 October snapshot.
+reviewer email list included Pubudu, consistent with the final Office Admin role at that time. The
+30 November role-based implementation supersedes that list. This historical audit table remains the
+3 October snapshot.
 
 On 9 October 2026 all eleven intended users were confirmed present in Dataverse. The obsolete
 `ServiceOperations.JobBookOnly` assignment was removed from Pubudu, Jess, Nargiza, Martin, Lance
@@ -110,7 +111,7 @@ write. That enforcement must be inspected and tested before claiming effective f
    version is available for testing. Move Bruce off FullAccess as part of the verified coordinator
    transition, not before his current work is protected. Replace the five relevant JobBookOnly
    assignments with the appropriate new roles; keep George FullAccess.
-7. Separately inspect/reconcile the Job Card API reviewer allowlist for George, Bruce, Andy, Jess,
+7. Historical action: inspect/reconcile the then-current Job Card API reviewer list for George, Bruce, Andy, Jess,
    Nargiza and Pubudu. Its current deployed contents were not inspected in this audit. Preserve unrelated
    existing access pending review; verify the five Job Book Admins cannot use review/private evidence APIs.
 8. Test sign-in, each permitted action, direct API denial, multi-user conflicts and existing

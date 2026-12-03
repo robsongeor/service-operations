@@ -1,3 +1,4 @@
+import { OPERATING_BRANCHES, type OperatingBranch } from '../jobs/types/operatingBranch.types.ts'
 export const JOB_BOOK_KEYS = ['auckland', 'waikato', 'hastings', 'christchurch'] as const
 
 export type JobBookKey = typeof JOB_BOOK_KEYS[number]
@@ -49,6 +50,17 @@ export const JOB_BOOKS: Record<JobBookKey, JobBookConfig> = {
         tableSetName: 'gr_christchurchjobbookentries',
         idField: 'gr_christchurchjobbookentryid',
     },
+}
+
+const OPERATING_BRANCH_JOB_BOOK: Readonly<Record<OperatingBranch, JobBookKey>> = {
+    [OPERATING_BRANCHES.AUCKLAND]: 'auckland',
+    [OPERATING_BRANCHES.WAIKATO]: 'waikato',
+    [OPERATING_BRANCHES.HASTINGS]: 'hastings',
+    [OPERATING_BRANCHES.CHRISTCHURCH]: 'christchurch',
+}
+
+export function jobBookForOperatingBranch(branch?: OperatingBranch | null) {
+    return branch == null ? null : OPERATING_BRANCH_JOB_BOOK[branch] ?? null
 }
 
 const buildEnvironment = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env

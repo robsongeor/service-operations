@@ -96,7 +96,7 @@ defined.
 GreenTree **Open**, **Closed** and **Finalised** remain factual external states during this migration.
 They do not cause Complete, synthesize a completion date or run maintenance/WOF effects. The future
 Completion Review → Complete processor remains on hold as defined in
-[Deferred type-specific Job Card completion](architecture/jobs.md#deferred-type-specific-job-card-completion).
+[Reviewed Job Card completion](architecture/jobs.md#reviewed-job-card-completion).
 
 ## Required migration tooling
 

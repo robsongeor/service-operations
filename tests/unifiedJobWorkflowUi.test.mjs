@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 import { readFileSync } from 'node:fs'
 
-let server, Registration, Create, Table, Provider, EquipmentDrawer, detailsPatch
+let server, Registration, Create, Table, Provider, EquipmentDrawer, detailsPatch, servicingStatusPatch
 const originalWindow = globalThis.window
 const originalFetch = globalThis.fetch
 const values = new Map()
@@ -21,7 +21,9 @@ test.before(async () => {
     Create = (await server.ssrLoadModule('/src/alpha/jobs/components/JobCreateDrawer.tsx')).default
     Table = (await server.ssrLoadModule('/src/alpha/jobs/components/JobsTable.tsx')).default
     EquipmentDrawer = (await server.ssrLoadModule('/src/alpha/equipment/components/EquipmentDrawer.tsx')).default
-    detailsPatch = (await server.ssrLoadModule('/src/alpha/equipment/services/equipmentDetailsApi.ts')).equipmentDetailsPatch
+    const equipmentDetails = await server.ssrLoadModule('/src/alpha/equipment/services/equipmentDetailsApi.ts')
+    detailsPatch = equipmentDetails.equipmentDetailsPatch
+    servicingStatusPatch = equipmentDetails.equipmentServicingStatusPatch
     Provider = (await server.ssrLoadModule('/src/alpha/shared/data/OperationalDataClientProvider.tsx')).OperationalDataClientProvider
 })
 test.after(async () => { globalThis.window = originalWindow; globalThis.fetch = originalFetch; await server?.close() })
@@ -40,28 +42,32 @@ test('coordination tabs filter a progressively loaded worklist without becoming 
 
 test('allocation confirms permanence, all four regions and independent coordinator membership', () => {
     const html = renderRegistration()
-    for (const label of ['Auckland', 'Waikato', 'Hastings', 'Christchurch']) assert.match(html, new RegExp(`>${label}</option>`))
+    for (const label of ['Auckland', 'Waikato', 'Hastings', 'Christchurch']) assert.match(html, new RegExp(`aria-label="Allocate number from ${label} Job Book"[^>]*>${label}</button>`))
     assert.match(html, /Confirm Job Number allocation/)
     assert.match(html, /permanent regional Job Number/)
-    assert.match(html, /Select regional Job Book/)
-    assert.match(html, /class="primary" disabled="">Allocate number/)
+    assert.match(html, /role="group" aria-label="Select regional Job Book"/)
+    assert.doesNotMatch(html, />Allocate number<\/button>/)
     assert.match(html, /Job remains in Service Coordination/)
     assert.match(html, /does not send an email, enter GreenTree or change its operational status/)
     assert.doesNotMatch(html, /Retry same request/)
+    const source = readFileSync(new URL('../src/alpha/jobs/components/JobRegistrationDialog.tsx', import.meta.url), 'utf8')
+    assert.match(source, /onClick=\{\(\) => \{ setBook\(key\); void save\(key\) \}\}/)
 })
 test('retained allocation can be retried after refresh even when its number is now visible', () => {
     storage.setItem('job-registration-attempt.v1.undefined.allocation', JSON.stringify({ kind: 'allocate', requestId: id(2), jobId: id(1), etag: 'W/"11"', book: 'waikato' }))
     const html = renderRegistration({ job: { ...job, gr_jobnumber: 'WJ910001' } })
-    assert.match(html, /<select disabled/)
-    assert.match(html, /value="waikato" selected/)
+    assert.match(html, /class="selected" aria-pressed="true" aria-label="Allocate number from Waikato Job Book" disabled="">Waikato<\/button>/)
+    assert.equal((html.match(/disabled=""/g) ?? []).length >= 4, true)
     assert.match(html, /across closing or reloading this tab/)
     assert.match(html, /class="primary">Retry same request/)
     const other = renderRegistration({ job: { ...job, gr_jobid: id(3) } })
     assert.match(other, /class="primary" disabled="">Retry same request/)
 })
 test('numbered and Void Jobs cannot start another allocation; Service Coordination membership does not create another record', () => {
-    assert.match(renderRegistration({ job: { ...job, gr_jobnumber: '1' } }), /class="primary" disabled="">Allocate number/)
-    assert.match(renderRegistration({ job: { ...job, gr_registrationvoid: true } }), /class="primary" disabled="">Allocate number/)
+    for (const blocked of [renderRegistration({ job: { ...job, gr_jobnumber: '1' } }), renderRegistration({ job: { ...job, gr_registrationvoid: true } })]) {
+        assert.equal((blocked.match(/aria-label="Allocate number from [^"]+ Job Book"[^>]*disabled=""/g) ?? []).length, 4)
+        assert.doesNotMatch(blocked, />Allocate number<\/button>/)
+    }
     const html = renderRegistration({ mode: 'manage' })
     assert.match(html, /No new Job or number is created/)
     assert.match(html, /Add to Service Coordination/)
@@ -181,11 +187,17 @@ test('Jobs retain the selected sort regardless of whether they have a number', (
     assert.ok(html.indexOf('Newest unnumbered') < html.indexOf('Older unnumbered'))
 })
 test('Equipment correction payload includes road compliance, excludes unrelated fields and rejects unsaved Sites', () => {
-    const input = { fleet: ' F1 ', alternateFleetNumbers: '', make: ' Make ', model: 'Model', serial: 'Serial', siteId: id(92), registrationNumber: 'ABC123', complianceStatus: 122830000, wofRequired: true, currentWofExpiry: '2030-01-01', regoExpiry: '2029-12-01', maintenanceProfile: 9, ownershipType: 3 }
+    const input = { fleet: ' F1 ', alternateFleetNumbers: '', make: ' Make ', model: 'Model', serial: 'Serial', siteId: id(92), registrationNumber: 'ABC123', complianceStatus: 122830000, wofRequired: true, currentWofExpiry: '2030-01-01', regoExpiry: '2029-12-01', maintenanceProfile: 9, ownershipType: 3, servicingStatus: 122830001 }
     const patch = detailsPatch(input)
-    assert.deepEqual(Object.keys(patch).sort(), ['gr_fleet','gr_alternatefleetnumbers','gr_make','gr_model','gr_serial','gr_registrationnumber','gr_compliancestatus','gr_wofrequired','gr_currentwofexpiry','gr_regoexpiry','gr_Site@odata.bind'].sort())
+    assert.deepEqual(Object.keys(patch).sort(), ['gr_fleet','gr_alternatefleetnumbers','gr_make','gr_model','gr_serial','gr_registrationnumber','gr_compliancestatus','gr_wofrequired','gr_currentwofexpiry','gr_regoexpiry','gr_servicingstatus','gr_Site@odata.bind'].sort())
     assert.equal(patch.gr_fleet, 'F1')
     assert.equal(patch.gr_registrationnumber, 'ABC123')
     assert.equal(patch.gr_wofrequired, true)
+    assert.equal(patch.gr_servicingstatus, 122830001)
     assert.throws(() => detailsPatch({ ...input, siteId: 'prototype-site' }), /saved Site/)
+})
+
+test('Customer servicing bulk status uses the bounded Equipment field contract', () => {
+    assert.deepEqual(servicingStatusPatch(122830001), { gr_servicingstatus: 122830001 })
+    assert.throws(() => servicingStatusPatch(999), /valid Servicing Status/)
 })

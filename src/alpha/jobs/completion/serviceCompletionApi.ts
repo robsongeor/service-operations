@@ -1,15 +1,12 @@
-import { calculateNextDueHours, selectSatisfiedServicePlans } from '../../equipment/servicePlans/servicePlanCalculations'
 import {
     SERVICE_TYPES,
-    type PlannedServiceType,
+    type ServiceJobType,
 } from '../../equipment/servicePlans/equipmentServicePlan.types'
 import { buildJobUpdateFields } from '../services/jobsApi'
 import type { JobSaveInput } from '../types/jobSave.types'
 import { JOB_STATUSES } from '../types/jobStatus.types'
 import { JOB_TYPES } from '../types/jobType.types'
-import { isHistoricalHourMeterReading, validateCompletionHourMeter, validateHourMeterRecordedDate, validateJobCompletionDate } from './jobCompletion'
-import { calculateNextDueDate, isServiceTypeEnabled, resolveMaintenanceConfiguration } from '../../equipment/servicePlans/maintenanceConfiguration'
-import type { MaintenanceProfile, ServiceProgramme } from '../../equipment/servicePlans/maintenanceConfiguration'
+import { validateCompletionHourMeter, validateHourMeterRecordedDate, validateJobCompletionDate } from './jobCompletion'
 import { HOUR_METER_CLASSIFICATION_ENABLED, type HourMeterReadingType } from '../../equipment/hourMeter/hourMeterReading.types'
 import { invalidateSharedEquipmentDataCache } from '../../equipment/services/equipmentDataCache'
 import { invalidateOperationalQueries } from '../../shared/data/OperationalDataClient'
@@ -42,24 +39,6 @@ type CompletionEquipment = DataverseRecord & {
     gr_equipmentid: string
     gr_currenthourmeter?: number | null
     gr_currenthourmeterrecordeddate?: string | null
-    gr_serviceprogramme?: ServiceProgramme | null
-    gr_maintenanceprofile?: MaintenanceProfile | null
-    gr_customaenabled?: boolean | null
-    gr_custombenabled?: boolean | null
-    gr_customcenabled?: boolean | null
-    gr_customaintervaldays?: number | null
-    gr_custombintervaldays?: number | null
-    gr_customcintervaldays?: number | null
-}
-
-type CompletionPlan = DataverseRecord & {
-    gr_equipmentserviceplanid: string
-    gr_servicetype: PlannedServiceType
-    gr_lastcompleteddate?: string | null
-    gr_lastcompletedhours?: number | null
-    gr_nextduehours?: number | null
-    _gr_equipment_value?: string | null
-    _gr_lastcompletedjob_value?: string | null
 }
 
 export type AtomicServiceCompletionInput = {
@@ -71,7 +50,7 @@ export type AtomicServiceCompletionInput = {
     currentHourMeterRecordedDateHint?: string | null
     currentHourMeterHint?: number | null
     completedDate: string
-    expectedServiceType: PlannedServiceType
+    expectedServiceType: ServiceJobType
     pendingSave?: JobSaveInput
 }
 
@@ -83,7 +62,6 @@ export type AtomicServiceCompletionResult = {
 type CompletionContext = {
     job: CompletionJob
     equipment: CompletionEquipment
-    plans: CompletionPlan[]
 }
 
 type ChangeRequest = {
@@ -140,21 +118,13 @@ async function loadCompletionContext(
         throw new Error('The Job Equipment changed. Refresh the Job before completing it.')
     }
 
-    const planFilter = encodeURIComponent(`_gr_equipment_value eq ${expectedEquipmentId}`)
-    const [equipment, plansResponse] = await Promise.all([
-        dataverseJson<CompletionEquipment>(
-            token,
-            `gr_equipments(${expectedEquipmentId})?$select=gr_equipmentid,gr_currenthourmeter,gr_currenthourmeterrecordeddate,gr_serviceprogramme,gr_maintenanceprofile,gr_customaenabled,gr_custombenabled,gr_customcenabled,gr_customaintervaldays,gr_custombintervaldays,gr_customcintervaldays`,
-            'The authoritative Equipment record could not be loaded.',
-        ),
-        dataverseJson<{ value?: CompletionPlan[] }>(
-            token,
-            `gr_equipmentserviceplans?$select=gr_equipmentserviceplanid,gr_servicetype,gr_lastcompleteddate,gr_lastcompletedhours,gr_nextduehours,_gr_equipment_value,_gr_lastcompletedjob_value&$filter=${planFilter}`,
-            'The authoritative service plans could not be loaded.',
-        ),
-    ])
+    const equipment = await dataverseJson<CompletionEquipment>(
+        token,
+        `gr_equipments(${expectedEquipmentId})?$select=gr_equipmentid,gr_currenthourmeter,gr_currenthourmeterrecordeddate`,
+        'The authoritative Equipment record could not be loaded.',
+    )
 
-    return { job, equipment, plans: plansResponse.value ?? [] }
+    return { job, equipment }
 }
 
 function validateContext(context: CompletionContext, input: AtomicServiceCompletionInput) {
@@ -169,10 +139,6 @@ function validateContext(context: CompletionContext, input: AtomicServiceComplet
     }
     if (context.job.gr_servicetype !== input.expectedServiceType) {
         throw new Error('The Service Type changed. Save or refresh the Job before completing it.')
-    }
-    if (!isServiceTypeEnabled(context.equipment, input.expectedServiceType)) {
-        const historicalPlan = context.plans.find((plan) => plan.gr_servicetype === input.expectedServiceType)
-        if (!historicalPlan) throw new Error('This Service Type is not active for the Equipment programme.')
     }
     if (input.pendingSave) {
         if (input.pendingSave.jobType !== JOB_TYPES.SERVICE) {
@@ -202,18 +168,7 @@ function completionAlreadyCommitted(context: CompletionContext, input: AtomicSer
     if (HOUR_METER_CLASSIFICATION_ENABLED && context.job.gr_hourmeterrecordeddate !== input.hourMeterRecordedDate) return false
     if (context.job.gr_servicetype !== input.expectedServiceType) return false
     if (!sameId(context.job._gr_equipment_value, input.equipmentId)) return false
-    const currentRecordedDate = input.currentHourMeterRecordedDateHint
-        ?? context.equipment.gr_currenthourmeterrecordeddate?.slice(0, 10)
-    if (!isHistoricalHourMeterReading(input.hourMeterRecordedDate, currentRecordedDate)
-        && (input.currentHourMeterHint ?? context.equipment.gr_currenthourmeter ?? 0) < input.hourMeter) return false
-
-    const requiredPlans = selectSatisfiedServicePlans(context.plans, input.expectedServiceType, context.equipment)
-    return requiredPlans.every((plan) => (plan.gr_lastcompleteddate
-        && plan.gr_lastcompleteddate.slice(0, 10) > input.hourMeterRecordedDate) || (
-            sameId(plan._gr_lastcompletedjob_value, input.jobId)
-            && plan.gr_lastcompletedhours === input.hourMeter
-            && plan.gr_nextduehours === calculateNextDueHours(plan.gr_servicetype, input.hourMeter)
-        ))
+    return true
 }
 
 function buildChangeSet(requests: ChangeRequest[]) {
@@ -307,44 +262,11 @@ function completionRequests(
                 : {}),
         }
 
-    const currentRecordedDate = input.currentHourMeterRecordedDateHint
-        ?? context.equipment.gr_currenthourmeterrecordeddate?.slice(0, 10)
-    const equipmentFields: Record<string, string | number | boolean | null> = isHistoricalHourMeterReading(
-        input.hourMeterRecordedDate,
-        currentRecordedDate,
-    ) ? {} : {
-        gr_currenthourmeter: input.hourMeter,
-        gr_currenthourmeterrecordeddate: input.hourMeterRecordedDate,
-    }
-    if (input.pendingSave?.siteId) {
-        equipmentFields['gr_Site@odata.bind'] = `/gr_sites(${recordId(input.pendingSave.siteId, 'Site identifier')})`
-    }
-
     const requests: ChangeRequest[] = [{
         entityPath: `gr_jobs(${input.jobId})`,
         etag: requireEtag(context.job, 'The Job'),
         fields: jobFields,
     }]
-    if (Object.keys(equipmentFields).length) requests.push({
-            entityPath: `gr_equipments(${input.equipmentId})`,
-            etag: requireEtag(context.equipment, 'The Equipment'),
-            fields: equipmentFields,
-        })
-
-    const configuration = resolveMaintenanceConfiguration(context.equipment)
-    const requiredPlans = selectSatisfiedServicePlans(context.plans, input.expectedServiceType, context.equipment)
-    requiredPlans.filter((plan) => !plan.gr_lastcompleteddate
-        || input.hourMeterRecordedDate >= plan.gr_lastcompleteddate.slice(0, 10)).forEach((plan) => requests.push({
-            entityPath: `gr_equipmentserviceplans(${recordId(plan.gr_equipmentserviceplanid, 'Service plan identifier')})`,
-            etag: requireEtag(plan, 'A service plan'),
-            fields: {
-                gr_lastcompleteddate: input.hourMeterRecordedDate,
-                gr_lastcompletedhours: input.hourMeter,
-                gr_nextduehours: calculateNextDueHours(plan.gr_servicetype, input.hourMeter),
-                gr_nextduedate: calculateNextDueDate(input.hourMeterRecordedDate, configuration.serviceLevels[plan.gr_servicetype]?.timeInterval ?? { unit: 'months', value: 12 }),
-                'gr_LastCompletedJob@odata.bind': `/gr_jobs(${input.jobId})`,
-            },
-        }))
 
     return requests
 }

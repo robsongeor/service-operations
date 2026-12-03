@@ -226,12 +226,33 @@ function Ensure-PluginTypes($Service, $Assembly, $Manifest) {
     foreach($typeName in $Manifest.pluginTypes){$rows=@(Find-Exactly $Service 'plugintype' 'typename' ([string]$typeName) @('plugintypeid','typename','pluginassemblyid'));Require($rows.Count -le 1) "Multiple plugin types: $typeName";if(-not $rows.Count){if(-not $provision){throw "Missing plugin type: $typeName"};$entity=[Microsoft.Xrm.Sdk.Entity]::new('plugintype');$entity['typename']=[string]$typeName;$entity['name']=[string]$typeName;$entity['friendlyname']=[string]$typeName;$entity['pluginassemblyid']=$Assembly.ToEntityReference();$id=$Service.Create($entity);$rows=@($Service.Retrieve('plugintype',$id,[Microsoft.Xrm.Sdk.Query.ColumnSet]::new('plugintypeid','typename','pluginassemblyid')));Write-Host "Registered plugin type $typeName"};$assemblyReference=[Microsoft.Xrm.Sdk.EntityReference]$rows[0]['pluginassemblyid'];Require($assemblyReference.Id -eq $Assembly.Id) "Plugin type assembly conflict: $typeName";$map[[string]$typeName]=$rows[0]}
     $map
 }
-function ParameterType([string]$Description) { if($Description -match '^Guid'){12}elseif($Description -match '^Boolean'){0}else{10} }
+function ParameterType([string]$Description) { if($Description -match '^Guid'){12}elseif($Description -match '^Boolean'){0}elseif($Description -match '^Integer'){7}else{10} }
 function Ensure-ApiChildren($Service, [guid]$ApiId, $Api, [bool]$Response) {
     $table=if($Response){'customapiresponseproperty'}else{'customapirequestparameter'};$expected=if($Response){@($Api.responses)}else{@($Api.requests)}
     $columns=if($Response){@('name','uniquename','type')}else{@('name','uniquename','type','isoptional')}
     $query=[Microsoft.Xrm.Sdk.Query.QueryExpression]::new($table);$query.ColumnSet=[Microsoft.Xrm.Sdk.Query.ColumnSet]::new($columns);$query.Criteria.AddCondition('customapiid',[Microsoft.Xrm.Sdk.Query.ConditionOperator]::Equal,$ApiId);$existing=@($Service.RetrieveMultiple($query).Entities)
     foreach($name in $expected){$rows=@($existing|Where-Object{[string]$_['uniquename']-eq[string]$name});Require($rows.Count -le 1) "Duplicate API property $($Api.name).$name";$contractApi=@($contract.apis|Where-Object name -eq $Api.name)[0];$description=if($Response){if($name -in @('WasReplay','CoordinatorManaged','RegistrationVoid')){'Boolean'}elseif($name -match 'Id$'){'Guid'}else{'String'}}else{[string]$contractApi.parameters.$name};$expectedType=ParameterType $description;if(-not $rows.Count){if(-not $apiProvision){throw "Missing API property $($Api.name).$name"};$entity=[Microsoft.Xrm.Sdk.Entity]::new($table);$entity['name']=[string]$name;$entity['uniquename']=[string]$name;$entity['displayname']=[string]$name;$entity['description']=$description;$entity['type']=[Microsoft.Xrm.Sdk.OptionSetValue]::new($expectedType);if(-not $Response){$entity['isoptional']=$description -match 'optional'};$entity['customapiid']=[Microsoft.Xrm.Sdk.EntityReference]::new('customapi',$ApiId);$Service.Create($entity)|Out-Null;Write-Host "Created API property $($Api.name).$name"}elseif([int]$rows[0]['type'].Value-ne$expectedType){if(-not($Response -and $repairApiResponseTypes)){throw "API property type conflict $($Api.name).$name"};$update=[Microsoft.Xrm.Sdk.Entity]::new($table,$rows[0].Id);$update['type']=[Microsoft.Xrm.Sdk.OptionSetValue]::new($expectedType);$Service.Update($update);$verified=$Service.Retrieve($table,$rows[0].Id,[Microsoft.Xrm.Sdk.Query.ColumnSet]::new('type'));Require([int]$verified['type'].Value-eq$expectedType) "API response type repair failed $($Api.name).$name";Write-Host "Repaired API response type $($Api.name).$name to $description"}}
+    if(-not $Response){
+        $contractApi=@($contract.apis|Where-Object name -eq $Api.name)[0]
+        foreach($name in $expected){
+            $row=@($existing|Where-Object{[string]$_['uniquename']-eq[string]$name})[0]
+            if(-not $row){continue}
+            $expectedOptional=([string]$contractApi.parameters.$name) -match 'optional'
+            if([bool]$row['isoptional'] -ne $expectedOptional){
+                if(-not $apiProvision){throw "API property optionality conflict $($Api.name).$name"}
+                # Dataverse treats request-parameter optionality as immutable after creation.
+                # Replace only the exact parameter row; the Custom API and every other child stay intact.
+                $description=[string]$contractApi.parameters.$name
+                $Service.Delete($table,$row.Id)
+                $replacement=[Microsoft.Xrm.Sdk.Entity]::new($table)
+                $replacement['name']=[string]$name;$replacement['uniquename']=[string]$name;$replacement['displayname']=[string]$name
+                $replacement['description']=$description;$replacement['type']=[Microsoft.Xrm.Sdk.OptionSetValue]::new((ParameterType $description))
+                $replacement['isoptional']=$expectedOptional;$replacement['customapiid']=[Microsoft.Xrm.Sdk.EntityReference]::new('customapi',$ApiId)
+                $Service.Create($replacement)|Out-Null
+                Write-Host "Recreated API property $($Api.name).$name with optionality $expectedOptional"
+            }
+        }
+    }
     $existing=@($Service.RetrieveMultiple($query).Entities);Require (@($existing|Where-Object{$expected -notcontains [string]$_['uniquename']}).Count -eq 0) "Unexpected API properties on $($Api.name)."
 }
 function Ensure-CustomApis($Service, $PluginTypes) {

@@ -90,6 +90,43 @@ test('Full Access takes precedence when Job Card Admin is also assigned', () => 
     assert.equal(access.canEditCustomers, true)
 })
 
+test('Quote Creator is additive to an admitted role and does not broaden other Office Admin capabilities', () => {
+    const options = { enforceAccessControl: true, isDevelopment: false }
+    const officeQuoteCreator = resolveApplicationAccess(accountWithRoles([
+        APPLICATION_ROLES.JOB_CARD_ADMIN,
+        APPLICATION_ROLES.QUOTE_CREATOR,
+    ]), options)
+    assert.equal(officeQuoteCreator.mode, 'job-card-admin')
+    assert.equal(officeQuoteCreator.canViewQuotes, true)
+    assert.equal(officeQuoteCreator.canEditQuotes, true)
+    assert.equal(officeQuoteCreator.canManageJobs, false)
+    assert.equal(officeQuoteCreator.canScheduleJobs, false)
+    assert.equal(officeQuoteCreator.canEditCustomers, false)
+    assert.equal(officeQuoteCreator.canEditEquipment, false)
+
+    const quoteCreatorOnly = resolveApplicationAccess(accountWithRoles([
+        APPLICATION_ROLES.QUOTE_CREATOR,
+    ]), options)
+    assert.equal(quoteCreatorOnly.mode, 'denied')
+    assert.equal(quoteCreatorOnly.canViewQuotes, false)
+    assert.equal(quoteCreatorOnly.canEditQuotes, false)
+})
+
+test('Job Card review is limited to Full Access, Service Coordinator and Office Admin', () => {
+    const options = { enforceAccessControl: true, isDevelopment: false }
+    const expected = new Map([
+        [APPLICATION_ROLES.FULL_ACCESS, true],
+        [APPLICATION_ROLES.SERVICE_COORDINATOR, true],
+        [APPLICATION_ROLES.JOB_CARD_ADMIN, true],
+        [APPLICATION_ROLES.JOB_BOOK_ADMIN, false],
+        [APPLICATION_ROLES.JOB_BOOK_ONLY, false],
+    ])
+    for (const [role, canReviewJobCards] of expected) {
+        assert.equal(resolveApplicationAccess(accountWithRoles([role]), options).canReviewJobCards, canReviewJobCards, role)
+    }
+    assert.equal(resolveApplicationAccess(accountWithRoles([]), options).canReviewJobCards, false)
+})
+
 test('only Full Access coordinators can manage Jobs, including development simulation', () => {
     for (const [roles, permitted] of [
         [[APPLICATION_ROLES.FULL_ACCESS], true],
@@ -215,7 +252,7 @@ test('App and Sidebar enforce the Job Card Admin route and presentation boundary
     assert.match(app, /Navigate to="\/job-card-reviews"/)
     for (const route of ['/job-card-reviews', '/job-book', '/quotes', '/equipment', '/customers']) assert.ok(app.includes(`path="${route}"`), route)
     assert.match(sidebar, /access\.mode === 'job-card-admin'/)
-    assert.match(app, /<QuotesScreen[^>]*readOnly/)
+    assert.match(app, /<QuotesScreen[^>]*readOnly=\{!access\.canEditQuotes\}/)
     assert.match(app, /<EquipmentScreen readOnly/)
     assert.match(app, /<CustomerDashboardScreen readOnly/)
     assert.doesNotMatch(app, /allowManagedJobMarkerUpdates/)
@@ -281,11 +318,11 @@ test('App and Sidebar enforce the Service Coordinator screen boundary', () => {
     assert.ok(coordinatorRoutes)
     assert.match(coordinatorRoutes, /Navigate to="\/jobs"/)
     assert.match(coordinatorRoutes, /path="\*" element=\{<AccessDeniedScreen/)
-    for (const route of ['/customers', '/equipment', '/wof', '/jobs', '/job-card-reviews', '/job-book', '/scheduling', '/quotes', '/pricing']) {
+    for (const route of ['/customers', '/equipment', '/wof', '/servicing', '/jobs', '/job-card-reviews', '/job-book', '/scheduling', '/quotes', '/pricing']) {
         assert.ok(coordinatorRoutes.includes(`path="${route}"`), `allowed route ${route}`)
         assert.ok(access.includes(`'${route}'`), `navigation path ${route}`)
     }
-    for (const route of ['/', '/staff', '/maintenance-booking', '/job-import', '/equipment-photos', '/equipment/greentree-test', '/equipment-map', '/job-map', '/site-checks', '/chargeable-invoices', '/site-checks/checklists']) {
+    for (const route of ['/', '/staff', '/job-import', '/equipment-photos', '/equipment-map', '/job-map', '/site-checks', '/chargeable-invoices', '/site-checks/checklists']) {
         if (route !== '/') assert.ok(!coordinatorRoutes.includes(`path="${route}"`), `restricted route ${route}`)
         assert.ok(!access.includes(`'${route}',`), `restricted navigation path ${route}`)
     }

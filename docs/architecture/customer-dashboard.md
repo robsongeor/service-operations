@@ -46,6 +46,30 @@ hours determine the displayed status and primary next service; below that thresh
 maintenance-profile calendar date remains the fallback. This avoids per-Equipment history requests
 while keeping row status, customer totals, and Equipment details consistent.
 
+The Customer **Servicing** tab is the account-onboarding surface for planned servicing. It reuses
+the selected Customer's bounded Equipment, Job and Service Plan collections and the same maintenance
+projection as Sites and `/servicing`. Rows show Site, explicit ownership, Servicing Status, last
+known hour meter, next service, maintenance status and the shared data-quality indicator. Search,
+Site, ownership and status filters support customer fleets containing both Liftrucks rentals and
+customer-owned machines.
+
+Activation is deliberately select-and-confirm. **Add to servicing**, **Mark not active** and
+**Return to not configured** PATCH only `gr_servicingstatus` with each Equipment row's ETag. Missing
+history or schedule evidence never blocks activation: the active machine remains visible with
+Schedule unavailable, Needs setup and an amber warning explaining the missing evidence. Ownership,
+maintenance configuration, plans, meters and history are not changed or inferred by the bulk action.
+Successful writes invalidate the customer and servicing projections; conflicts remain selected for
+refresh and retry.
+
+The same selection supports a separate bulk Default Maintenance Profile action for High Usage,
+Standard and Low Usage. It changes only `gr_maintenanceprofile`, then reconciles the selected
+Equipment's existing service-plan due dates to the new timeframe without creating missing plans.
+Servicing Status, ownership, power type,
+programme, meters and historical baselines remain unchanged. Custom is intentionally excluded from
+bulk selection because its A/B/C day intervals must be configured for each machine. The action is
+available only to roles with full Equipment maintenance-edit permission; partial failures remain
+selected for refresh and retry.
+
 The Customer search opens with its input focused when the dashboard route mounts, so keyboard
 input can begin immediately. The selected Customer ID is retained in account-scoped browser
 session storage. Leaving the Customer route and returning during the same signed-in browser
@@ -252,6 +276,9 @@ queries and do not start the global Jobs list.
 - Equipment transfer changes the current Equipment Site lookup and may explicitly adopt the
   destination maintenance default. It never rewrites historical Jobs, service plans, or
   maintenance history.
+- Customer servicing selection changes only explicit Equipment Servicing Status. It never changes
+  ownership or treats ownership as servicing authority. Only Active Servicing contributes to the
+  Customer's due-soon and overdue service totals.
 - The Last Known Hour Meter recorded date is derived from the latest already-loaded completed
   Job containing an hour-meter reading, avoiding per-row Dataverse requests.
 - Disabled Site Check schedules do not participate in status reporting or allow new checks,

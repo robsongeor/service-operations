@@ -5,6 +5,7 @@ export const PRICING_CATEGORIES = {
     CONSUMABLES: 122830003,
     OTHER: 122830004,
     TRAVEL: 122830005,
+    FLUIDS: 122830006,
 } as const
 
 export type PricingCategory = typeof PRICING_CATEGORIES[keyof typeof PRICING_CATEGORIES]
@@ -16,6 +17,7 @@ export const PRICING_CATEGORY_LABELS: Record<PricingCategory, string> = {
     [PRICING_CATEGORIES.CONSUMABLES]: 'Consumables',
     [PRICING_CATEGORIES.OTHER]: 'Other',
     [PRICING_CATEGORIES.TRAVEL]: 'Travel',
+    [PRICING_CATEGORIES.FLUIDS]: 'Fluids',
 }
 
 export type PricingItem = {

@@ -23,20 +23,26 @@ VITE_DATAVERSE_URL
 
 ### Management application roles
 
-The source supports five role values. Office Admin is the user-facing name for the
-historical `ServiceOperations.JobCardAdmin` claim.
+The source supports five base role values plus additive feature claims. Office Admin is the
+user-facing name for the historical `ServiceOperations.JobCardAdmin` claim.
 
 | Entra claim | Client mode | Main boundary |
 | --- | --- | --- |
 | `ServiceOperations.FullAccess` | full | All management routes; some features have additional server/admin gates |
 | `ServiceOperations.ServiceCoordinator` | service-coordinator | Coordination, scheduling, WOF, Quotes/pricing, reviews, Customers/Equipment/Job Book |
-| `ServiceOperations.JobCardAdmin` | job-card-admin | Office reviews, Job Book, read-only Quotes and restricted master-record workflows |
+| `ServiceOperations.JobCardAdmin` | job-card-admin | Office reviews, Job Book, Quotes visibility and restricted master-record workflows |
 | `ServiceOperations.JobBookAdmin` | job-book-admin | Job Book, Customers and Equipment with narrow correction/location capabilities |
 | `ServiceOperations.JobBookOnly` | job-book-only | Legacy compatibility, Job Book route only; retirement checks required |
 
 Precedence is FullAccess → ServiceCoordinator → JobCardAdmin → JobBookAdmin → JobBookOnly.
 With enforcement enabled, no supported role means Access Denied. When enforcement is disabled,
 the client resolves FullAccess; this is why build configuration matters.
+
+`ServiceOperations.QuoteCreator` is an additive feature claim, not a sixth client mode. It enables
+Quote creation and editing only when the same account already has one of the admitted base roles.
+It cannot admit an account to the application, grant Pricing/Service Pricing administration, or
+broaden Job, Customer or Equipment management. Jessamyn Betham is the currently approved assignee;
+other Office Admins remain read-only for Quotes unless separately approved and provisioned.
 
 The V2 workflow currently sets `VITE_APPLICATION_ACCESS_CONTROL_ENABLED=true`; do not follow
 older instructions to leave it off or disable it to resolve write errors. See
@@ -103,9 +109,11 @@ consent checks.
 ## Job-level Azure portal
 
 Office generation reads a snapshot with the delegated bearer. Anonymous Job lookup, upload
-and submission use Azure Table/Blob only. Review validates WhoAmI, then requires the authoritative
-user email/domain name to match `JOB_CARD_REVIEWER_EMAILS`; missing configuration denies access.
-`X-Dataverse-Authorization` carries delegated tokens through the Static Web Apps proxy.
+and submission use Azure Table/Blob only. Review validates WhoAmI, then reads the caller's direct
+and team-derived Dataverse roles. Only `System Administrator` (Full Access), `Service Operations`
+(Service Coordinator), and `Service Operations - Office Admin` (Office Admin / Job Card Admin) are
+admitted; Job Book roles and unrecognised roles fail closed. `X-Dataverse-Authorization` carries
+delegated tokens through the Static Web Apps proxy.
 
 ## Site Check portal service
 

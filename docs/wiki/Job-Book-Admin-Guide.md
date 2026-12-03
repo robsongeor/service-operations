@@ -12,7 +12,8 @@ Job Book Admins can:
 - search and filter Job Book entries;
 - create a new Auckland entry and receive the permanent Job Number after saving;
 - select the initial mechanic or leave the Job Unassigned;
-- correct permitted Equipment, Customer/Site, Contact, description and Customer PO details; and
+- correct permitted Equipment, Customer/Site, Contact, Job Type, Service subtype, description and
+  Customer PO details; and
 - mark an eligible entry **Void** while retaining its permanent number and history.
 
 Job Book Admins cannot:
@@ -62,11 +63,13 @@ the initial Auckland rollout.
 6. If the correct Site or Contact does not exist, select **+ Add new site** or **+ Add new contact**
    from the relevant selector and complete the requested information. For a new Site, wait for the
    address search and select a verified suggestion.
-7. Enter a clear **Description of the job**.
-8. Select the mechanic, or leave the Job **Unassigned** if this is not known yet.
-9. Enter the **Customer PO** when one was supplied.
-10. Complete the final check below, then select **Add to Job Book** once.
-11. Wait for the saved entry and allocated Job Number to appear.
+7. Select the required **Job type**: Service, Breakdown, Transport, Workshop/Prep or Other. For
+   Service, also select Checkover, A, B or C beside it.
+8. Enter a clear **Description of the job**.
+9. Select the mechanic, or leave the Job **Unassigned** if this is not known yet.
+10. Enter the **Customer PO** when one was supplied.
+11. Complete the final check below, then select **Add to Job Book** once.
+12. Wait for the saved entry and allocated Job Number to appear.
 
 ### Final check before saving
 
@@ -113,8 +116,10 @@ a GreenTree Job.
 1. Find the entry in Job Book.
 2. Select **Edit entry**.
 3. Correct only the factual information that is wrong.
-4. Recheck the Equipment location. The Job address follows the selected Site.
-5. Select **Save changes**.
+4. Check **Job type**. If it is Service, select the correct Checkover/A/B/C subtype beside it.
+   WOF and Site Check are corrected through their own specialist workflows.
+5. Recheck the Equipment location. The Job address follows the selected Site.
+6. Select **Save changes**.
 
 If another person changed the entry while it was open, reload the latest record and apply the
 correction again. Do not overwrite or duplicate their work.
@@ -156,4 +161,4 @@ screenshot. Hold **Windows key + Shift + S**, select the affected area, then pas
 
 Back to [Service Operations user guides](Home) · [Auckland Job Book migration](Auckland-Job-Book-Migration) · [Customers, Sites and Contacts](Customers-Sites-and-Contacts) · [Equipment guide](Equipment-Guide)
 
-_Last reviewed: 21 October 2026._
+_Last reviewed: 1 December 2026._

@@ -109,7 +109,10 @@ is part of the same deployment unit; hidden controls are not enforcement.
 
 Before assignments change, inventory each pilot's direct and team-derived roles. Any overlapping role
 that restores a denied capability is a stop condition. Test both allowed and denied direct API calls
-with real licensed pilot profiles, and verify the separate Job Card reviewer service allowlist.
+with real licensed pilot profiles, including allowed and denied Job Card review paths.
+The 30 November implementation replaces the former separate allowlist: the shared Job Card service now
+derives review admission from the Full Access, Service Coordinator, and Office Admin Dataverse roles,
+including team-derived membership. Deployment and real-role acceptance are still required.
 
 ## Current stop gates
 

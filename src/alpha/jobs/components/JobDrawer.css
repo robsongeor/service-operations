@@ -225,6 +225,16 @@
     grid-column: span 2;
 }
 
+.job-classification-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+}
+
+.job-classification-fields.has-service-type {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .job-edit-field input,
 .job-edit-field select,
 .job-edit-field textarea {
@@ -1141,6 +1151,10 @@
 
     .job-edit-field-wide {
         grid-column: auto;
+    }
+
+    .job-classification-fields.has-service-type {
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .job-schedule-form {

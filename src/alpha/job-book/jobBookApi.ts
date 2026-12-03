@@ -6,6 +6,8 @@ import { UNIFIED_JOB_RUNTIME, UNIFIED_JOB_WALKTHROUGH, UNIFIED_JOB_SELECT } from
 import { walkthroughJobAction } from '../jobs/services/unifiedJobWalkthroughApi.ts'
 import { runJobWorkflow } from '../jobs/services/jobWorkflowApi.ts'
 import { EXTERNAL_SUPPLIER_ASSIGNMENT_ENABLED } from '../jobs/domain/externalSupplierAssignment.ts'
+import type { JobType } from '../jobs/types/jobType.types.ts'
+import { SERVICE_TYPES, type ServiceType } from '../equipment/servicePlans/equipmentServicePlan.types.ts'
 
 const DATAVERSE_URL = import.meta.env?.VITE_DATAVERSE_URL ?? ''
 const EXTERNAL_SUPPLIER_SELECT = EXTERNAL_SUPPLIER_ASSIGNMENT_ENABLED ? ',gr_externalsupplierdetails' : ''
@@ -56,6 +58,8 @@ type JobBookApiRow = {
     gr_jobnumber: string | null
     gr_ordernumber: string | null
     gr_description: string | null
+    gr_jobtype?: JobType | null
+    gr_servicetype?: ServiceType | null
     gr_externalsupplierdetails?: string | null
     gr_gtentered: boolean | null
     gr_greentreestatus?: string | null
@@ -227,18 +231,18 @@ export function intakeJobBookSearchFilter(filters?: JobBookSearchFilters) {
     return combinedFilter([
         createdOnDayFilter(filters.date),
         containsAny(filters.mechanic, ['gr_mechanictext', 'gr_Mechanic/gr_name']),
-        containsAny(filters.equipment, ['gr_fleetsnapshot', 'gr_serialsnapshot', 'gr_makesnapshot', 'gr_modelsnapshot']),
+        containsAny(filters.equipment, ['gr_fleetsnapshot', 'gr_Equipment/gr_alternatefleetnumbers', 'gr_serialsnapshot', 'gr_makesnapshot', 'gr_modelsnapshot']),
         containsAny(filters.customerSite, ['gr_customersnapshot', 'gr_sitesnapshot', 'gr_addresssnapshot']),
         containsAny(filters.search, [
             'gr_jobnumber', 'gr_description', 'gr_customerpo', 'gr_mechanictext', 'gr_Mechanic/gr_name',
-            'gr_fleetsnapshot', 'gr_serialsnapshot', 'gr_makesnapshot', 'gr_modelsnapshot',
+            'gr_fleetsnapshot', 'gr_Equipment/gr_alternatefleetnumbers', 'gr_serialsnapshot', 'gr_makesnapshot', 'gr_modelsnapshot',
             'gr_customersnapshot', 'gr_sitesnapshot', 'gr_addresssnapshot',
         ]),
     ])
 }
 
 export async function fetchRecentJobBookRows(accessToken: string, book: JobBookConfig = JOB_BOOKS.auckland, continuationLink?: string, options: JobBookPageOptions = {}): Promise<JobBookPage> {
-    const select = `gr_jobid,createdon,gr_jobnumber,gr_ordernumber,gr_description${EXTERNAL_SUPPLIER_SELECT},gr_gtentered,gr_greentreestatus,gr_timecloudentered${UNIFIED_JOB_RUNTIME ? UNIFIED_JOB_SELECT : ''}`
+    const select = `gr_jobid,createdon,gr_jobnumber,gr_ordernumber,gr_description,gr_jobtype,gr_servicetype${EXTERNAL_SUPPLIER_SELECT},gr_gtentered,gr_greentreestatus,gr_timecloudentered${UNIFIED_JOB_RUNTIME ? UNIFIED_JOB_SELECT : ''}`
     const expand = 'gr_Equipment($select=gr_equipmentid,gr_fleet,gr_alternatefleetnumbers,gr_serial,gr_make,gr_model),gr_Mechanic($select=gr_mechanicid,gr_name),gr_Site($select=gr_siteid,gr_name,gr_address;$expand=gr_Customer($select=gr_customerid,gr_name)),gr_Contact($select=gr_contactid,gr_name)'
     const filter = managedJobBookSearchFilter(book, options.filters)
     const nextUrl = continuationLink
@@ -284,6 +288,8 @@ export function mapManagedJobBookRow(job: JobBookApiRow, book: JobBookConfig): J
         addressVerified: Boolean(job.gr_Site?.gr_address?.trim()),
         addressNotFoundConfirmed: false,
         customerPo: job.gr_ordernumber?.trim() ?? '',
+        jobType: job.gr_jobtype ?? '',
+        serviceType: job.gr_servicetype ?? SERVICE_TYPES.NONE,
         entered: Boolean(job.gr_gtentered),
         greenTreeStatus: greenTreeJobStatus(job.gr_greentreestatus),
         timecloudEntered: Boolean(job.gr_timecloudentered),
@@ -388,6 +394,8 @@ function mapIntakeRow(row: IntakeApiRow, book: JobBookConfig): JobBookRow {
         addressVerified: row.gr_addressverified,
         addressNotFoundConfirmed: row.gr_addressnotfoundconfirmed,
         customerPo: row.gr_customerpo ?? '',
+        jobType: '',
+        serviceType: SERVICE_TYPES.NONE,
         entered: row.gr_entered,
         greenTreeStatus: greenTreeJobStatus(row.gr_greentreestatus),
         timecloudEntered: row.gr_timecloudentered,
@@ -403,7 +411,7 @@ function mapIntakeRow(row: IntakeApiRow, book: JobBookConfig): JobBookRow {
 }
 
 const INTAKE_SELECT = 'createdon,gr_jobnumber,gr_stage,gr_voidreason,gr_mechanictext,gr_fleetsnapshot,gr_serialsnapshot,gr_makesnapshot,gr_modelsnapshot,gr_customersnapshot,gr_sitesnapshot,gr_addresssnapshot,gr_addressverified,gr_addressnotfoundconfirmed,gr_description,gr_customerpo,gr_entered,gr_greentreestatus,gr_timecloudentered,gr_equipmentreviewrequired'
-const INTAKE_EXPAND_WITHOUT_CONTACT = 'gr_Mechanic($select=gr_mechanicid,gr_name),gr_Equipment($select=gr_equipmentid),gr_Customer($select=gr_customerid),gr_Site($select=gr_siteid),gr_PromotedJob($select=gr_jobid)'
+const INTAKE_EXPAND_WITHOUT_CONTACT = 'gr_Mechanic($select=gr_mechanicid,gr_name),gr_Equipment($select=gr_equipmentid,gr_alternatefleetnumbers),gr_Customer($select=gr_customerid),gr_Site($select=gr_siteid),gr_PromotedJob($select=gr_jobid)'
 const INTAKE_EXPAND = `${INTAKE_EXPAND_WITHOUT_CONTACT},gr_Contact($select=gr_contactid,gr_name)`
 const INTAKE_CONTACT_LOOKUP_ENABLED = import.meta.env?.VITE_JOB_BOOK_CONTACT_LOOKUP_ENABLED === 'true'
 
@@ -413,7 +421,7 @@ export function jobBookIntakeContactLookupIsAvailable() {
 
 function intakeExpand() {
     const expanded = INTAKE_CONTACT_LOOKUP_ENABLED ? INTAKE_EXPAND : INTAKE_EXPAND_WITHOUT_CONTACT
-    return UNIFIED_JOB_RUNTIME ? `${expanded},gr_registeredjob($select=gr_jobid,createdon,gr_jobnumber,gr_ordernumber,gr_description${EXTERNAL_SUPPLIER_SELECT},gr_gtentered,gr_greentreestatus,gr_timecloudentered${UNIFIED_JOB_SELECT};$expand=gr_Equipment($select=gr_equipmentid,gr_fleet,gr_serial,gr_make,gr_model),gr_Mechanic($select=gr_mechanicid,gr_name),gr_Site($select=gr_siteid,gr_name,gr_address;$expand=gr_Customer($select=gr_customerid,gr_name)),gr_Contact($select=gr_contactid,gr_name))` : expanded
+    return UNIFIED_JOB_RUNTIME ? `${expanded},gr_registeredjob($select=gr_jobid,createdon,gr_jobnumber,gr_ordernumber,gr_description,gr_jobtype,gr_servicetype${EXTERNAL_SUPPLIER_SELECT},gr_gtentered,gr_greentreestatus,gr_timecloudentered${UNIFIED_JOB_SELECT};$expand=gr_Equipment($select=gr_equipmentid,gr_fleet,gr_alternatefleetnumbers,gr_serial,gr_make,gr_model),gr_Mechanic($select=gr_mechanicid,gr_name),gr_Site($select=gr_siteid,gr_name,gr_address;$expand=gr_Customer($select=gr_customerid,gr_name)),gr_Contact($select=gr_contactid,gr_name))` : expanded
 }
 
 export async function fetchJobBookIntakeRows(accessToken: string, book: JobBookConfig = JOB_BOOKS.auckland, continuationLink?: string, options: JobBookPageOptions = {}): Promise<JobBookPage> {

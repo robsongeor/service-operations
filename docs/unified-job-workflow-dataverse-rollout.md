@@ -93,7 +93,7 @@ Provisioning must be reviewed and executed as one compatible unit:
 The exact offline expansion is now captured in the validated
 [deployment package review](unified-job-workflow-deployment-package.md): 13 columns, four Choice
 additions, one four-type `1.0.1.0` assembly, five APIs, 29 registered guard steps, four default-deny
-profiles and the eleven-account assignment plan.
+profiles and the current thirteen-account assignment plan.
 
 ## Original remaining gates before unified-workflow enablement
 

@@ -12,7 +12,7 @@ by scanning the repository.
 | Project rules and document routing | [`../AI_CONTEXT.md`](../AI_CONTEXT.md) |
 | Source audit: readiness, defects and refactor opportunities | [`reviews/2026-10-10-application-audit.md`](reviews/2026-10-10-application-audit.md) |
 | Job Card review screens, tracking/recovery gaps and next work | [`reviews/2026-10-10-job-card-review.md`](reviews/2026-10-10-job-card-review.md) |
-| Local office-approved meters, recovery implementation and activation gates | [`reviews/2026-10-10-job-card-implementation.md`](reviews/2026-10-10-job-card-implementation.md) |
+| Automatic office-processed Job Card meters, recovery implementation and activation gates | [`reviews/2026-10-10-job-card-implementation.md`](reviews/2026-10-10-job-card-implementation.md) |
 | Dedicated Job Card meter identity, guard rollout and rollback | [`job-card-meter-writer-rollout.md`](job-card-meter-writer-rollout.md) |
 | Obsolete features, dependencies and safe-removal checks | [`architecture/retirement-plan.md`](architecture/retirement-plan.md) |
 | Active branch, blockers, and deployment readiness | [`../CURRENT_STATE.md`](../CURRENT_STATE.md) |
@@ -60,7 +60,7 @@ The [Microsoft access audit](features/JOB_BOOK_ACCESS_AUDIT.md) records live rea
 | TimeCloud Job creation (V2 production enabled) | [`architecture/jobs.md#timecloud-job-creation`](architecture/jobs.md#timecloud-job-creation) | [`timecloud-job-integration-rollout.md`](timecloud-job-integration-rollout.md) — production configuration, smoke, historical test cleanup and rollback |
 | Staff | [`architecture/staff-directory.md`](architecture/staff-directory.md) | [`staff-directory-dataverse-schema.md`](staff-directory-dataverse-schema.md) — recorded schema provisioning; verify deployed artifact and role access |
 | Technician submission | [`architecture/technician-job-submission.md`](architecture/technician-job-submission.md) | [`azure-job-card-storage.md`](azure-job-card-storage.md), [`technician-job-submission-schema.md`](technician-job-submission-schema.md) (legacy/Site Checks) |
-| Job Card Admin Review (implemented; release validation required) | [`features/JOB_CARD_ADMIN_REVIEW_IMPLEMENTATION_PLAN.md`](features/JOB_CARD_ADMIN_REVIEW_IMPLEMENTATION_PLAN.md) | Open jobs / Submitted / Review / Completed, office notes/audit, ETag concurrency, and restricted administrator routing; recorded role/guard deployment does not replace named-user acceptance |
+| Job Card Admin Review (implemented; release validation required) | [`features/JOB_CARD_ADMIN_REVIEW_IMPLEMENTATION_PLAN.md`](features/JOB_CARD_ADMIN_REVIEW_IMPLEMENTATION_PLAN.md) | Open jobs / Submitted / Review / Completed, office notes/audit, ETag concurrency, and restricted administrator routing; recorded role/guard deployment does not replace real-role acceptance |
 | Equipment | [`architecture/equipment.md`](architecture/equipment.md) | [`equipment-alternate-fleet-number-schema.md`](equipment-alternate-fleet-number-schema.md), [`hour-meter-recorded-date-schema.md`](hour-meter-recorded-date-schema.md), [`hour-meter-reading-classification-schema.md`](hour-meter-reading-classification-schema.md) — hour-meter classification columns provisioned and locally enabled; completion smoke pending |
 | Equipment Map | [`architecture/equipment-map.md`](architecture/equipment-map.md) | Reuses current Site address; no Dataverse schema change |
 | Job Map | [`architecture/job-map.md`](architecture/job-map.md) | Operational Jobs grouped by recorded Site; reuses Equipment Map geocoding |

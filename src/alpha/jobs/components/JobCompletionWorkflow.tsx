@@ -1,18 +1,14 @@
 import { useState } from 'react'
 import EditDrawerConfirmation from '../../shared/drawer/EditDrawerConfirmation'
 import EditDrawerFormDialog from '../../shared/drawer/EditDrawerFormDialog'
-import { SERVICE_TYPE_OPTIONS } from '../../equipment/servicePlans/equipmentServicePlan.types'
-import { getPlansToUpdate } from '../../equipment/servicePlans/servicePlanCalculations'
-import type { EquipmentServicePlan } from '../../equipment/servicePlans/equipmentServicePlan.types'
 import {
-    MAINTENANCE_PROFILES,
-    POWER_TYPES,
-    SERVICE_PROGRAMMES,
-    type EquipmentMaintenanceSetupInput,
-    type MaintenanceProfile,
-    type PowerType,
-    type ServiceProgramme,
-} from '../../equipment/servicePlans/maintenanceConfiguration'
+    SERVICE_TYPE_OPTIONS,
+    SERVICE_TYPES,
+    type EquipmentServicePlan,
+    type PlannedServiceType,
+} from '../../equipment/servicePlans/equipmentServicePlan.types'
+import type { EquipmentMaintenanceSetupInput } from '../../equipment/servicePlans/maintenanceConfiguration'
+import { resolveEffectiveServicePlans } from '../../equipment/servicePlans/servicePlanCalculations'
 import {
     isLargeHourMeterIncrease,
     isHistoricalHourMeterReading,
@@ -27,13 +23,13 @@ import {
 } from '../completion/jobCompletion'
 import type { Equipment } from '../types/equipment.types'
 import type { Job } from '../types/job.types'
-import { getJobTypeLabel } from '../types/jobType.types'
-import JobMaintenanceSummary from './JobMaintenanceSummary'
+import { JOB_TYPES, getJobTypeLabel } from '../types/jobType.types'
 import { formatWofDateOnly } from '../../wof/utils/wofRules'
 import { currentNewZealandDateOnly, defaultWofExpiryDate, newZealandDateOnly } from '../../shared/dates/dateOnly'
 import './JobCompletionWorkflow.css'
 import { calculateEquipmentUsageForecast, estimateHourMeterReading, resolveLatestHourMeterReading } from '../../equipment/servicePlans/equipmentUsageForecast'
 import { HOUR_METER_CLASSIFICATION_ENABLED, HOUR_METER_READING_TYPES, type HourMeterReadingType } from '../../equipment/hourMeter/hourMeterReading.types'
+import { JOB_STATUSES } from '../types/jobStatus.types'
 
 type Props = {
     request: JobCompletionRequest | null
@@ -49,32 +45,10 @@ type Props = {
     onCompleteWof: (newExpiry: string, hourMeter: number, readingType: HourMeterReadingType, readingDate: string, completionDate: string) => Promise<void>
 }
 
-type MaintenanceSetupDraft = Omit<EquipmentMaintenanceSetupInput,
-    'customAIntervalDays' | 'customBIntervalDays' | 'customCIntervalDays'> & {
-        customAIntervalDays: string
-        customBIntervalDays: string
-        customCIntervalDays: string
-    }
+const plannedServiceLabel = (serviceType: PlannedServiceType) => SERVICE_TYPE_OPTIONS
+    .find((option) => option.value === serviceType)?.label ?? 'Service'
 
-function createMaintenanceSetupDraft(equipment?: Equipment): MaintenanceSetupDraft {
-    return {
-        powerType: equipment?.gr_powertype ?? POWER_TYPES.OTHER_UNKNOWN,
-        serviceProgramme: equipment?.gr_serviceprogramme ?? SERVICE_PROGRAMMES.ICE_STANDARD,
-        maintenanceProfile: equipment?.gr_maintenanceprofile ?? MAINTENANCE_PROFILES.STANDARD,
-        customAEnabled: equipment?.gr_customaenabled !== false,
-        customBEnabled: equipment?.gr_custombenabled === true,
-        customCEnabled: equipment?.gr_customcenabled !== false,
-        customAIntervalDays: equipment?.gr_customaintervaldays?.toString() ?? '',
-        customBIntervalDays: equipment?.gr_custombintervaldays?.toString() ?? '',
-        customCIntervalDays: equipment?.gr_customcintervaldays?.toString() ?? '',
-    }
-}
-
-function intervalValue(value: string) {
-    return value.trim() ? Number(value) : null
-}
-
-export default function JobCompletionWorkflow({ request, equipment, jobs, servicePlans, isCompleting, error, onCancel, onSetupMaintenance, onCompleteStandard, onCompleteService, onCompleteWof }: Props) {
+export default function JobCompletionWorkflow({ request, equipment, jobs, servicePlans, isCompleting, error, onCancel, onCompleteStandard, onCompleteService, onCompleteWof }: Props) {
     const selectedEquipment = request ? resolveCompletionEquipment(request, equipment) : undefined
     const serviceType = request ? resolveCompletionServiceType(request) : null
     const jobNumber = request
@@ -86,9 +60,6 @@ export default function JobCompletionWorkflow({ request, equipment, jobs, servic
     const [wofExpiryInput, setWofExpiryInput] = useState({ jobId: '', value: '' })
     const [validationError, setValidationError] = useState('')
     const [hourMeterWarning, setHourMeterWarning] = useState<'large' | 'lower' | null>(null)
-    const [maintenanceDraftState, setMaintenanceDraftState] = useState<{ equipmentId: string; draft: MaintenanceSetupDraft } | null>(null)
-    const [isSavingMaintenance, setIsSavingMaintenance] = useState(false)
-    const [maintenanceError, setMaintenanceError] = useState('')
     const [useEstimatedReading, setUseEstimatedReading] = useState(false)
     const [completionDateInput, setCompletionDateInput] = useState({ jobId: '', value: '' })
 
@@ -113,6 +84,42 @@ export default function JobCompletionWorkflow({ request, equipment, jobs, servic
     const historicalReading = isHistoricalHourMeterReading(readingDate, currentHourMeterRecordedDate)
     const readingType = isUsingEstimatedReading ? HOUR_METER_READING_TYPES.ESTIMATED : HOUR_METER_READING_TYPES.ACTUAL
     const readingValue = isUsingEstimatedReading && estimatedReading ? String(estimatedReading.hours) : hourMeter
+    const readingNumber = readingValue.trim() === '' ? null : Number(readingValue)
+    const plannedServiceType = serviceType === SERVICE_TYPES.A || serviceType === SERVICE_TYPES.B || serviceType === SERVICE_TYPES.C
+        ? serviceType
+        : null
+    const completionDeferrals = request?.kind === 'service'
+        && selectedEquipment
+        && plannedServiceType != null
+        && readingNumber != null
+        && Number.isInteger(readingNumber)
+        && readingNumber >= 0
+        ? resolveEffectiveServicePlans(
+            servicePlans.filter((plan) => !plan._gr_equipment_value
+                || plan._gr_equipment_value.toLowerCase() === selectedEquipment.gr_equipmentid.toLowerCase()),
+            selectedEquipment,
+            [
+                ...jobs.filter((job) => job.gr_jobid !== request.job.gr_jobid),
+                {
+                    ...request.job,
+                    gr_status: JOB_STATUSES.COMPLETE,
+                    gr_jobtype: JOB_TYPES.SERVICE,
+                    gr_servicetype: plannedServiceType,
+                    gr_hourmeter: readingNumber,
+                    gr_hourmeterrecordeddate: readingDate,
+                    gr_completeddate: completionDate,
+                    gr_Equipment: {
+                        gr_equipmentid: selectedEquipment.gr_equipmentid,
+                        gr_fleet: selectedEquipment.gr_fleet,
+                        gr_alternatefleetnumbers: selectedEquipment.gr_alternatefleetnumbers,
+                        gr_serial: selectedEquipment.gr_serial,
+                        gr_make: selectedEquipment.gr_make,
+                        gr_model: selectedEquipment.gr_model,
+                    },
+                },
+            ],
+        ).filter((plan) => plan.operationalDeferral?.lastDeferredJobId === request.job.gr_jobid)
+        : []
     const validateReading = () => validateHourMeterRecordedDate(readingDate)
         || validateCompletionHourMeter(readingValue, currentHourMeter, readingDate, currentHourMeterRecordedDate)
     const warnForReading = (reading: number) => {
@@ -254,42 +261,6 @@ export default function JobCompletionWorkflow({ request, equipment, jobs, servic
         void onCompleteService(reading, readingType, readingDate, completionDate)
     }
 
-    const affectedServices = serviceType == null
-        ? []
-        : getPlansToUpdate(serviceType, selectedEquipment).map((type) => SERVICE_TYPE_OPTIONS.find((option) => option.value === type)!)
-    const selectedEquipmentPlans = servicePlans.filter((plan) =>
-        plan._gr_equipment_value?.toLowerCase() === selectedEquipment?.gr_equipmentid.toLowerCase())
-    const missingServicePlans = affectedServices.filter((service) =>
-        !selectedEquipmentPlans.some((plan) => plan.gr_servicetype === service.value))
-    const maintenanceDraft = maintenanceDraftState && maintenanceDraftState.equipmentId === selectedEquipment?.gr_equipmentid
-        ? maintenanceDraftState.draft
-        : createMaintenanceSetupDraft(selectedEquipment)
-    const updateMaintenanceDraft = (patch: Partial<MaintenanceSetupDraft>) => {
-        if (!selectedEquipment) return
-        setMaintenanceDraftState({
-            equipmentId: selectedEquipment.gr_equipmentid,
-            draft: { ...maintenanceDraft, ...patch },
-        })
-        setMaintenanceError('')
-    }
-    const saveMaintenanceSetup = async () => {
-        if (!selectedEquipment || isSavingMaintenance) return
-        setIsSavingMaintenance(true)
-        setMaintenanceError('')
-        try {
-            await onSetupMaintenance(selectedEquipment, {
-                ...maintenanceDraft,
-                customAIntervalDays: intervalValue(maintenanceDraft.customAIntervalDays),
-                customBIntervalDays: intervalValue(maintenanceDraft.customBIntervalDays),
-                customCIntervalDays: intervalValue(maintenanceDraft.customCIntervalDays),
-            })
-        } catch (setupError) {
-            setMaintenanceError(setupError instanceof Error ? setupError.message : 'Maintenance setup could not be saved.')
-        } finally {
-            setIsSavingMaintenance(false)
-        }
-    }
-
     return <>
         <EditDrawerFormDialog
             eyebrow="Job completion"
@@ -297,9 +268,7 @@ export default function JobCompletionWorkflow({ request, equipment, jobs, servic
             dialogClassName="job-completion-dialog"
             fieldsClassName="job-completion-fields"
             error={validationError || error}
-            isBusy={isCompleting || isSavingMaintenance}
-            submitDisabled={missingServicePlans.length > 0 || isSavingMaintenance}
-            hideSubmit={missingServicePlans.length > 0}
+            isBusy={isCompleting}
             submitLabel={isCompleting ? 'Completing…' : 'Complete Service Job'}
             onCancel={onCancel}
             onSubmit={submit}
@@ -317,55 +286,31 @@ export default function JobCompletionWorkflow({ request, equipment, jobs, servic
                 <span>Service Type</span>
                 <strong>{SERVICE_TYPE_OPTIONS.find((option) => option.value === serviceType)?.label ?? 'Not selected'}</strong>
             </div>
-            {missingServicePlans.length > 0 && <section className="job-completion-schedule-warning job-edit-field-wide" aria-labelledby="maintenance-setup-title">
-                <strong id="maintenance-setup-title">Maintenance setup required</strong>
-                <p>Confirm this Equipment’s maintenance configuration. Saving it will create the missing service plans without closing this Job.</p>
-                <div className="job-completion-maintenance-grid">
-                    <label>Power Type<select value={maintenanceDraft.powerType} onChange={(event) => {
-                        const powerType = Number(event.target.value) as PowerType
-                        updateMaintenanceDraft({
-                            powerType,
-                            serviceProgramme: maintenanceDraft.serviceProgramme === SERVICE_PROGRAMMES.CUSTOM
-                                ? maintenanceDraft.serviceProgramme
-                                : powerType === POWER_TYPES.ELECTRIC
-                                    ? SERVICE_PROGRAMMES.ELECTRIC_STANDARD
-                                    : SERVICE_PROGRAMMES.ICE_STANDARD,
-                        })
-                    }}><option value={POWER_TYPES.ICE}>ICE</option><option value={POWER_TYPES.ELECTRIC}>Electric</option><option value={POWER_TYPES.OTHER_UNKNOWN}>Other / Unknown</option></select></label>
-                    <label>Service Programme<select value={maintenanceDraft.serviceProgramme} onChange={(event) => updateMaintenanceDraft({ serviceProgramme: Number(event.target.value) as ServiceProgramme })}><option value={SERVICE_PROGRAMMES.ICE_STANDARD}>ICE Standard — A/B/C</option><option value={SERVICE_PROGRAMMES.ELECTRIC_STANDARD}>Electric Standard — A/C</option><option value={SERVICE_PROGRAMMES.CUSTOM}>Custom</option></select></label>
-                    <label>Default Maintenance Profile<select value={maintenanceDraft.maintenanceProfile} onChange={(event) => updateMaintenanceDraft({ maintenanceProfile: Number(event.target.value) as MaintenanceProfile })}><option value={MAINTENANCE_PROFILES.HIGH_USAGE}>High Usage</option><option value={MAINTENANCE_PROFILES.STANDARD}>Standard</option><option value={MAINTENANCE_PROFILES.LOW_USAGE}>Low Usage</option><option value={MAINTENANCE_PROFILES.CUSTOM}>Custom</option></select></label>
-                </div>
-                {maintenanceDraft.serviceProgramme === SERVICE_PROGRAMMES.CUSTOM && <div className="job-completion-maintenance-levels">
-                    {([['A', 'customAEnabled'], ['B', 'customBEnabled'], ['C', 'customCEnabled']] as const).map(([label, field]) => <label key={field}><input type="checkbox" checked={maintenanceDraft[field]} onChange={(event) => updateMaintenanceDraft({ [field]: event.target.checked })} /> {label} Service</label>)}
-                </div>}
-                {maintenanceDraft.maintenanceProfile === MAINTENANCE_PROFILES.CUSTOM && <div className="job-completion-maintenance-grid">
-                    {maintenanceDraft.customAEnabled && <label>Custom A interval (days)<input type="number" min="1" step="1" value={maintenanceDraft.customAIntervalDays} onChange={(event) => updateMaintenanceDraft({ customAIntervalDays: event.target.value })} /></label>}
-                    {maintenanceDraft.customBEnabled && maintenanceDraft.serviceProgramme === SERVICE_PROGRAMMES.CUSTOM && <label>Custom B interval (days)<input type="number" min="1" step="1" value={maintenanceDraft.customBIntervalDays} onChange={(event) => updateMaintenanceDraft({ customBIntervalDays: event.target.value })} /></label>}
-                    {maintenanceDraft.customCEnabled && <label>Custom C interval (days)<input type="number" min="1" step="1" value={maintenanceDraft.customCIntervalDays} onChange={(event) => updateMaintenanceDraft({ customCIntervalDays: event.target.value })} /></label>}
-                </div>}
-                {maintenanceError && <p className="job-completion-maintenance-error" role="alert">{maintenanceError}</p>}
-                <div className="job-completion-maintenance-actions">
-                    <small>Missing {missingServicePlans.map((service) => service.label).join(', ')} {missingServicePlans.length === 1 ? 'plan' : 'plans'}.</small>
-                    <button type="button" onClick={() => void saveMaintenanceSetup()} disabled={isSavingMaintenance}>{isSavingMaintenance ? 'Saving…' : 'Save maintenance setup'}</button>
-                </div>
-            </section>}
-            {missingServicePlans.length === 0 && <>
-                {renderCompletionEntryFields()}
-                <JobMaintenanceSummary
-                    equipment={selectedEquipment}
-                    servicePlans={selectedEquipmentPlans}
-                />
-                <div className="job-completion-summary">
-                    <strong>This will update:</strong>
-                    <ul>
-                        <li>Job Completion Date</li>
-                        <li>Equipment Current Hour Meter</li>
-                        <li>Service History</li>
-                        <li>Maintenance Schedule</li>
-                        {affectedServices.map((option) => <li key={option.value}>Next {option.label}</li>)}
-                    </ul>
-                </div>
-            </>}
+            {renderCompletionEntryFields()}
+            {completionDeferrals.length > 0 && <div className="job-completion-schedule-warning job-edit-field-wide">
+                <strong>Higher service work will remain outstanding</strong>
+                <p>Completing this {plannedServiceType == null ? 'Service' : plannedServiceLabel(plannedServiceType)} will move the following larger service{completionDeferrals.length === 1 ? '' : 's'} to the next service visit. They will not be marked completed.</p>
+                <ul>{completionDeferrals.map((plan) => {
+                    const deferral = plan.operationalDeferral!
+                    const operationalDue = [
+                        plan.gr_nextduehours == null ? null : `${plan.gr_nextduehours.toLocaleString('en-NZ')} h`,
+                        plan.gr_nextduedate ? formatWofDateOnly(plan.gr_nextduedate) : null,
+                    ].filter(Boolean).join(' / ')
+                    const technicalDue = [
+                        deferral.technicalDueHours == null ? null : `${deferral.technicalDueHours.toLocaleString('en-NZ')} h`,
+                        deferral.technicalDueDate ? formatWofDateOnly(deferral.technicalDueDate) : null,
+                    ].filter(Boolean).join(' / ')
+                    return <li key={plan.gr_equipmentserviceplanid}><b>{plannedServiceLabel(plan.gr_servicetype)}</b> deferred to {operationalDue || 'the next service visit'} <small>Technical due {technicalDue || 'not recorded'} · deferral {deferral.count}</small></li>
+                })}</ul>
+            </div>}
+            <div className="job-completion-summary">
+                <strong>This will update:</strong>
+                <ul>
+                    <li>Job Completion Date</li>
+                    <li>Job Hour Meter</li>
+                    <li>Job status</li>
+                </ul>
+            </div>
         </EditDrawerFormDialog>
         {hourMeterWarning && <EditDrawerConfirmation
             eyebrow="Confirm hour meter"

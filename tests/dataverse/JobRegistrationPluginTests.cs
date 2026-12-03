@@ -21,7 +21,7 @@ namespace ServiceOperations.JobRegistration.Tests
         static void Test(string name, Action action) { action(); passed++; Console.WriteLine("PASS " + name); }
         static void Reject(Action action, string code) { try { action(); } catch (InvalidPluginExecutionException error) { Check(error.Message.Contains(code), "Expected " + code + ", received " + error.Message); return; } throw new Exception("Expected rejection: " + code); }
         static ParameterCollection NewRequest(int n = 1, string book = "auckland") { return new ParameterCollection {
-            { "RequestId", Id(n) }, { "Book", book }, { "Description", "Sample work" }, { "OrderNumber", "PO-1" },
+            { "RequestId", Id(n) }, { "Book", book }, { "Description", "Sample work" }, { "JobType", 122830000 }, { "OrderNumber", "PO-1" },
             { "SiteId", Site }, { "EquipmentId", Equipment }, { "EquipmentUnknown", false }, { "MechanicId", Mechanic }, { "ContactId", Contact }
         }; }
         static ParameterCollection AllocateRequest(Entity job, int n = 2, string book = "waikato") { return new ParameterCollection {
@@ -72,7 +72,7 @@ namespace ServiceOperations.JobRegistration.Tests
                     Check(db.Count("gr_job") == 1 && db.Count(Table(selected)) == 1, "One Job and one ledger expected");
                     Check(job.GetAttributeValue<string>("gr_jobnumber") == (string)output["JobNumber"], "Number mismatch");
                     Check(ledger.GetAttributeValue<EntityReference>(JobRegistrationPlugin.RegisteredJob).Id == job.Id, "Missing Job link");
-                    Check(!job.Contains("gr_jobtype") && !job.GetAttributeValue<bool>(JobRegistrationPlugin.CoordinatorManaged), "Basic Job entered operational workflow");
+                    Check(job.GetAttributeValue<OptionSetValue>("gr_jobtype").Value == 122830000 && !job.GetAttributeValue<bool>(JobRegistrationPlugin.CoordinatorManaged), "Basic Job classification or workflow membership was lost");
                     Check(job.GetAttributeValue<EntityReference>("gr_mechanic").Id == Mechanic, "Initial technician was lost");
                     Check(job.GetAttributeValue<OptionSetValue>("gr_status").Value == 122830001, "Assigned registration must remain in Staging");
                     Check(job.GetAttributeValue<OptionSetValue>(JobRegistrationPlugin.OperatingBranch).Value == Branch(selected), "Selected Job Book did not stamp the operating branch");
@@ -85,6 +85,26 @@ namespace ServiceOperations.JobRegistration.Tests
                 db.Invoke(JobRegistrationPlugin.RegisterMessage, request);
                 Check(db.Get("gr_jobbookentry", Id(1)).GetAttributeValue<bool>("gr_equipmentreviewrequired"), "Unknown Equipment missing");
                 Check(db.Get("gr_job", Id(1)).GetAttributeValue<EntityReference>("gr_site").Id == Site, "Missing Site");
+            });
+            Test("legacy registration without classification remains compatible until the client cutover", () => {
+                var db = Fixture(); var request = NewRequest(); request.Remove("JobType");
+                db.Invoke(JobRegistrationPlugin.RegisterMessage, request);
+                Check(!db.Get("gr_job", Id(1)).Contains("gr_jobtype"), "Legacy registration invented a Job type");
+            });
+            Test("legacy registration tolerates zero-valued optional classification bindings", () => {
+                var db = Fixture(); var request = NewRequest(); request["JobType"] = 0; request["ServiceType"] = 0;
+                db.Invoke(JobRegistrationPlugin.RegisterMessage, request);
+                var job = db.Get("gr_job", Id(1));
+                Check(!job.Contains("gr_jobtype") && !job.Contains("gr_servicetype"), "Binder defaults invented classification");
+            });
+            Test("service registration requires and stores a valid service type", () => {
+                var db = Fixture(); var missing = NewRequest(); missing["JobType"] = 122830001;
+                Reject(() => db.Invoke(JobRegistrationPlugin.RegisterMessage, missing), "INVALID");
+                var valid = NewRequest(2); valid["JobType"] = 122830001; valid["ServiceType"] = 122830004;
+                db.Invoke(JobRegistrationPlugin.RegisterMessage, valid);
+                var job = db.Get("gr_job", Id(2));
+                Check(job.GetAttributeValue<OptionSetValue>("gr_jobtype").Value == 122830001, "Service Job type missing");
+                Check(job.GetAttributeValue<OptionSetValue>("gr_servicetype").Value == 122830004, "Checkover service type missing");
             });
             Test("unassigned new entry remains valid and in Staging", () => {
                 var db = Fixture(); var request = NewRequest(); request.Remove("MechanicId");

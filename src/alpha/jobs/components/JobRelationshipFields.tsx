@@ -3,8 +3,6 @@ import type { Equipment } from '../types/equipment.types'
 import type { Customer } from '../types/customer.types'
 import type { Site } from '../types/site.types'
 import type { SiteContact } from '../types/siteContact.types'
-import { SERVICE_TYPES } from '../../equipment/servicePlans/equipmentServicePlan.types'
-import { isServiceTypeEnabled } from '../../equipment/servicePlans/maintenanceConfiguration'
 import type { useJobEditor } from '../hooks/useJobEditor'
 import JobSiteCreatePanel, { type JobSiteCreateInput } from './JobSiteCreatePanel'
 import JobContactCreatePanel, { type JobContactCreateInput } from './JobContactCreatePanel'
@@ -199,7 +197,6 @@ export default function JobRelationshipFields({
         setDraft((current) => ({
             ...current,
             equipmentId: item.gr_equipmentid,
-            serviceType: correctionsOnly || isServiceTypeEnabled(item, current.serviceType) ? current.serviceType : SERVICE_TYPES.NONE,
         }))
         const site = item.gr_Site
         const customer = site?.gr_Customer

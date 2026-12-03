@@ -1,7 +1,7 @@
 import type { Job } from '../types/job.types.ts'
 import type { JobSaveInput } from '../types/jobSave.types.ts'
 import { assertJobTypeAllowedForCreation, type JobCreationSource } from '../types/jobType.types.ts'
-import { HOUR_METER_CLASSIFICATION_ENABLED, JOB_CARD_METER_APPROVAL_ENABLED, type HourMeterReadingType } from '../../equipment/hourMeter/hourMeterReading.types.ts'
+import { HOUR_METER_CLASSIFICATION_ENABLED, type HourMeterReadingType } from '../../equipment/hourMeter/hourMeterReading.types.ts'
 import {
     invalidateSharedJobsDataCache,
     jobsCacheScope,
@@ -27,10 +27,12 @@ import { EXTERNAL_SUPPLIER_ASSIGNMENT_ENABLED } from '../domain/externalSupplier
 import { OPERATING_BRANCH_LABELS, type OperatingBranch } from '../types/operatingBranch.types.ts'
 
 const DATAVERSE_URL = import.meta.env?.VITE_DATAVERSE_URL ?? ''
-const HOUR_METER_READING_SELECT = (HOUR_METER_CLASSIFICATION_ENABLED ? ',gr_hourmeterreadingtype,gr_hourmeterrecordeddate' : '') + (JOB_CARD_METER_APPROVAL_ENABLED ? ',gr_hourmeterapprovalreference' : '')
+// Reading provenance is persisted schema, not a UI rollout flag. Maintenance history must
+// always be able to classify approved Job Card readings, including the historical backfill.
+const HOUR_METER_READING_SELECT = ',gr_hourmeterreadingtype,gr_hourmeterrecordeddate,gr_hourmeterapprovalreference'
 const EXTERNAL_SUPPLIER_SELECT = EXTERNAL_SUPPLIER_ASSIGNMENT_ENABLED ? ',gr_externalsupplierdetails' : ''
 const JOB_SELECT = `gr_jobid,createdon,gr_jobnumber,gr_status,gr_ordernumber,gr_description${EXTERNAL_SUPPLIER_SELECT},gr_jobtype,gr_jobcardstatus,gr_jobcardsenton,gr_jobcardsubmittedon,gr_jobcardclosedon,gr_hourmeter${HOUR_METER_READING_SELECT},gr_completeddate,gr_servicetype,gr_currentofficeaction,gr_officeactionowner,gr_officeattentionrequired,gr_techniciansubmissiontokenhash,gr_techniciansubmissiontokencreatedon,gr_techniciansubmissiontokenexpireson,gr_techniciansubmissiontokenused,gr_techniciansubmissionsubmittedon,gr_techniciansubmissionhourmeter,gr_techniciansubmissionstory,gr_techniciansubmissionfurtherworkrequired,gr_techniciansubmissionfurtherworkdetails,gr_techniciansubmissionsafetyissueidentified,gr_techniciansubmissionsafetyissuedetails,_gr_sitecheck_value${UNIFIED_JOB_RUNTIME ? UNIFIED_JOB_SELECT : ''}`
-const JOB_EXPAND = 'gr_Equipment($select=gr_equipmentid,gr_fleet,gr_alternatefleetnumbers,gr_make,gr_model,gr_serial,gr_currenthourmeter,gr_currenthourmeterrecordeddate,gr_servicetrackingenabled),gr_Mechanic($select=gr_mechanicid,gr_name,gr_phone,gr_email),gr_Site($select=gr_siteid,gr_name,gr_address;$expand=gr_Customer($select=gr_customerid,gr_name)),gr_Contact($select=gr_contactid,gr_name,gr_phone,gr_email)'
+const JOB_EXPAND = 'gr_Equipment($select=gr_equipmentid,gr_fleet,gr_alternatefleetnumbers,gr_make,gr_model,gr_serial,gr_currenthourmeter,gr_currenthourmeterrecordeddate,gr_servicetrackingenabled,gr_servicingstatus),gr_Mechanic($select=gr_mechanicid,gr_name,gr_phone,gr_email),gr_Site($select=gr_siteid,gr_name,gr_address;$expand=gr_Customer($select=gr_customerid,gr_name)),gr_Contact($select=gr_contactid,gr_name,gr_phone,gr_email)'
 const JOB_DRAWER_EXPAND = `${JOB_EXPAND},createdby($select=systemuserid,fullname)`
 
 export const UNIFIED_JOBS_PAGE_SIZE = 100
@@ -471,6 +473,7 @@ export function invalidateJobsCache(accessToken?: string) {
         || key[0] === 'jobs'
         || key[0] === 'customer-dashboard'
         || key[0] === 'job-map'
+        || key[0] === 'servicing'
         || (key[0] === 'staff' && (key[1] === 'open-job-allocations-v1' || key[2] === 'jobs-v1'))
         || (key[0] === 'scheduler' && key[1] === 'jobs-v1'))
 }

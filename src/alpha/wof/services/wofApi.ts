@@ -26,7 +26,7 @@ type WofInspectionDataverseRow = Omit<WofInspection, 'linkedJobId' | 'equipmentI
 }
 
 const WOF_INSPECTION_SELECT = 'gr_wofinspectionid,createdon,gr_name,gr_registrationnumbersnapshot,gr_previouswofexpiry,gr_inspectiondate,gr_newwofexpiry,gr_wofresult,gr_certificatenumber,gr_notes,_gr_job_value,_gr_equipment_value'
-const WOF_INSPECTION_EXPAND = 'gr_Job($select=gr_jobid,gr_jobnumber,gr_description,gr_status,gr_jobtype;$expand=gr_Equipment($select=gr_equipmentid),gr_Mechanic($select=gr_mechanicid,gr_name,statecode),gr_Site($select=gr_siteid,gr_name;$expand=gr_Customer($select=gr_customerid,gr_name))),gr_Equipment($select=gr_equipmentid,gr_fleet,gr_alternatefleetnumbers,gr_serial,gr_make,gr_model,gr_registrationnumber,gr_compliancestatus,gr_wofrequired,gr_currentwofexpiry,gr_lastwofcompleted,gr_regoexpiry;$expand=gr_Site($select=gr_siteid,gr_name;$expand=gr_Customer($select=gr_customerid,gr_name))),gr_InternalInspector($select=gr_mechanicid,gr_name,statecode),gr_ExternalProvider($select=gr_serviceproviderid,gr_name,gr_active,statecode)'
+const WOF_INSPECTION_EXPAND = 'gr_Job($select=gr_jobid,gr_jobnumber,gr_description,gr_status,gr_jobtype,gr_coordinatormanaged,gr_operatingbranch;$expand=gr_Equipment($select=gr_equipmentid),gr_Mechanic($select=gr_mechanicid,gr_name,statecode),gr_Site($select=gr_siteid,gr_name;$expand=gr_Customer($select=gr_customerid,gr_name))),gr_Equipment($select=gr_equipmentid,gr_fleet,gr_alternatefleetnumbers,gr_serial,gr_make,gr_model,gr_registrationnumber,gr_compliancestatus,gr_wofrequired,gr_currentwofexpiry,gr_lastwofcompleted,gr_regoexpiry;$expand=gr_Site($select=gr_siteid,gr_name;$expand=gr_Customer($select=gr_customerid,gr_name))),gr_InternalInspector($select=gr_mechanicid,gr_name,statecode),gr_ExternalProvider($select=gr_serviceproviderid,gr_name,gr_active,statecode)'
 
 function mapWofInspection(row: WofInspectionDataverseRow): WofInspection {
     return {
@@ -122,8 +122,42 @@ type ActiveWofJob = { gr_jobid: string; gr_jobnumber?: string | null }
 
 async function findActiveWofJob(token: string, equipment: Equipment): Promise<ActiveWofJob | undefined> {
     const activeJobs = await getJson<{ gr_jobid: string; gr_jobnumber?: string | null }>(token,
-        `gr_jobs?$select=gr_jobid,gr_jobnumber&$filter=_gr_equipment_value eq ${equipment.gr_equipmentid} and gr_jobtype eq ${JOB_TYPES.WOF} and gr_status ne ${JOB_STATUSES.COMPLETE}&$orderby=createdon desc&$top=1`)
-    return activeJobs[0]
+        `gr_jobs?$select=gr_jobid,gr_jobnumber&$filter=_gr_equipment_value eq ${equipment.gr_equipmentid} and gr_jobtype eq ${JOB_TYPES.WOF} and gr_status ne ${JOB_STATUSES.COMPLETE}&$orderby=createdon desc`)
+    for (const job of activeJobs) {
+        const linkedInspections = await getJson<Pick<WofInspection, 'gr_wofresult'>>(token,
+            `gr_wofinspections?$select=gr_wofresult&$filter=_gr_job_value eq ${job.gr_jobid}&$orderby=createdon desc&$top=1`)
+        if (linkedInspections[0]?.gr_wofresult === WOF_RESULTS.CANCELLED) continue
+        return job
+    }
+    return undefined
+}
+
+export async function markWofJobAssociationIncorrect(token: string, inspectionId: string, jobId: string) {
+    const inspection = await fetchWofInspection(token, inspectionId)
+    if (inspection.linkedJobId?.toLowerCase() !== jobId.toLowerCase()) {
+        throw new Error('The WOF record has changed. Refresh the page and review its current Job before trying again.')
+    }
+    if (inspection.gr_wofresult !== WOF_RESULTS.PLANNED) {
+        throw new Error('Only a planned WOF can have an incorrect Job association dismissed this way.')
+    }
+    await patch(token, `gr_wofinspections(${inspectionId})`, {
+        gr_wofresult: WOF_RESULTS.CANCELLED,
+    }, 'The incorrect WOF Job association could not be dismissed')
+}
+
+export async function addWofJobToServiceCoordination(token: string, inspectionId: string, jobId: string, operatingBranch?: JobSaveInput['operatingBranch']) {
+    const inspection = await fetchWofInspection(token, inspectionId)
+    const job = inspection.gr_Job
+    if (!job || inspection.linkedJobId?.toLowerCase() !== jobId.toLowerCase() || job.gr_jobtype !== JOB_TYPES.WOF) {
+        throw new Error('The WOF record has changed. Refresh the page and review its current Job before trying again.')
+    }
+    if (job.gr_jobnumber?.trim()) {
+        throw new Error('This repair is only for a newly created, unnumbered WOF Job.')
+    }
+    await patch(token, `gr_jobs(${jobId})`, {
+        gr_coordinatormanaged: true,
+        ...(operatingBranch !== undefined ? { gr_operatingbranch: operatingBranch } : {}),
+    }, 'The WOF Job could not be added to Service Coordination')
 }
 
 async function assertNoActiveWofJob(token: string, equipment: Equipment) {
@@ -131,8 +165,10 @@ async function assertNoActiveWofJob(token: string, equipment: Equipment) {
     if (activeJob) throw new Error(`An active WOF Job${activeJob.gr_jobnumber ? ` (${activeJob.gr_jobnumber})` : ''} already exists for this Equipment. Open the existing Job instead.`)
 
     const records = await getJson<WofInspectionDataverseRow>(token,
-        `gr_wofinspections?$select=${WOF_INSPECTION_SELECT}&$expand=${WOF_INSPECTION_EXPAND}&$filter=_gr_equipment_value eq ${equipment.gr_equipmentid}&$orderby=createdon desc&$top=1`)
-    const latest = records[0] && mapWofInspection(records[0])
+        `gr_wofinspections?$select=${WOF_INSPECTION_SELECT}&$expand=${WOF_INSPECTION_EXPAND}&$filter=_gr_equipment_value eq ${equipment.gr_equipmentid}&$orderby=createdon desc`)
+    const latest = records
+        .map(mapWofInspection)
+        .find((inspection) => inspection.gr_Job?.gr_jobtype === JOB_TYPES.WOF)
     if (!latest?.gr_Job) return
 
     const completedCycle = latest.gr_wofresult === WOF_RESULTS.CANCELLED || latest.gr_Job.gr_status === JOB_STATUSES.COMPLETE

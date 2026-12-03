@@ -3,6 +3,7 @@ import type { AccountInfo } from '@azure/msal-browser'
 export const APPLICATION_ROLES = {
     FULL_ACCESS: 'ServiceOperations.FullAccess',
     SERVICE_COORDINATOR: 'ServiceOperations.ServiceCoordinator',
+    QUOTE_CREATOR: 'ServiceOperations.QuoteCreator',
     JOB_BOOK_ADMIN: 'ServiceOperations.JobBookAdmin',
     JOB_BOOK_ONLY: 'ServiceOperations.JobBookOnly',
     JOB_CARD_ADMIN: 'ServiceOperations.JobCardAdmin',
@@ -12,12 +13,14 @@ export const SERVICE_COORDINATOR_NAVIGATION_PATHS = [
     '/customers',
     '/equipment',
     '/wof',
+    '/servicing',
     '/jobs',
     '/job-card-reviews',
     '/job-book',
     '/scheduling',
     '/quotes',
     '/pricing',
+    '/service-pricing',
 ] as const
 
 export type ApplicationAccessMode = 'full' | 'service-coordinator' | 'job-book-admin' | 'job-book-only' | 'job-card-admin' | 'denied'
@@ -66,7 +69,7 @@ export function parseSimulatedAccessMode(value?: string | null): SimulatedAccess
         : null
 }
 
-function accessForMode(mode: ApplicationAccessMode, isSimulated = false): ApplicationAccess {
+function accessForMode(mode: ApplicationAccessMode, isSimulated = false, quoteCreator = false): ApplicationAccess {
     const coordinator = mode === 'full' || mode === 'service-coordinator'
     const office = mode === 'job-card-admin'
     const bookAdmin = mode === 'job-book-admin'
@@ -85,7 +88,9 @@ function accessForMode(mode: ApplicationAccessMode, isSimulated = false): Applic
         canEmailAssignedTechnician: coordinator || office,
         canReviewJobCards: coordinator || office,
         canViewQuotes: coordinator || office,
-        canEditQuotes: coordinator,
+        // Quote Creator is an additive claim. It grants quote authoring only when the
+        // account also has an admitted management role; it never admits an account alone.
+        canEditQuotes: mode !== 'denied' && (coordinator || quoteCreator),
         canViewEquipment: coordinator || admin,
         canEditEquipment: coordinator,
         canEditEquipmentDetails: coordinator || admin,
@@ -111,12 +116,13 @@ export function resolveApplicationAccess(
     if (!options.enforceAccessControl) return accessForMode('full')
 
     const roles = new Set(roleClaims(account).map((role) => role.toLowerCase()))
-    if (roles.has(APPLICATION_ROLES.FULL_ACCESS.toLowerCase())) return accessForMode('full')
-    if (roles.has(APPLICATION_ROLES.SERVICE_COORDINATOR.toLowerCase())) return accessForMode('service-coordinator')
-    if (roles.has(APPLICATION_ROLES.JOB_CARD_ADMIN.toLowerCase())) return accessForMode('job-card-admin')
-    if (roles.has(APPLICATION_ROLES.JOB_BOOK_ADMIN.toLowerCase())) return accessForMode('job-book-admin')
-    if (roles.has(APPLICATION_ROLES.JOB_BOOK_ONLY.toLowerCase())) return accessForMode('job-book-only')
-    return accessForMode('denied')
+    const quoteCreator = roles.has(APPLICATION_ROLES.QUOTE_CREATOR.toLowerCase())
+    if (roles.has(APPLICATION_ROLES.FULL_ACCESS.toLowerCase())) return accessForMode('full', false, quoteCreator)
+    if (roles.has(APPLICATION_ROLES.SERVICE_COORDINATOR.toLowerCase())) return accessForMode('service-coordinator', false, quoteCreator)
+    if (roles.has(APPLICATION_ROLES.JOB_CARD_ADMIN.toLowerCase())) return accessForMode('job-card-admin', false, quoteCreator)
+    if (roles.has(APPLICATION_ROLES.JOB_BOOK_ADMIN.toLowerCase())) return accessForMode('job-book-admin', false, quoteCreator)
+    if (roles.has(APPLICATION_ROLES.JOB_BOOK_ONLY.toLowerCase())) return accessForMode('job-book-only', false, quoteCreator)
+    return accessForMode('denied', false, quoteCreator)
 }
 
 export function applicationAccessFromEnvironment(account?: AccountInfo | null) {

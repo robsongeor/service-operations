@@ -4,14 +4,17 @@ import test from 'node:test'
 
 import {
     MAINTENANCE_PROFILES,
+    POWER_TYPES,
     SERVICE_PROGRAMMES,
     isServiceTypeEnabled,
+    resolveMaintenanceConfiguration,
     resolveSatisfiedServiceLevels,
 } from '../src/alpha/equipment/servicePlans/maintenanceConfiguration.ts'
 import {
     applyServiceCompletion,
     cascadeServiceHistoryBaselines,
     recalculateServicePlanDueDates,
+    reconcileServicePlanConfiguration,
     resolveEffectiveServicePlans,
     selectSatisfiedServicePlans,
 } from '../src/alpha/equipment/servicePlans/servicePlanCalculations.ts'
@@ -49,9 +52,78 @@ const ICE = {
     gr_maintenanceprofile: MAINTENANCE_PROFILES.STANDARD,
 }
 const ELECTRIC = {
+    gr_powertype: POWER_TYPES.ELECTRIC,
     gr_serviceprogramme: SERVICE_PROGRAMMES.ELECTRIC_STANDARD,
     gr_maintenanceprofile: MAINTENANCE_PROFILES.STANDARD,
 }
+
+test('ICE and Electric profiles resolve the approved hour and calendar intervals', () => {
+    const iceStandard = resolveMaintenanceConfiguration(ICE)
+    assert.deepEqual(iceStandard.serviceLevels[SERVICE_TYPES.A], { hours: 250, timeInterval: { unit: 'months', value: 6 } })
+    assert.deepEqual(iceStandard.serviceLevels[SERVICE_TYPES.B], { hours: 1000, timeInterval: { unit: 'months', value: 24 } })
+    assert.deepEqual(iceStandard.serviceLevels[SERVICE_TYPES.C], { hours: 2000, timeInterval: { unit: 'months', value: 48 } })
+
+    const iceHigh = resolveMaintenanceConfiguration({ ...ICE, gr_maintenanceprofile: MAINTENANCE_PROFILES.HIGH_USAGE })
+    assert.deepEqual([
+        iceHigh.serviceLevels[SERVICE_TYPES.A]?.timeInterval.value,
+        iceHigh.serviceLevels[SERVICE_TYPES.B]?.timeInterval.value,
+        iceHigh.serviceLevels[SERVICE_TYPES.C]?.timeInterval.value,
+    ], [3, 12, 24])
+    const iceLow = resolveMaintenanceConfiguration({ ...ICE, gr_maintenanceprofile: MAINTENANCE_PROFILES.LOW_USAGE })
+    assert.deepEqual([
+        iceLow.serviceLevels[SERVICE_TYPES.A]?.timeInterval.value,
+        iceLow.serviceLevels[SERVICE_TYPES.B]?.timeInterval.value,
+        iceLow.serviceLevels[SERVICE_TYPES.C]?.timeInterval.value,
+    ], [12, 48, 96])
+
+    const electricStandard = resolveMaintenanceConfiguration(ELECTRIC)
+    assert.deepEqual(electricStandard.activeServiceTypes, [SERVICE_TYPES.A, SERVICE_TYPES.C])
+    assert.deepEqual(electricStandard.serviceLevels[SERVICE_TYPES.A], { hours: 500, timeInterval: { unit: 'months', value: 6 } })
+    assert.deepEqual(electricStandard.serviceLevels[SERVICE_TYPES.C], { hours: 3000, timeInterval: { unit: 'months', value: 36 } })
+    const electricHigh = resolveMaintenanceConfiguration({ ...ELECTRIC, gr_maintenanceprofile: MAINTENANCE_PROFILES.HIGH_USAGE })
+    assert.deepEqual([
+        electricHigh.serviceLevels[SERVICE_TYPES.A]?.timeInterval.value,
+        electricHigh.serviceLevels[SERVICE_TYPES.C]?.timeInterval.value,
+    ], [3, 18])
+    const electricLow = resolveMaintenanceConfiguration({ ...ELECTRIC, gr_maintenanceprofile: MAINTENANCE_PROFILES.LOW_USAGE })
+    assert.deepEqual([
+        electricLow.serviceLevels[SERVICE_TYPES.A]?.timeInterval.value,
+        electricLow.serviceLevels[SERVICE_TYPES.C]?.timeInterval.value,
+    ], [12, 72])
+})
+
+test('saved Electric plans reconcile old interval hours and baseline-derived due values', () => {
+    const oldElectricA = {
+        ...plan(SERVICE_TYPES.A, 1250, '2026-04-01'),
+        gr_intervalhours: 250,
+        gr_lastcompletedhours: 1000,
+        gr_lastcompleteddate: '2026-01-01',
+    }
+    assert.deepEqual(reconcileServicePlanConfiguration(oldElectricA, ELECTRIC), {
+        ...oldElectricA,
+        gr_active: true,
+        gr_intervalhours: 500,
+        gr_nextduehours: 1500,
+        gr_nextduedate: '2026-07-01',
+    })
+
+    const oldElectricC = {
+        ...plan(SERVICE_TYPES.C, 3000, '2028-01-01'),
+        gr_intervalhours: 2000,
+        gr_lastcompletedhours: 1000,
+        gr_lastcompleteddate: '2026-01-01',
+    }
+    assert.deepEqual(reconcileServicePlanConfiguration(oldElectricC, ELECTRIC), {
+        ...oldElectricC,
+        gr_active: true,
+        gr_intervalhours: 3000,
+        gr_nextduehours: 4000,
+        gr_nextduedate: '2029-01-01',
+    })
+
+    const electricB = { ...plan(SERVICE_TYPES.B, 2000), gr_lastcompletedhours: 1000, gr_lastcompleteddate: '2026-01-01' }
+    assert.deepEqual(reconcileServicePlanConfiguration(electricB, ELECTRIC), { ...electricB, gr_active: false })
+})
 
 function plan(type: PlannedServiceType, dueHours: number, dueDate = '2026-01-01'): EquipmentServicePlan {
     return {
@@ -88,7 +160,7 @@ function meterJob(
     }
 }
 
-test('office-approved open Job readings contribute to usage without marking a service complete', () => {
+test('office-processed open Job readings contribute to usage without marking a service complete', () => {
     const approved = { ...meterJob(JOB_TYPES.SERVICE, '2026-01-21', 200, JOB_STATUSES.COMPLETION_REVIEW), gr_hourmeterrecordeddate: '2026-01-21', gr_completeddate: null, gr_hourmeterapprovalreference: '00000000-0000-4000-8000-000000000001|200|2026-01-21|equipment-1' }
     const unapproved = { ...meterJob(JOB_TYPES.BREAKDOWN, '2026-01-22', 900, JOB_STATUSES.ALLOCATED), gr_completeddate: null }
     const history = [meterJob(JOB_TYPES.SERVICE, '2026-01-01', 100), approved, unapproved]
@@ -145,6 +217,40 @@ test('latest dated completed Job is authoritative over the Equipment meter snaps
         source: 'job',
     })
     assert.equal(resolveCurrentHourMeterRecordedDate(equipmentWithoutDate, [unrelatedReading, currentReading]), '2026-08-12')
+})
+
+test('a manually corrected Equipment reading overrides an incorrect latest Job reading', () => {
+    const incorrectJobReading = meterJob(JOB_TYPES.SERVICE, '2026-10-09T00:00:00Z', 1588)
+    incorrectJobReading.gr_hourmeterrecordeddate = '2026-10-09'
+    const correctedEquipment = {
+        ...forecastEquipment,
+        gr_currenthourmeter: 15888,
+        gr_currenthourmeterrecordeddate: '2026-10-09',
+    }
+
+    assert.deepEqual(resolveLatestHourMeterReading(correctedEquipment, [incorrectJobReading]), {
+        id: 'equipment-current',
+        hours: 15888,
+        date: '2026-10-09',
+        source: 'equipment',
+    })
+})
+
+test('a newer increasing Equipment reading saved from GreenTree becomes the latest reading', () => {
+    const appJobReading = meterJob(JOB_TYPES.SERVICE, '2026-08-13T00:00:00Z', 1626)
+    appJobReading.gr_hourmeterrecordeddate = '2026-08-13'
+    const greenTreeReadingSavedToEquipment = {
+        ...forecastEquipment,
+        gr_currenthourmeter: 2200,
+        gr_currenthourmeterrecordeddate: '2026-11-14',
+    }
+
+    assert.deepEqual(resolveLatestHourMeterReading(greenTreeReadingSavedToEquipment, [appJobReading]), {
+        id: 'equipment-current',
+        hours: 2200,
+        date: '2026-11-14',
+        source: 'equipment',
+    })
 })
 
 test('stale Equipment snapshot does not mark later valid Job readings as incorrect', () => {
@@ -384,7 +490,7 @@ test('C completion resets every ICE plan from the same baseline', () => {
     assert.ok(updated.every((item) => item.gr_lastcompleteddate === '2026-07-24'))
 })
 
-test('forecast-aware status ignores an expired profile date when trusted hours remain', () => {
+test('hour forecasts can bring service forward but never extend the calendar profile limit', () => {
     const baseForecast = calculateEquipmentUsageForecast(forecastEquipment, [
         meterJob(JOB_TYPES.SERVICE, '2026-07-01T00:00:00Z', 1_000),
         meterJob(JOB_TYPES.BREAKDOWN, '2026-08-14T00:00:00Z', 1_100),
@@ -404,9 +510,18 @@ test('forecast-aware status ignores an expired profile date when trusted hours r
 
     const projected = calculateForecastAdjustedServicePlan(servicePlan, equipment, forecast, '2026-08-17')
     assert.equal(projected.usesUsageSchedule, true)
-    assert.equal(projected.status, 'OK')
-    assert.equal(projected.suggestedService?.basis, 'hours')
-    assert.equal(projected.suggestedService?.date, '2027-03-14')
+    assert.equal(projected.status, 'Overdue')
+    assert.equal(projected.suggestedService?.basis, 'calendar')
+    assert.equal(projected.suggestedService?.date, '2026-08-06')
+
+    const hoursFirst = calculateForecastAdjustedServicePlan(
+        { ...servicePlan, gr_nextduedate: '2027-08-06' },
+        equipment,
+        forecast,
+        '2026-08-17',
+    )
+    assert.equal(hoursFirst.suggestedService?.basis, 'hours')
+    assert.equal(hoursFirst.suggestedService?.date, '2027-03-14')
 
     const fallback = calculateForecastAdjustedServicePlan(servicePlan, equipment, {
         ...forecast,
@@ -442,7 +557,7 @@ test('every completed Job reading refreshes the stored effective service due dat
     assert.equal(forecastUpdated.gr_nextduedate, '2026-10-17')
 
     const [profileFallback] = recalculateServicePlanDueDates(equipment, [storedPlan], [jobs.at(-1)!])
-    assert.equal(profileFallback.gr_nextduedate, '2026-09-01')
+    assert.equal(profileFallback.gr_nextduedate, '2026-12-01')
 })
 
 test('standard, Service, and WOF completion all persist refreshed service dates', () => {
@@ -487,6 +602,15 @@ test('historical C baseline satisfies B and A while a newer lower service remain
     ])
 })
 
+test('historical baseline editor persists and reloads each service level independently', () => {
+    const api = readFileSync(new URL('../src/alpha/equipment/servicePlans/servicePlanApi.ts', import.meta.url), 'utf8')
+    const drawer = readFileSync(new URL('../src/alpha/equipment/components/EquipmentDrawer.tsx', import.meta.url), 'utf8')
+    assert.match(api, /Promise\.all\(input\.plans\.map/)
+    assert.doesNotMatch(api, /cascadeServiceHistoryBaselines\(input\.plans/)
+    assert.match(drawer, /const storedPlan = \(serviceType: PlannedServiceType\) => focusedServicePlans/)
+    assert.match(drawer, /onSaveMaintenanceHistory\(focusedServicePlans/)
+})
+
 test('effective plan display recalculates lower service due dates from a newer C baseline', () => {
     const plans = [
         { ...plan(SERVICE_TYPES.A, 1250), gr_equipmentserviceplanid: 'a', gr_lastcompleteddate: '2024-09-05', gr_lastcompletedhours: 1000 },
@@ -499,9 +623,103 @@ test('effective plan display recalculates lower service due dates from a newer C
     assert.equal(a.gr_lastcompleteddate, '2026-04-20')
     assert.equal(a.gr_lastcompletedhours, 3636)
     assert.equal(a.gr_nextduehours, 3886)
-    assert.equal(a.gr_nextduedate, '2026-07-20')
+    assert.equal(a.gr_nextduedate, '2026-10-20')
     assert.equal(b.gr_lastcompleteddate, '2026-04-20')
-    assert.equal(b.gr_nextduedate, '2027-04-20')
+    assert.equal(b.gr_nextduedate, '2028-04-20')
+})
+
+test('completed Service Jobs override saved baselines while Checkover remains usage-only', () => {
+    const plans = [
+        { ...plan(SERVICE_TYPES.A, 1250), gr_lastcompleteddate: '2026-01-01', gr_lastcompletedhours: 1000 },
+        { ...plan(SERVICE_TYPES.B, 2000), gr_lastcompleteddate: '2026-01-01', gr_lastcompletedhours: 1000 },
+        { ...plan(SERVICE_TYPES.C, 3000), gr_lastcompleteddate: '2026-01-01', gr_lastcompletedhours: 1000 },
+    ]
+    const completedB = {
+        ...meterJob(JOB_TYPES.SERVICE, '2026-07-01', 1800),
+        gr_jobid: 'service-b', gr_jobnumber: '148500', gr_servicetype: SERVICE_TYPES.B,
+    }
+    const laterCheckover = {
+        ...meterJob(JOB_TYPES.SERVICE, '2026-08-01', 1900),
+        gr_jobid: 'service-checkover', gr_servicetype: SERVICE_TYPES.CHECKOVER,
+    }
+
+    const effective = resolveEffectiveServicePlans(plans, { ...forecastEquipment, ...ICE }, [completedB, laterCheckover])
+    const a = effective.find((item) => item.gr_servicetype === SERVICE_TYPES.A)!
+    const b = effective.find((item) => item.gr_servicetype === SERVICE_TYPES.B)!
+    const c = effective.find((item) => item.gr_servicetype === SERVICE_TYPES.C)!
+    assert.equal(a.gr_lastcompletedhours, 1800)
+    assert.equal(a.gr_nextduehours, 2050)
+    assert.equal(b.gr_lastcompletedhours, 1800)
+    assert.equal(b.gr_nextduehours, 2800)
+    assert.deepEqual(b.gr_LastCompletedJob, { gr_jobid: 'service-b', gr_jobnumber: '148500' })
+    assert.equal(c.gr_lastcompletedhours, 1000)
+})
+
+test('a smaller completed service repeatedly defers an outstanding larger service to the next A visit', () => {
+    const plans = [
+        { ...plan(SERVICE_TYPES.A, 6750, '2026-07-01'), gr_lastcompleteddate: '2026-01-01', gr_lastcompletedhours: 6500 },
+        { ...plan(SERVICE_TYPES.B, 7000, '2028-01-01'), gr_lastcompleteddate: '2025-12-01', gr_lastcompletedhours: 6000 },
+        { ...plan(SERVICE_TYPES.C, 8000, '2029-12-01'), gr_lastcompleteddate: '2025-12-01', gr_lastcompletedhours: 6000 },
+    ]
+    const firstA = {
+        ...meterJob(JOB_TYPES.SERVICE, '2026-06-01', 6850),
+        gr_jobid: 'service-a-6850', gr_jobnumber: '150001', gr_servicetype: SERVICE_TYPES.A,
+    }
+    const secondA = {
+        ...meterJob(JOB_TYPES.SERVICE, '2026-08-01', 7100),
+        gr_jobid: 'service-a-7100', gr_jobnumber: '150002', gr_servicetype: SERVICE_TYPES.A,
+    }
+
+    const onceDeferred = resolveEffectiveServicePlans(plans, { ...forecastEquipment, ...ICE }, [firstA])
+        .find((item) => item.gr_servicetype === SERVICE_TYPES.B)!
+    assert.equal(onceDeferred.gr_nextduehours, 7100)
+    assert.deepEqual(onceDeferred.operationalDeferral, {
+        count: 1,
+        technicalDueHours: 7000,
+        technicalDueDate: '2027-12-01',
+        lastDeferredByServiceType: SERVICE_TYPES.A,
+        lastDeferredDate: '2026-06-01',
+        lastDeferredHours: 6850,
+        lastDeferredJobId: 'service-a-6850',
+        lastDeferredJobNumber: '150001',
+    })
+
+    const twiceDeferred = resolveEffectiveServicePlans(plans, { ...forecastEquipment, ...ICE }, [firstA, secondA])
+        .find((item) => item.gr_servicetype === SERVICE_TYPES.B)!
+    assert.equal(twiceDeferred.gr_nextduehours, 7350)
+    assert.equal(twiceDeferred.operationalDeferral?.count, 2)
+    assert.equal(twiceDeferred.operationalDeferral?.technicalDueHours, 7000)
+    assert.equal(twiceDeferred.operationalDeferral?.lastDeferredJobId, 'service-a-7100')
+})
+
+test('a B service can defer C without completing it, and a later C clears the deferral', () => {
+    const plans = [
+        { ...plan(SERVICE_TYPES.A, 5250), gr_lastcompleteddate: '2026-01-01', gr_lastcompletedhours: 5000 },
+        { ...plan(SERVICE_TYPES.B, 6000), gr_lastcompleteddate: '2026-01-01', gr_lastcompletedhours: 5000 },
+        { ...plan(SERVICE_TYPES.C, 6000), gr_lastcompleteddate: '2024-01-01', gr_lastcompletedhours: 4000 },
+    ]
+    const completedB = {
+        ...meterJob(JOB_TYPES.SERVICE, '2026-07-01', 6000),
+        gr_jobid: 'service-b-instead-of-c', gr_jobnumber: '150100', gr_servicetype: SERVICE_TYPES.B,
+    }
+    const deferred = resolveEffectiveServicePlans(plans, { ...forecastEquipment, ...ICE }, [completedB])
+    const effectiveB = deferred.find((item) => item.gr_servicetype === SERVICE_TYPES.B)!
+    const effectiveC = deferred.find((item) => item.gr_servicetype === SERVICE_TYPES.C)!
+    assert.equal(effectiveB.gr_lastcompletedhours, 6000)
+    assert.equal(effectiveB.gr_nextduehours, 7000)
+    assert.equal(effectiveC.gr_lastcompletedhours, 4000)
+    assert.equal(effectiveC.gr_nextduehours, 6250)
+    assert.equal(effectiveC.operationalDeferral?.lastDeferredByServiceType, SERVICE_TYPES.B)
+
+    const completedC = {
+        ...meterJob(JOB_TYPES.SERVICE, '2026-08-01', 6250),
+        gr_jobid: 'service-c-completed', gr_jobnumber: '150200', gr_servicetype: SERVICE_TYPES.C,
+    }
+    const afterC = resolveEffectiveServicePlans(plans, { ...forecastEquipment, ...ICE }, [completedB, completedC])
+    const resetC = afterC.find((item) => item.gr_servicetype === SERVICE_TYPES.C)!
+    assert.equal(resetC.gr_lastcompletedhours, 6250)
+    assert.equal(resetC.gr_nextduehours, 8250)
+    assert.equal(resetC.operationalDeferral, undefined)
 })
 
 test('Electric C resets A and C, excludes B, and recalculates nearest service', () => {
@@ -514,9 +732,10 @@ test('Electric C resets A and C, excludes B, and recalculates nearest service', 
     const a = updated.find((item) => item.gr_servicetype === SERVICE_TYPES.A)!
     const b = updated.find((item) => item.gr_servicetype === SERVICE_TYPES.B)!
     const c = updated.find((item) => item.gr_servicetype === SERVICE_TYPES.C)!
-    assert.equal(a.gr_nextduehours, 2250)
+    assert.equal(a.gr_intervalhours, 500)
+    assert.equal(a.gr_nextduehours, 2500)
     assert.equal(b.gr_nextduehours, 1000)
-    assert.equal(c.gr_nextduehours, 4000)
+    assert.equal(c.gr_nextduehours, 5000)
     assert.equal(calculatePrimaryNextService(updated, { ...ELECTRIC, gr_currenthourmeter: 2000 })?.gr_servicetype, SERVICE_TYPES.A)
 })
 
@@ -537,13 +756,12 @@ test('Service completion dialog constrains responsive hour-meter fields', () => 
     const managerApi = readFileSync(new URL('../src/alpha/equipment/services/equipmentManagerApi.ts', import.meta.url), 'utf8')
     const jobsHook = readFileSync(new URL('../src/alpha/jobs/hooks/useJobs.ts', import.meta.url), 'utf8')
     const servicePlanApi = readFileSync(new URL('../src/alpha/equipment/servicePlans/servicePlanApi.ts', import.meta.url), 'utf8')
+    const serviceCompletionApi = readFileSync(new URL('../src/alpha/jobs/completion/serviceCompletionApi.ts', import.meta.url), 'utf8')
   assert.match(workflow, /fieldsClassName="job-completion-fields"/)
   assert.match(workflow, /dialogClassName="job-completion-dialog"/)
   assert.match(workflow, /request\.pendingSave\?\.jobNumber\.trim\(\)/)
   assert.equal(workflow.match(/<span>Job Number<\/span>/g)?.length, 3)
-  assert.match(workflow, /submitDisabled=\{missingServicePlans\.length > 0 \|\| isSavingMaintenance\}/)
-  assert.match(workflow, /hideSubmit=\{missingServicePlans\.length > 0\}/)
-  assert.match(workflow, /missingServicePlans\.length === 0 && <>/)
+  assert.doesNotMatch(workflow, /missingServicePlans|isSavingMaintenance|JobMaintenanceSummary/)
   assert.match(workflow, /request\.kind === 'standard'/)
   assert.match(workflow, /onCompleteStandard\(reading, readingType, readingDate, completionDate\)/)
   assert.match(workflow, /onCompleteWof\(wofExpiry, reading, readingType, readingDate, completionDate\)/)
@@ -563,11 +781,13 @@ test('Service completion dialog constrains responsive hour-meter fields', () => 
   assert.match(workflow, /No usable previous Job reading is available, so an estimate cannot be generated/)
   assert.match(workflow, /const isUsingEstimatedReading = useEstimatedReading && canUseEstimatedReading/)
   assert.match(workflow, /disabled=\{!canUseEstimatedReading\}/)
+  assert.match(workflow, /resolveEffectiveServicePlans/)
+  assert.match(workflow, /Higher service work will remain outstanding/)
+  assert.match(workflow, /They will not be marked completed/)
+  assert.match(workflow, /operationalDeferral\?\.lastDeferredJobId/)
   assert.doesNotMatch(workflow, /placeholder="4936"/)
-  assert.match(workflow, /onSetupMaintenance\(selectedEquipment/)
-  assert.match(workflow, /Save maintenance setup/)
-  assert.match(workflow, /Default Maintenance Profile/)
-  assert.match(workflow, /Maintenance setup required/)
+  assert.doesNotMatch(workflow, /onSetupMaintenance\(selectedEquipment|Save maintenance setup|Maintenance setup required/)
+  assert.doesNotMatch(serviceCompletionApi, /gr_equipmentserviceplans|gr_lastcompleteddate|gr_nextduehours/)
   assert.match(managerApi, /export async function updateEquipmentMaintenanceSetup/)
   assert.match(jobsHook, /await updateEquipmentMaintenanceSetupApi\(token, record\.gr_equipmentid, input\)/)
   assert.match(jobsHook, /await syncEquipmentServiceProgramme\(token, updated, recordPlans\)/)

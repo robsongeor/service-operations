@@ -1,16 +1,7 @@
 .job-card-reviews { max-width: 1180px; margin: 0 auto; color: #17212b; }
 .review-exact-job-search { display: flex; align-items: end; gap: 10px; padding: 12px 20px; border-bottom: 1px solid #dce5e0; }
-.review-exact-job-search label, .review-meter-approval label { display: grid; gap: 5px; font-size: .8rem; }
-.review-exact-job-search input, .review-meter-approval input:not([type="checkbox"]) { padding: 8px; border: 1px solid #cad8d1; border-radius: 6px; min-width: 0; }
-.review-meter-approval { display: grid; gap: 12px; margin: 12px 0; padding: 14px; border: 1px solid #cad8d1; border-radius: 8px; }
-.review-meter-approval label:has(input[type="checkbox"]) { display: flex; align-items: start; }
-.edit-form-dialog.review-meter-dialog { width: min(620px, 100%); }
-.review-meter-dialog .edit-form-dialog-fields > p, .review-meter-approval p { margin: 0; font-size: .85rem; line-height: 1.5; }
-.review-meter-dialog .edit-form-dialog-fields textarea { min-height: 66px; }
-.review-meter-dialog .review-meter-approval { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 4px 0; }
-.review-meter-approval > p, .review-meter-approval > label:has(textarea), .review-meter-approval > label:has(input[type="checkbox"]) { grid-column: 1 / -1; }
-.review-meter-approval label > input[type="checkbox"] { flex: 0 0 16px; width: 16px; height: 16px; min-height: 16px; padding: 0; margin: 2px 3px 0 0; }
-@media (max-width: 480px) { .review-meter-dialog .review-meter-approval { grid-template-columns: 1fr; } }
+.review-exact-job-search label { display: grid; gap: 5px; font-size: .8rem; }
+.review-exact-job-search input { padding: 8px; border: 1px solid #cad8d1; border-radius: 6px; min-width: 0; }
 .review-read-only-notice { margin-bottom: 14px; padding: 10px 16px; border: 1px solid #bddad2; border-radius: 8px; background: #edf8f4; color: #285c4d; font-size: .78rem; line-height: 1.5; }
 .review-read-only-notice strong { margin-right: 8px; }
 .job-card-review-dialog-backdrop { position: fixed; z-index: 1000; inset: 0; display: grid; box-sizing: border-box; padding: 24px; place-items: center; background: rgba(18,27,22,.46); backdrop-filter: blur(2px); }

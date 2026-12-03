@@ -35,7 +35,8 @@ test('corrections drawer matches the new Job Book entry layout and functions', (
     assert.match(html, /Job number<\/span><strong>WJ1234567/)
     assert.match(html, /Equipment and location/)
     assert.match(html, /Job details/)
-    assert.doesNotMatch(html, /Job type|Status<\/span>/)
+    assert.match(html, /Job type/)
+    assert.doesNotMatch(html, /Status<\/span>/)
     assert.match(html, /<textarea[^>]*>Saved description<\/textarea>/)
     assert.match(html, /value="PO-1"/)
     assert.match(html, /SAVED-EQUIPMENT/)
@@ -78,10 +79,21 @@ test('unconfigured Job Book entries restore the unknown Equipment and saved loca
     assert.match(relationships, /correctionsOnly && !allowCorrectionMasterCreation \? undefined : createCustomerAndSite/)
 })
 
-test('service type is omitted with the coordinator-only controls', () => {
+test('Service classification shows Checkover and A/B/C without the maintenance summary', () => {
     const html = render({ job: { ...job, gr_jobtype: 122830001, gr_servicetype: 122830001 } })
-    assert.doesNotMatch(html, /Service type/)
+    assert.match(html, /job-classification-fields job-edit-field-wide has-service-type/)
+    assert.match(html, /Service type \*/)
+    for (const label of ['Checkover', 'A Service', 'B Service', 'C Service']) assert.match(html, new RegExp(label))
     assert.doesNotMatch(html, /job-maintenance-summary/)
+})
+
+test('Breakdown corrections clear stale hidden Service Type values before saving', () => {
+    const drawer = readFileSync(new URL('../src/alpha/jobs/components/JobEditDrawer.tsx', import.meta.url), 'utf8')
+    const corrections = readFileSync(new URL('../src/alpha/jobs/hooks/useJobCorrections.ts', import.meta.url), 'utf8')
+    assert.match(drawer, /serviceType: jobRequiresMaintenance\(job\.gr_jobtype\)/)
+    assert.match(drawer, /const serviceType = jobRequiresMaintenance\(draft\.jobType\) \? draft\.serviceType : SERVICE_TYPES\.NONE/)
+    assert.match(drawer, /serviceType,\s*hourMeter:/)
+    assert.match(corrections, /serviceType: jobRequiresMaintenance\(input\.jobType\) \? input\.serviceType : SERVICE_TYPES\.NONE/)
 })
 
 test('conflicted save is blocked and offers explicit reload, not automatic overwrite', () => {

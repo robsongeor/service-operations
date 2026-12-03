@@ -3,6 +3,8 @@ import type { Site } from '../types/site.types.ts'
 import { assertJobDescriptionLength } from '../domain/jobDescription.ts'
 import { UNIFIED_JOB_RUNTIME, UNIFIED_JOB_SELECT } from '../domain/unifiedJobWorkflow.ts'
 import { EXTERNAL_SUPPLIER_ASSIGNMENT_ENABLED } from '../domain/externalSupplierAssignment.ts'
+import { STANDARD_JOB_TYPE_OPTIONS, jobRequiresMaintenance, type JobType } from '../types/jobType.types.ts'
+import { SERVICE_TYPES, SERVICE_TYPE_OPTIONS, type ServiceType } from '../../equipment/servicePlans/equipmentServicePlan.types.ts'
 
 const DATAVERSE_URL = import.meta.env?.VITE_DATAVERSE_URL ?? ''
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -14,6 +16,8 @@ export type CorrectableJob = Job & { gr_gtentered: boolean | null; gr_timecloude
 export type JobCorrectionsInput = {
     description: string
     orderNumber: string
+    jobType?: JobType
+    serviceType?: ServiceType
     equipmentId: string
     mechanicId: string
     externalSupplierDetails?: string
@@ -21,7 +25,7 @@ export type JobCorrectionsInput = {
     siteId: string
     contactId: string
 }
-const INPUT_FIELDS = new Set(['description', 'orderNumber', 'equipmentId', 'mechanicId', 'externalSupplierDetails', 'customerId', 'siteId', 'contactId'])
+const INPUT_FIELDS = new Set(['description', 'orderNumber', 'jobType', 'serviceType', 'equipmentId', 'mechanicId', 'externalSupplierDetails', 'customerId', 'siteId', 'contactId'])
 
 export class JobCorrectionConflictError extends Error {
     constructor() {
@@ -77,11 +81,24 @@ export function buildJobCorrectionsPatch(
     original: Job,
     input: JobCorrectionsInput,
     externalSupplierEnabled = EXTERNAL_SUPPLIER_ASSIGNMENT_ENABLED,
-): Record<string, string | null> {
+): Record<string, string | number | null> {
     if (original.gr_registrationvoid) throw new Error('Void entries are read-only.')
     if (Object.keys(input).some((key) => !INPUT_FIELDS.has(key))) throw new Error('Only recorded Job details can be corrected here.')
-    if ([...INPUT_FIELDS].some((key) => key !== 'externalSupplierDetails' && typeof input[key as keyof JobCorrectionsInput] !== 'string') ||
+    const textFields = ['description', 'orderNumber', 'equipmentId', 'mechanicId', 'customerId', 'siteId', 'contactId'] as const
+    if (textFields.some((key) => typeof input[key] !== 'string') ||
         (input.externalSupplierDetails != null && typeof input.externalSupplierDetails !== 'string')) throw new Error('Complete the correction details before saving.')
+    const changesClassification = input.jobType != null || input.serviceType != null
+    if (changesClassification) {
+        const allowedJobTypes = new Set<JobType>(STANDARD_JOB_TYPE_OPTIONS.map((option) => option.value))
+        const allowedServiceTypes = new Set<ServiceType>(SERVICE_TYPE_OPTIONS.map((option) => option.value))
+        if (typeof input.jobType !== 'number' || !allowedJobTypes.has(input.jobType)) throw new Error('Select a supported Job Book job type.')
+        if (typeof input.serviceType !== 'number' || !allowedServiceTypes.has(input.serviceType)) throw new Error('Select a valid service type.')
+        if (jobRequiresMaintenance(input.jobType)) {
+            if (input.serviceType === SERVICE_TYPES.NONE) throw new Error('Select Checkover, A, B or C for a Service Job.')
+        } else if (input.serviceType !== SERVICE_TYPES.NONE) {
+            throw new Error('Service type can only be set on a Service Job.')
+        }
+    }
     const description = input.description.trim()
     if (!description) throw new Error('Enter a Job description before saving.')
     assertJobDescriptionLength(description)
@@ -91,9 +108,11 @@ export function buildJobCorrectionsPatch(
     if (input.mechanicId && externalSupplierDetails) throw new Error('Choose either a Staff member or another supplier, not both.')
     if (Boolean(input.customerId) !== Boolean(input.siteId)) throw new Error('Select both a Customer and its Site before saving.')
     if (input.contactId && !input.siteId) throw new Error('Select a Site for the Contact before saving.')
-    const patch: Record<string, string | null> = {}
+    const patch: Record<string, string | number | null> = {}
     if (description !== (original.gr_description ?? '').trim()) patch.gr_description = description
     if (input.orderNumber.trim() !== (original.gr_ordernumber ?? '').trim()) patch.gr_ordernumber = input.orderNumber.trim() || null
+    if (input.jobType != null && input.jobType !== original.gr_jobtype) patch.gr_jobtype = input.jobType
+    if (input.serviceType != null && input.serviceType !== (original.gr_servicetype ?? SERVICE_TYPES.NONE)) patch.gr_servicetype = input.serviceType
     if (externalSupplierEnabled && externalSupplierDetails !== (original.gr_externalsupplierdetails ?? '').trim()) patch.gr_externalsupplierdetails = externalSupplierDetails || null
     for (const [name, collection, value, previous] of [
         ['gr_Equipment', 'gr_equipments', input.equipmentId, original.gr_Equipment?.gr_equipmentid],

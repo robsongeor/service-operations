@@ -6,17 +6,20 @@ import './EquipmentDataQualityIndicator.css'
 type Props = {
     equipment: Equipment
     servicePlans: EquipmentServicePlan[]
+    additionalWarnings?: readonly string[]
 }
 
-export default function EquipmentDataQualityIndicator({ equipment, servicePlans }: Props) {
+export default function EquipmentDataQualityIndicator({ equipment, servicePlans, additionalWarnings = [] }: Props) {
     const quality = evaluateEquipmentDataQuality(equipment, servicePlans)
-    if (quality.severity === 'none') return null
+    const warningIssues = [...new Set([...quality.warningIssues, ...additionalWarnings])]
+    const severity = quality.severity === 'critical' ? 'critical' : warningIssues.length ? 'warning' : 'none'
+    if (severity === 'none') return null
 
-    const label = quality.severity === 'critical' ? 'Critical' : 'Warning'
-    const title = [...quality.criticalIssues, ...quality.warningIssues].join('\n')
+    const label = severity === 'critical' ? 'Critical' : 'Warning'
+    const title = [...quality.criticalIssues, ...warningIssues].join('\n')
 
     return <details
-        className={`equipment-data-quality ${quality.severity}`}
+        className={`equipment-data-quality ${severity}`}
         onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => event.stopPropagation()}
     >
@@ -28,9 +31,9 @@ export default function EquipmentDataQualityIndicator({ equipment, servicePlans 
                 <strong>Critical</strong>
                 <ul>{quality.criticalIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
             </section>}
-            {quality.warningIssues.length > 0 && <section>
+            {warningIssues.length > 0 && <section>
                 <strong>Warning</strong>
-                <ul>{quality.warningIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
+                <ul>{warningIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
             </section>}
         </div>
     </details>

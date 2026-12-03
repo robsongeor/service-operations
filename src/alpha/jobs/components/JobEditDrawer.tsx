@@ -61,7 +61,7 @@ function createJobEditorDraft(job: Job) {
         jobNumber: job.gr_jobnumber ?? '',
         orderNumber: job.gr_ordernumber ?? '',
         description: job.gr_description ?? '',
-        jobType: job.gr_jobtype ?? (UNIFIED_JOB_WALKTHROUGH ? '' as const : JOB_TYPES.BREAKDOWN),
+        jobType: job.gr_jobtype ?? '' as const,
         mechanicId: job.gr_Mechanic?.gr_mechanicid ?? '',
         externalSupplierDetails: job.gr_externalsupplierdetails ?? '',
         externalSupplierSelected: Boolean(job.gr_externalsupplierdetails),
@@ -70,7 +70,9 @@ function createJobEditorDraft(job: Job) {
         customerId: job.gr_Site?.gr_Customer?.gr_customerid ?? '',
         siteId: job.gr_Site?.gr_siteid ?? '',
         contactId: job.gr_Contact?.gr_contactid ?? '',
-        serviceType: job.gr_servicetype ?? SERVICE_TYPES.NONE,
+        serviceType: jobRequiresMaintenance(job.gr_jobtype)
+            ? job.gr_servicetype ?? SERVICE_TYPES.NONE
+            : SERVICE_TYPES.NONE,
     }
 }
 
@@ -381,8 +383,13 @@ export default function JobEditDrawer({
             setSaveError('Wait for the latest Job details and editor choices to finish loading before saving.')
             return
         }
-        if (!correctionsOnly && !draft.jobType) {
+        if (!draft.jobType) {
             setSaveError('Select a job type before saving.')
+            return
+        }
+        const serviceType = jobRequiresMaintenance(draft.jobType) ? draft.serviceType : SERVICE_TYPES.NONE
+        if (jobRequiresMaintenance(draft.jobType) && serviceType === SERVICE_TYPES.NONE) {
+            setSaveError('Select a service type before saving a Service Job.')
             return
         }
         if (!draft.description.trim()) {
@@ -399,15 +406,15 @@ export default function JobEditDrawer({
             return
         }
         const selectedEquipment = equipmentList.find((item) => item.gr_equipmentid === draft.equipmentId)
-        const historicalServiceSelection = draft.serviceType === job.gr_servicetype
+        const historicalServiceSelection = serviceType === job.gr_servicetype
             && draft.equipmentId === job.gr_Equipment?.gr_equipmentid
-        if (!correctionsOnly && jobRequiresMaintenance(draft.jobType) && draft.serviceType !== SERVICE_TYPES.NONE
-            && !historicalServiceSelection && !isServiceTypeEnabled(selectedEquipment, draft.serviceType)) {
+        if (!correctionsOnly && jobRequiresMaintenance(draft.jobType) && serviceType !== SERVICE_TYPES.NONE
+            && !historicalServiceSelection && !isServiceTypeEnabled(selectedEquipment, serviceType)) {
             return setSaveError('The selected Service Type is not active for this Equipment programme.')
         }
         if (!correctionsOnly && draft.status === 122830003 && jobRequiresMaintenance(draft.jobType)) {
             if (!draft.equipmentId) return setSaveError('Select equipment before completing a service job.')
-            if (draft.serviceType === SERVICE_TYPES.NONE) return setSaveError('Select a service type before completing a service job.')
+            if (serviceType === SERVICE_TYPES.NONE) return setSaveError('Select a service type before completing a service job.')
         }
 
         try {
@@ -417,7 +424,7 @@ export default function JobEditDrawer({
                 jobNumber: draft.jobNumber.trim(),
                 orderNumber: draft.orderNumber.trim(),
                 description: draft.description.trim(),
-                jobType: draft.jobType || JOB_TYPES.BREAKDOWN,
+                jobType: draft.jobType,
                 status: draft.status,
                 equipmentId: draft.equipmentId,
                 mechanicId: draft.mechanicId,
@@ -425,7 +432,7 @@ export default function JobEditDrawer({
                 siteId: draft.siteId,
                 customerId: draft.customerId,
                 contactId: draft.contactId,
-                serviceType: draft.serviceType,
+                serviceType,
                 hourMeter: job.gr_hourmeter ?? undefined,
                 currentOfficeAction: officeAction,
                 officeActionOwner: officeActionOwner.trim(),
@@ -648,7 +655,12 @@ export default function JobEditDrawer({
                                     onLoadSiteContacts={onLoadSiteContacts} onLoadEquipment={onLoadEquipment} onLoadEquipmentServicePlans={onLoadEquipmentServicePlans} />}
                     </fieldset>
                     <fieldset className="job-book-intake-section" disabled={coreStatus !== 'ready' || isSaving}>
-                        <JobCoreFields showWorkflowFields={false} mechanicEditable={canCorrectMechanic} correctionsOnly draft={draft} setDraft={setDraft} mechanics={mechanics} jobBookJob={job} />
+                        <JobCoreFields showWorkflowFields={false} showJobClassification jobClassificationEditable
+                            allowEmptyJobType={!job.gr_jobtype}
+                            jobTypeOptions={job.gr_jobtype === JOB_TYPES.WOF || job.gr_jobtype === JOB_TYPES.SITE_CHECK
+                                ? JOB_TYPE_OPTIONS.filter((option) => option.value === job.gr_jobtype)
+                                : STANDARD_JOB_TYPE_OPTIONS}
+                            mechanicEditable={canCorrectMechanic} correctionsOnly draft={draft} setDraft={setDraft} mechanics={mechanics} jobBookJob={job} />
                     </fieldset>
                 </>}
                 {activeTab === 'details' && !correctionsOnly && (

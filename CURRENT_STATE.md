@@ -1,7 +1,305 @@
 # Current application state
 
-Reviewed 5 November 2026 against V2 Live and the production-connected V3 Dev environment.
+Reviewed 1 December 2026 against V2 Live and the production-connected V3 Dev environment.
 This page is a current summary, not a release history or blanket live-cloud certification.
+
+## Equipment servicing participation — schema live, application local, 1 December 2026
+
+Equipment now has an explicit three-state Servicing Status contract: Active Servicing, Not Active
+and Not Configured. Only Active Servicing participates in due calculations and the Active/Due
+Soon/Overdue/In Progress queues. The other two states remain visible as separate review populations.
+Job history, ownership, customer, programme and service-plan records do not infer participation.
+
+The Choice column is published in live Dataverse. The guarded idempotent migration inspected all
+5,427 Equipment records and set all 5,427 to Not Configured; zero were automatically activated or
+excluded. Independent follow-up found zero missing statuses. The Equipment Maintenance drawer and
+new register tabs are implemented locally. The restricted Equipment-detail guard admits only the
+bounded status choice for Office Admin / Job Card Admin and Job Book Admin; Full Access and Service
+Coordinator retain their broader operational path. The guard change is local source `1.0.33.0` and
+must ship with the compatible application release before restricted production users can save it.
+
+The local Customer Dashboard now includes a Servicing tab for account-by-account enrolment. It
+shows explicit ownership, last known hours, next service and maintenance status, with search and
+Site/ownership/status filters. Users select machines and confirm one bounded status change; there is
+no setup wizard. Missing scheduling history does not block activation and instead renders Schedule
+unavailable, Needs setup and the shared amber warning. ETag-protected bulk writes change only
+`gr_servicingstatus` and leave failures selected for refresh/retry.
+
+## GreenTree Job-story hour-meter reconciliation — live, 1 December 2026
+
+The reviewed 483-row service-work set contains 478 live Service Jobs. A read-only GreenTree exact
+Job lookup found that the upstream `JCJobCard` field contains the completed-work story and explicit
+values such as `SMR 753 Hours`. The guarded reconciliation accepts only one unique, non-negative
+whole-number SMR on an exact Job Number match. It also requires an active, non-void, completed
+Service Job with Equipment, a valid non-future completion date and no existing Job hour reading.
+
+Before application, 79 Service Jobs already had hours and 399 did not. Exact ETag-bound meter plan
+`ec82b876cbda69509d6bbbedf1479cdbfc369c4a26c0c1db663b3d518d9332f3` first wrote and independently
+verified 16 Jobs that were already Complete. Each received `gr_hourmeter`, the Job completion date
+in `gr_hourmeterrecordeddate`, Actual `gr_hourmeterreadingtype`, and a bounded
+`greentree-job-story|...` provenance reference.
+
+The owner then confirmed that a submitted GreenTree Job story is historical completion evidence.
+Exact ETag-bound completion plan
+`d8c64f903c8411d924e9f86137d11a1006cdd9a84608b3a924392477098f4fb0` wrote and independently
+verified the remaining 283 exact-SMR Jobs: 161 were in Completion Review, 66 were Staging and 56
+were With Technician. The update set Complete status and completion date together with the same
+four meter fields. GreenTree supplied a completion date for 269 Jobs; 14 with no GreenTree
+completion date used the GreenTree modified date. Job 147864 was completed with its exact SMR 339
+reading but remains the single missing Equipment binding in this batch. No Equipment record or
+maintenance plan baseline was changed. The full pre-change snapshot is retained at
+`.tmp/greentree-job-story-completion-rollback-2026-12-01.json`.
+
+Final read-back finds 378 of 478 Service Jobs with hours and no remaining exact whole-number SMR
+candidate. The 100 still missing comprise 76 with no SMR, five decimal SMRs that cannot be stored in
+the whole-number field, one conflicting story, 12 Jobs without a Job Number and six exact GreenTree
+lookup misses. Ninety-nine are not Complete because they do not meet the owner-approved exact-SMR
+completion rule. The current post-write audit and zero-write plan are
+`reports/greentree-job-story-completion-reconciliation-2026-12-01.csv` and
+`reports/greentree-job-story-completion-plan-2026-12-01.json`.
+
+## Reviewed Job classification corrections — live, 1 December 2026
+
+The reviewed 483-row service-work spreadsheet was reconciled by exact Dataverse Job ID and, where
+present, Job Number. The target classification contains 478 Service Jobs: 375 A Service, 31 B
+Service and 72 C Service. Five description matches remain Breakdown with no service subtype.
+
+Seven Jobs already matched. Exact ETag-bound plan
+`eb059c4047682b9ae67a2761ebb814ccc2d694423b9898185afc42cf682e573b` corrected 476 Jobs,
+including 168 Job Type fields and 456 Service Type fields with overlap. Only `gr_jobtype` and
+`gr_servicetype` were eligible for mutation. The final independent read-back found all 483 Jobs,
+all 483 matched the reviewed classifications, zero corrections remained and zero exceptions were
+present. The complete pre-change rollback snapshot is retained locally at
+`.tmp/job-service-type-corrections-2026-12-01.json`.
+
+## Job Book classification correction — local release validation, 1 December 2026
+
+The managed **Edit Job Book entry** drawer now places required Job Type at the top of Job details.
+It offers only Service, Breakdown, Transport, Workshop/Prep and Other. Selecting Service displays
+required Checkover/A/B/C beside it in the same responsive row; the maintenance schedule remains absent. An existing missing
+classification must be selected before the correction can save.
+
+The ETag-protected correction API now projects only `gr_jobtype` and `gr_servicetype` in addition to
+its existing factual fields. It rejects WOF/Site Check classification, Service without a subtype,
+and subtypes on non-Service work. Status, coordinator membership, scheduling, number, completion,
+meter, dispatch and Job Card evidence remain outside this workflow. The matching restricted guard
+is local source `1.0.33.0`; 184 focused Job Book tests, 257 restricted-access tests, focused lint and
+the production application build pass.
+
+This change is available on localhost but is not deployed. Production remains on signed guard
+`1.0.32.0`; a reviewed signed `1.0.33.0` assembly and compatible application deployment are required
+before restricted production users can save classification corrections.
+
+## Jess and Nargiza WOF/REGO Equipment access — live, 1 December 2026
+
+The restricted Equipment editor already submitted registration number, compliance status,
+WOF-required, current WOF expiry and REGO expiry, but the authoritative restricted-access guard
+still allowed only fleet/alias, make/model, serial and Site. That mismatch rejected the complete
+save for Office Admin users even though Jess and Nargiza already held the intended role.
+
+Signed unified workflow `1.0.32.0` now admits exactly those five approved compliance fields for
+Office Admin and Job Book Admin Equipment updates. It does not admit last-WOF-completed evidence,
+maintenance programmes or baselines, meter history, ownership, state changes or deletion. All 249
+restricted-access tests pass. The assembly-only deployment used public-key token
+`0edea2881bb8578c` and SHA-256
+`a13ba6b33dbf56e2b2047fea55ca7b70ad7179c3cc16253b335a3a58bdcf483e`.
+
+Independent live read-back matched that exact binary, all 35 enabled registrations and the shared
+secure configuration. It also verified Jess and Nargiza are enabled and each holds the Office Admin
+role exactly once, with two direct Office Admin assignments and no team assignment. Plug-in tracing
+remains Off. No metadata, role, assignment, registration, feature flag or business record changed;
+a named-user save remains the final end-to-end acceptance check.
+
+## V2/V3 Job creation compatibility repair — live, 1 December 2026
+
+V2 Live `5cbb7c2` and V3 Dev `b7d70fc` both use the legacy Job Book form and omit the newly added
+optional `JobType` and `ServiceType` integer parameters. A production read-only audit confirmed that
+both action parameters are optional and that the reported FN1523/Wiri/Big Tuff Pallets/Shalvin
+records are active, linked and assignment-eligible. The failure is therefore in the optional
+integer compatibility binding, not the selected business data.
+
+Unified workflow `1.0.31.0` now treats Dataverse's zero-valued omitted optional integer binding
+as absent in both the registration plug-in and its restricted child-write guard. It does not invent
+a Job Type for legacy clients; non-zero supplied classifications retain the existing allowlist and
+Service Type validation. All 55 registration tests, all 245 restricted-access tests and the signed
+four-plug-in build pass. Signed package SHA-256 is
+`e1a9fe24d281869b538112ebab73bf9336e9f09b128c7c3e5524fe2906e87631`.
+
+The signed assembly-only repair was deployed with owner approval. Independent read-only verification
+matched the live version, public-key token and SHA-256; confirmed 29 enabled guard steps plus six
+enabled API-operation registrations sharing the existing secure configuration; preserved the
+optional integer API contract, two Office Admin and seven Job Book Admin assignments; and confirmed
+plug-in tracing remains Off. No metadata, role, assignment, workflow-step, feature-flag or business
+record change was made. Users with a retained request should resume it rather than create a duplicate.
+
+## Servicing register replacement — local release validation, 1 December 2026
+
+The obsolete Maintenance Booking and GreenTree Equipment import/review routes, navigation items,
+screen code, import writers and dedicated tests have been removed locally. They are replaced by
+the role-aware `/servicing` workspace for Full Access and Service Coordinator users.
+
+The Servicing register follows the WOF queue pattern with All, Due Soon, Overdue, In Progress and
+Not Configured views. It combines active Equipment, Equipment Service Plans and a minimal paged Job
+projection containing every Service Job plus all Job-backed meter readings. Completed A/B/C Jobs
+supply maintenance baselines, every valid Job reading contributes to usage forecasting, and an open
+Service Job takes precedence over another booking action. Each row links to Equipment, opens its
+active Job, or opens the canonical create drawer prefilled with Service plus the calculated A/B/C
+type. No maintenance schedule or baseline is written when the Job is created.
+
+Equipment names and **Configure** now open the canonical Equipment drawer inside `/servicing`
+instead of navigating to `/equipment`. The drawer retains Details, Maintenance and focused Job
+History loading plus its ordinary save, delete and create-Job actions while the register's tab,
+search and scroll state remain mounted underneath.
+
+Servicing now launches that drawer directly on Maintenance. The established Service Operations
+administrator identity receives an expanded Maintenance width in preparation for a private,
+read-only GreenTree evidence panel. The panel does not yet make an API request: its response fields,
+matching rule and safe projection remain pending review of a representative GreenTree payload.
+
+The register also has a dedicated **Setup Required** queue for Active Servicing Equipment whose
+maintenance configuration cannot yet produce a next service. This separates setup work from the
+general Active Servicing list while retaining the in-page Configure workflow.
+
+Configured rows now expose independent Hours and Date status indicators for their next service.
+Each threshold is green while current, red when due/overdue and neutral when unavailable; overall
+queue placement continues to use whichever configured limit becomes due first.
+
+Historical baseline entry now reads and writes the stored A, B and C dates and hours independently.
+Cumulative service satisfaction remains a read-time maintenance calculation and no longer rewrites
+the direct per-level baseline evidence entered by a user.
+
+This application change is not deployed. The live Dataverse classification/API metadata described
+below is compatible, but route acceptance and real-account performance against the complete
+Equipment register remain release gates.
+
+## Historical processed-card completion reconciliation — live, 1 December 2026
+
+The authoritative Job Card store now contains 266 cards explicitly marked **Processed in
+GreenTree**. A guarded production reconciliation compared every linked card lifecycle with the
+current Dataverse Job and technician-assignment roster. It required every latest required card to
+be explicitly processed, every submitted meter to be applied or superseded, every expected return
+to be received or withdrawn, and the Job to be in With Technician or Completion Review.
+
+Exact ETag-bound plan `c70dc4dba413c1f76cc3ceb4714f37d1725fbaf4ff4e41e43981bcb5af08c504`
+changed 223 eligible Jobs to Complete and stamped each Job's Completed Date from the latest saved
+office outcome. All 223 writes were re-read and verified. Twelve qualifying Jobs were already
+Complete; the independent post-apply audit therefore reports 235 Complete, zero remaining eligible
+and no verification mismatch. A rollback snapshot is retained locally at
+`.tmp/job-card-completion-backfill-2026-12-01.json`.
+
+The reconciliation deliberately left 11 Jobs with unsettled meter evidence, eight processed-card
+Jobs still in Staging, three Jobs whose current technician roster does not match the returned cards,
+and 108 Jobs that do not yet have every current card processed. These are exception/work-in-progress
+groups, not failed writes. The 11 meter-held records include the eight missing Equipment bindings,
+the two missing Job bindings and Job 147863; no relationship or status was guessed.
+
+## Maintenance profile interval matrix and reviewed fleet configuration — live data, 1 December 2026
+
+The shared maintenance resolver now uses programme-specific hour and calendar rules. ICE Standard
+uses A 250 hours/6 months, B 1,000 hours/24 months and C 2,000 hours/48 months. Electric Standard
+uses A 500 hours/6 months and C 2,000 hours/24 months. High Usage halves the calendar timeframe;
+Low Usage doubles it; neither changes hour thresholds. Saving maintenance setup also reconciles
+active Equipment Service Plan interval hours and baseline-derived next-due values. No new Dataverse
+metadata is required because the existing programme/profile Choices and plan fields support the
+matrix. The earlier of the hour threshold forecast or calendar limit is due, so usage can bring work
+forward but cannot extend it beyond the profile timeframe. Local maintenance tests and the
+production build pass; the application change still requires deployment.
+
+The reviewed Make + Model classification has been applied to live active Equipment. Exact plan
+`48c27c6e2499f2140c801e50c985eb6d0c5b498a0ef787ab033c3764956dbaa7` matched all 5,040 reviewed
+machines with no group-count drift: 2,505 Electric and 2,535 ICE. The 387 machines in unclassified
+groups were deliberately untouched. Existing valid profiles were preserved, producing 28 High
+Usage, 4,980 Standard and 32 Low Usage machines.
+
+The guarded run updated 4,896 Equipment rows, updated 597 existing plans, created 12,239 missing
+plans and removed six redundant duplicate plan rows after retaining the canonical rows and their
+available history. A rollback snapshot was written to
+`.tmp/equipment-maintenance-configuration-rollback-2026-12-01.json` before the first change. A full
+post-write Dataverse re-read reports zero remaining Equipment updates, plan updates, missing plans,
+duplicates or exceptions. The current zero-write plan and per-machine audit are retained under
+`reports/equipment-maintenance-configuration-*2026-12-01.*`.
+
+## Job classification and servicing completion — 30 November 2026
+
+The live Dataverse Job Type Choice now contains the ordinary Job Book categories **Service**
+`122830001`, **Breakdown** `122830000`, **Transport** `122830005`, **Workshop/Prep** `122830002`
+and **Other** `122830006`. Existing specialist **WOF** and **Site Check** values remain protected.
+The Service Type Choice is now correctly mapped as A `122830000`, B `122830001`, C `122830002`,
+None `122830003` and Checkover `122830004`; the previous client mapping was offset from the live
+values and has been corrected.
+
+Signed unified workflow assembly `1.0.31.0` is deployed with SHA-256
+`e1a9fe24d281869b538112ebab73bf9336e9f09b128c7c3e5524fe2906e87631`. The existing
+`gr_RegisterJobBookJob` API has temporarily optional integer `JobType` and optional integer
+`ServiceType`; the plug-in and restricted child guard validate classification when supplied. The
+new client requires Job Type, while the optional API bridge preserves the still-deployed legacy V2
+client without inventing a classification. Dataverse treats request-parameter optionality as
+immutable, so the exact `JobType` metadata row was replaced with owner approval and verified.
+Verification preserved all 29 enabled workflow steps, secure configuration, two
+Office Admin and seven Job Book Admin assignments. No role, assignment, business row, seed or
+feature flag was changed.
+
+Local application source now makes Job Type required in both Job Book and Service Operations create
+drawers. Selecting Service places required Checkover/A/B/C Service Type directly beside Job Type;
+neither drawer loads or displays the Current Maintenance Schedule. The client/backend application
+build still requires its normal deployment and named-role acceptance before this UI is live.
+
+Service completion no longer writes manual Equipment Service Plan baselines. Completed Service Jobs
+with A/B/C type, completion date and hours are the primary maintenance history; Checkover records
+usage but does not satisfy A/B/C. Saved historical baselines remain fallback evidence only. Locally,
+when every current required Job Card is submitted and office-processed, the Job advances to Complete
+after any submitted meter has been safely applied or superseded. With the dedicated meter writer
+still inactive, a meter-bearing Job remains in Completion Review rather than completing without its
+reading. This automatic completion/application change is not deployed yet.
+
+## Automatic Job Card meter processing — local release validation, 30 November 2026
+
+The office review flow now treats **Mark complete** as the meter-processing event. When a submitted
+Job Card contains hours and a valid submitted reading date, the backend saves that immutable
+evidence and the verified processing administrator, then conditionally writes only
+`gr_hourmeter`, `gr_hourmeterrecordeddate`, `gr_hourmeterreadingtype = Actual` and
+`gr_hourmeterapprovalreference` to the still-open linked Job. There is no second office confirmation,
+editable replacement value or exception form. The meter writer itself changes no Equipment,
+operational Job status, service plan or WOF state. The separate review coordinator may advance the
+Job to Complete only after every current required card is processed and submitted meter work is
+settled.
+
+Production Dataverse metadata now contains all three supporting columns: the existing reading-type
+Choice and recorded-date Date Only columns were verified, and the missing optional
+`gr_hourmeterapprovalreference` String(100) column was provisioned, published and reverified in
+`ServiceOperationsNew`. No business row was created or updated. The affected role, workflow and Job
+Card suites pass 93 tests; focused lint, the complete `npm test` run and production build pass.
+
+This capability is **not active yet**. The dedicated meter-writer application user, least-privilege
+role assignment, secure guard tuple, protected server credentials, compatible backend/client
+deployment, both default-off feature flags and controlled allowed/denied live acceptance remain
+required. The local Servicing replacement described above is also awaiting application deployment.
+
+The historical yellow-cliff meter backfill completed on 30 November 2026. Exact plan
+`782a9721b838925463efd3134f8bb435bcdb1503ae30edbef69977cd71325806`
+selected the latest processed card for each linked Job, used 207 explicit reading dates and 38
+approved submission-date fallbacks, included 12 operationally Complete Jobs, and wrote and verified
+245 Job/Azure pairs with zero failures. Three older duplicate cards were deliberately not applied.
+The rollback snapshot is retained in the protected local `output` directory.
+
+Ten records remain for manual reconciliation. Eight real Jobs exist but neither the historical card
+nor current Job has an Equipment binding: 147930, 147323, 147365, 148318, 148169, 147447, 147561 and
+148151. Two saved card bindings point to Jobs that no longer exist and have no current Job-number
+match: TEST1 and 147174. No guess was made for these records.
+
+Job Card review admission is aligned across the client and server. **Full Access**, **Service
+Coordinator**, and **Office Admin / Job Card Admin** can open private review evidence and process a
+card. The server validates the caller's direct or team-derived Dataverse membership in `System
+Administrator`, `Service Operations`, or `Service Operations - Office Admin`; Job Book Admin, Job
+Book Only, disabled users and unrecognised roles are denied. The former named-email reviewer
+allowlist is no longer part of the authorization contract.
+
+The read-only live Dataverse audit on 30 November resolved all 13 intended users with zero admission
+exceptions: George is Full Access; Bruce, Andy and Pubudu are Service Coordinators; Jess and Nargiza
+are Office Admins; Martin, Lance, Ranjani, Ashneel, Kaizer, Paul and James are Job Book Admins. The
+audit changed no assignments or business data.
+The exact nested Web API expansion used by the backend was also exercised read-only against the live
+environment for George and returned his enabled user plus `System Administrator` membership.
 
 ## GreenTree reopening — local release validation, 30 November 2026
 
@@ -37,12 +335,12 @@ named-user send then queued and delivered successfully, closing the initial-disp
 failure. The live V2 client still attempted a separate direct `gr_status` PATCH after delivery; the
 restricted guard correctly rejected it, leaving the Job in Staging and a `400` in the console.
 
-Local `1.0.28.0` source removes that direct Office Admin PATCH. After the Email Dispatch row records
+Deployed `1.0.30.0` source removes that direct Office Admin PATCH. After the Email Dispatch row records
 `gr_emailsent = true`, the client replays the exact retained `gr_QueueInitialJobDispatch` request.
 The transactional plug-in then changes only Staging/legacy Unconfirmed to With Technician, while
 preserving later operational, inactive and Void states. Direct status writes remain denied. Focused
-offline tests pass; signed packaging, assembly deployment, V2 deployment and named-user acceptance
-remain separately approval-gated.
+offline tests and assembly/API verification pass; compatible client deployment and named-user
+acceptance remain separately approval-gated.
 
 ## Hosted environment designation — 5 November 2026
 
@@ -194,14 +492,15 @@ feature readiness, refactor opportunities and test results.
 ## Active follow-up
 
 The [Job Card implementation report](docs/reviews/2026-10-10-job-card-implementation.md) records
-local office-approved meter syncing, corrections/Resume, expired-return visibility, authoritative
-technician-return checks and retry/paging recovery. New meter and cursor features remain gated off;
-no schema, permission or deployment changes occurred. Real-account acceptance, queue indexes and
+local automatic office-processed meter syncing, corrections/Resume, expired-return visibility,
+authoritative technician-return checks and retry/paging recovery. The meter schema is provisioned,
+but meter and cursor features remain gated off; no permission or deployment changes occurred.
+Real-account acceptance, queue indexes and
 automation monitoring remain outstanding. **The personal-account technician app is parked at the
 owner's request**; existing emailed links and the limited pilot remain.
 
 The original 10 October test/lint and `1.0.1.0` deployment snapshot is superseded by the Auckland
-cutover evidence below. Meter approval and continuation remain independently gated; deploying the
+cutover evidence below. Automatic meter processing and continuation remain independently gated; deploying the
 unified workflow does not activate those features. See the
 [meter-writer rollout checklist](docs/job-card-meter-writer-rollout.md).
 
@@ -284,12 +583,12 @@ approval, corrections are recorded by office staff, and the personal-account tec
    Jobs on the coordinator's working list. The existing numeric Choice values remain stable, but the
    matching global Dataverse labels and historical rows need a controlled metadata/migration release;
    see the [Job Status lifecycle migration plan](docs/job-status-lifecycle-migration.md).
-2. Service and WOF completion evidence will eventually move into type-specific technician Job Cards.
-   The current manual completion dialogs remain until those cards and an atomic processor replace
-   them safely. Automatic Completion Review → Complete processing is on hold and GreenTree closure
-   must not bypass required evidence or Service/WOF side effects. The target contract and retirement
-   gates are documented in
-   [Jobs architecture](docs/architecture/jobs.md#deferred-type-specific-job-card-completion).
+2. This earlier decision is superseded for Service Jobs: Service Type is now required at Job
+   creation, completed Job hours provide maintenance evidence, and no Service Plan baseline write is
+   required. Local office processing can change the Job to Complete after every current card is
+   processed and meter work is settled. The manual WOF path remains until its type-specific evidence
+   and atomic side effects are replaced safely. See
+   [Jobs architecture](docs/architecture/jobs.md#reviewed-job-card-completion).
 3. Service Coordination needs a shared Branch work queue plus a private user watchlist. Auckland's
    two coordinators share Auckland Jobs but may watch different Jobs; Christchurch defaults to its
    own Jobs. This requires an authoritative operating branch on Job and System User plus a separate

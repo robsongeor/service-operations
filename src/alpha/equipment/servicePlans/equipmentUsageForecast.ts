@@ -105,6 +105,11 @@ export function hasApprovedJobCardReading(job: Job): boolean {
 
 export function resolveLatestHourMeterReading(equipment: Equipment, jobs: readonly Job[]): LatestHourMeterReading | null {
     const equipmentId = equipment.gr_equipmentid.toLowerCase()
+    const equipmentReading = validPoint(
+        'equipment-current',
+        equipment.gr_currenthourmeterrecordeddate,
+        equipment.gr_currenthourmeter,
+    )
     const latestJobReading = jobs
         .filter((job) => (job.gr_status === JOB_STATUSES.COMPLETE || hasApprovedJobCardReading(job))
             && job.gr_hourmeter != null
@@ -122,18 +127,19 @@ export function resolveLatestHourMeterReading(equipment: Equipment, jobs: readon
             || first.job.gr_jobid.localeCompare(second.job.gr_jobid))
         .at(-1)
 
-    if (latestJobReading) return {
-        id: latestJobReading.job.gr_jobid,
-        hours: latestJobReading.job.gr_hourmeter!,
-        date: new Date(latestJobReading.timestamp).toISOString().slice(0, 10),
-        source: 'job',
+    if (latestJobReading) {
+        const jobDate = new Date(latestJobReading.timestamp).toISOString().slice(0, 10)
+        const manuallyCorrectedEquipmentReading = equipmentReading
+            && ((equipmentReading.date === jobDate && equipmentReading.hours !== latestJobReading.job.gr_hourmeter)
+                || (equipmentReading.date > jobDate && equipmentReading.hours >= latestJobReading.job.gr_hourmeter!))
+        if (!manuallyCorrectedEquipmentReading) return {
+            id: latestJobReading.job.gr_jobid,
+            hours: latestJobReading.job.gr_hourmeter!,
+            date: jobDate,
+            source: 'job',
+        }
     }
 
-    const equipmentReading = validPoint(
-        'equipment-current',
-        equipment.gr_currenthourmeterrecordeddate,
-        equipment.gr_currenthourmeter,
-    )
     return equipmentReading ? {
         id: equipmentReading.id,
         hours: equipmentReading.hours,

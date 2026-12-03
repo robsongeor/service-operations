@@ -1330,6 +1330,16 @@
     font-weight: 600;
 }
 
+.job-book-equipment-value .job-book-equipment-alternates {
+    min-width: 0;
+    overflow: hidden;
+    color: #237262;
+    font-size: 0.6rem;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .job-book-customer-value strong {
     color: #26342e;
     font-size: 0.76rem;

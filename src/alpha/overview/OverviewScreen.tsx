@@ -28,6 +28,7 @@ const networkLinks = [
     { title: 'WOF', detail: 'Road-compliance work', path: '/wof', icon: 'W' },
     { title: 'Staff', detail: 'Technicians and contact details', path: '/staff', icon: 'S' },
     { title: 'Pricing', detail: 'Reusable quote items and rates', path: '/pricing', icon: '$' },
+    { title: 'Servicing pricing', detail: 'Packaged servicing by equipment family', path: '/service-pricing', icon: 'SP' },
 ]
 
 function newZealandGreeting() {

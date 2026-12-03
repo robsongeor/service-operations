@@ -32,6 +32,9 @@
 .job-completion-schedule-warning strong, .job-completion-schedule-warning small { display: block; }
 .job-completion-schedule-warning p { margin: 5px 0; font-size: .75rem; line-height: 1.45; }
 .job-completion-schedule-warning small { color: #8a642d; font-size: .68rem; }
+.job-completion-schedule-warning ul { display: grid; gap: 7px; margin: 8px 0 0; padding-left: 20px; color: #5f451e; font-size: .73rem; line-height: 1.35; }
+.job-completion-schedule-warning li b { margin-right: 3px; }
+.job-completion-schedule-warning li small { margin-top: 2px; }
 .job-completion-maintenance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 10px; }
 .job-completion-maintenance-grid label { gap: 4px; color: #69491f; font-size: .68rem; }
 .job-completion-maintenance-grid select { width: 100%; min-width: 0; min-height: 36px; box-sizing: border-box; padding: 0 8px; border: 1px solid #d8b77e; border-radius: 7px; background: #fff; color: #3e3426; font: inherit; }

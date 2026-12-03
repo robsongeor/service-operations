@@ -297,7 +297,10 @@ export default function JobEmailComposer({
                     setPrimaryRemoved(true)
                     setRecipientEmail('')
                 } catch (reason) {
-                    throw new Error(`The Job Card was withdrawn, but ${primaryMechanic.gr_name} could not be unassigned from the Job. ${reason instanceof Error ? reason.message : 'Refresh the Job and try again.'}`)
+                    throw new Error(
+                        `The Job Card was withdrawn, but ${primaryMechanic.gr_name} could not be unassigned from the Job. ${reason instanceof Error ? reason.message : 'Refresh the Job and try again.'}`,
+                        { cause: reason },
+                    )
                 }
             } else if (request.assignmentId && onWithdrawAssignment) {
                 try {
@@ -305,7 +308,10 @@ export default function JobEmailComposer({
                     if (selectedAssignmentId.toLowerCase() === request.assignmentId.toLowerCase()) selectTechnician()
                     reloadRoster()
                 } catch (reason) {
-                    throw new Error(`The Job Card was withdrawn, but ${request.technicianName}'s assignment could not be closed. ${reason instanceof Error ? reason.message : 'Refresh the Job and try again.'}`)
+                    throw new Error(
+                        `The Job Card was withdrawn, but ${request.technicianName}'s assignment could not be closed. ${reason instanceof Error ? reason.message : 'Refresh the Job and try again.'}`,
+                        { cause: reason },
+                    )
                 }
             }
             setWithdrawRequestId('')

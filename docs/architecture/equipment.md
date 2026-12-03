@@ -1,13 +1,15 @@
 # Equipment Architecture
 
-## Current implementation notes — 10 October 2026
+## Current implementation notes — 1 December 2026
 
 The State table column/filter have been removed; drawer state remains read-only. The register
 includes the Site's **GT Customer** name separately from operational Customer. The table still
 labels its identifier **Fleet number**; requested GT equipment terminology is not consistent everywhere.
 
-Restricted details saves include compliance fields outside the server guard allowlist, so even
-a basic edit may be rejected. This is a rollout blocker, not a reason to bypass the guard;
+Restricted details saves and the live `1.0.32.0` server guard now agree on fleet/aliases,
+make/model, serial, Site, registration number, compliance status, WOF-required, current WOF expiry
+and REGO expiry. Last-WOF-completed evidence, maintenance configuration, meter history, ownership,
+state and deletion remain outside the restricted roles. Named-user save acceptance remains required;
 see audit A01 in the [application audit](../reviews/2026-10-10-application-audit.md).
 
 ## Purpose

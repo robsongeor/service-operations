@@ -1,8 +1,10 @@
 # Office Job Card review
 
-This guide is for **Office Admins** processing technician Job Card submissions. Reviewing a Job Card
-records the office workflow. It does not close the operational Job and does not send information to
-GreenTree automatically.
+This guide is for **Full Access**, **Service Coordinator**, and **Office Admin / Job Card Admin**
+users processing technician Job Card submissions. Job Book Admin and Job Book Only do not have this
+access. Reviewing a single Job Card records the office workflow. The Job closes only after every
+current required card is processed and submitted meter work is settled. Review does not send
+information to GreenTree automatically.
 
 Some recovery controls, including **Resume entry**, office corrections and **Technician returns**,
 appear only when the shared Job Card service supports them. Their absence is a release capability
@@ -69,16 +71,20 @@ Use **Mark complete** only after GreenTree entry is genuinely complete.
 
 1. Recheck the submitted evidence and office notes.
 2. Enter the optional GreenTree reference when available.
-3. If hour-meter approval is offered, verify the reading and date. Confirm any correction or
-   exception note requested by the form.
-4. Confirm **Mark complete**.
+3. Confirm **Mark complete**.
 
 This moves the card to **Completed** and records who completed it and when. It cannot be reopened in
-this workflow. It does not close the operational Job or send data to GreenTree.
+this workflow. When all current required cards are processed and submitted meter work is settled,
+the Job is changed to Complete. This does not send data to GreenTree.
 
-An approved meter reading updates Job usage evidence only when the app confirms that sync. It does
-not complete the Job or update its service schedule. Use **Retry Job meter update** only when the
-review shows that the meter update is pending or failed.
+When automatic meter synchronization is enabled and the submitted card contains hours, Mark complete
+copies the technician-submitted reading and its recorded date to the linked Job as Actual. No separate
+office confirmation is required. The screen reports whether the write was applied, superseded by a
+newer Job reading, or needs retry. The meter write itself does not complete the Job, update
+Equipment, or advance its service schedule; the separate all-cards-processed reconciliation owns
+Job completion. Use **Retry Job meter update** only when the review shows that the meter update is
+pending or failed. A card with hours but no valid submitted reading date must move to Needs follow-up;
+the application does not invent a date.
 
 ## Technician returns
 
@@ -105,4 +111,4 @@ Include the Job Number, queue stage, action attempted, exact message and a scree
 
 Back to [Office Admin guide](Office-Admin-Guide) · [Service Operations user guides](Home)
 
-_Last reviewed: 21 October 2026._
+_Last reviewed: 30 November 2026._

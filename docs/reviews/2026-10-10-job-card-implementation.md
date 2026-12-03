@@ -1,12 +1,14 @@
-# Job Cards: office approval and recovery
+# Job Cards: office meter processing and recovery
 
-Working-tree implementation, 10 October 2026. **Not deployed or approved for rollout.**
+Working-tree implementation from 10 October 2026, updated 30 November 2026. **Not activated.**
 This updates the findings in the [initial review](2026-10-10-job-card-review.md), not the
 separate [application-wide release gates](../../RELEASE_READINESS.md).
 
 ## Decisions
 
-- Hour-meter readings affect the Job and usage predictions **only after office approval**.
+- Hour-meter readings affect the Job and usage predictions **only after the administrator marks
+  GreenTree processing complete**. That existing action is the authorization event; there is no
+  separate meter confirmation.
 - Office staff record corrections after speaking to the technician; original evidence remains
   unchanged. No technician addendum workflow is being introduced.
 - **The signed-in technician app is parked at the owner's request.** Keep existing emailed
@@ -19,11 +21,11 @@ separate [application-wide release gates](../../RELEASE_READINESS.md).
 
 | Area | Behavior | Release boundary |
 | --- | --- | --- |
-| Meter approval | Mark complete asks for an approved reading, its actual recorded date and explicit confirmation. Corrections, lower readings and increases of 1,000+ hours require an explanation. | Backend gate remains off; new Dataverse column and writer permissions required. |
-| Meter synchronization | Save the approval/actor/date durably in Azure, then conditionally patch only the Job's reading, date, Actual classification and approval reference. Show pending/failed updates and an explicit retry. | No Equipment, service-plan, WOF or operational-status write in this action. |
-| Meter writer identity | Dedicated backend credentials and guard `1.0.2.0` bind the application, system user and role to the four-field operation before any broad-role bypass. | Locally implemented/tested; role, identity, reference column and guard upgrade are not deployed. |
-| Prediction evidence | An approved, dated open-Job reading can contribute to existing usage calculations. The reference binds review ID, hours, date and equipment; later edits cannot inherit approval for different evidence. | Frontend meter flag off. Existing completed-Job calculations remain. |
-| Correction notes | Append an attributed office correction, including on a filed card. Preserve original submission, original PDF, final outcome and history. | Notes do not automatically amend GreenTree or an already approved meter. |
+| Meter processing | Mark complete automatically uses the immutable technician-submitted whole-hour reading and its valid submitted Date Only reading date. Missing/invalid dates block filing and require Needs follow-up; no value is invented. | Backend gate remains off; dedicated writer identity/permissions still required. |
+| Meter synchronization | Save the source reading/date and processing actor durably in Azure, then conditionally patch only the Job's reading, date, Actual classification and provenance reference. Show pending/failed updates and an explicit retry. | No Equipment, service-plan, WOF or operational-status write in this action. |
+| Meter writer identity | Dedicated backend credentials and the meter guard contract bind the application, system user and role to the four-field operation before any broad-role bypass. | Guard capability is included in the newer live assembly and the reference column is provisioned; role, identity, secure tuple and credentials are not deployed. |
+| Prediction evidence | A processed, dated open-Job reading can contribute to existing usage calculations. The reference binds review ID, hours, date and equipment; later edits cannot inherit provenance for different evidence. | Frontend meter flag off. Existing completed-Job calculations remain. |
+| Correction notes | Append an attributed office correction, including on a filed card. Preserve original submission, original PDF, final outcome and history. | Notes do not automatically amend GreenTree or an already processed meter. |
 | Follow-up | Resume entry from Needs follow-up or legacy On hold; retain previous notes in history. Display Last handled by, not an exclusive owner. | No locking or automatic technician messages. |
 | Missing cards | Expired unreturned links stay in Open jobs with an explicit resend-needed label. | Explicit withdrawals/replacements are still distinct; no resend is sent automatically. |
 | Expected returns | On-demand detail reads the current primary technician and active Job Assignments, then matches their latest Azure lifecycle. Missing, expired and received cards are distinct. | Read permission required. Incomplete/unavailable reads fail visibly; they never prove completeness. |
@@ -35,17 +37,17 @@ separate [application-wide release gates](../../RELEASE_READINESS.md).
 
 ## Meter integrity and failure handling
 
-`jobCardMeterApproval.js` rejects malformed/future dates, invalid numbers, missing confirmation,
-invalid source identity and mismatched Job/equipment. It reads the current Job and Equipment
-baseline, uses the Job ETag and never retries a 412 as an unconditional overwrite. A newer Job
+`jobCardMeterApproval.js` rejects malformed/future dates, invalid numbers,
+invalid source identity and mismatched Job/equipment. It reads the current Job,
+uses the Job ETag and never retries a 412 as an unconditional overwrite. A newer Job
 reading is retained; a different same-day reading, changed equipment or already-complete Job
 requires operations reconciliation. Retrying an already applied approval is a no-op.
 
 The saved reference format is `reviewId|hours|YYYY-MM-DD|equipmentId` (at most 95 characters).
 It is provenance, not an authorization token. Authorization remains the reviewer identity,
-server action and Dataverse policy. Azure retains the approver, time and reason.
+server action and Dataverse policy. Azure retains the processing administrator and time.
 
-Azure and Dataverse are not one transaction. If the approval is saved but the Job write fails,
+Azure and Dataverse are not one transaction. If the processing evidence is saved but the Job write fails,
 the office card can be filed while its meter update remains pending/failed. Retry and scheduled
 reconciliation use the same immutable approval. A crash after the Dataverse write is safe to retry.
 Conflicting or incorrect saved approvals are **not** silently editable: record an office correction
@@ -64,28 +66,28 @@ confidence, anomaly and reset rules still apply; a useful history of readings is
 3. Inspect/verify the Job schema. The existing schema script accepts `-IncludeJobCardApproval`:
    `gr_hourmeterreadingtype`, Date Only `gr_hourmeterrecordeddate`, and optional String(100)
    `gr_hourmeterapprovalreference`. Read-only inspection with the owner account hint now confirms
-   the existing Choice and Date Only metadata; the reference column is missing. Provisioning was
-   stopped at the approval gate before executing. No columns were created or published.
+   the existing Choice and Date Only metadata. The reference column was provisioned, published,
+   and verified in `ServiceOperationsNew` on 30 November 2026; no business rows were changed.
 4. Follow the [dedicated-writer rollout checklist](../job-card-meter-writer-rollout.md): provision the
    separately approved identity/role, deploy signed guard `1.0.2.0`, then attach its exact secure tuple.
    Meter writes use only `JOB_CARD_METER_DATAVERSE_*`, never the shared GreenTree identity.
    Assignment/roster reads and ordinary status automation retain their existing separate identities.
    Do not disable guards, grant FullAccess or expose credentials in either browser.
-5. Test actual reviewer and unauthorized accounts: denied approval, extra fields, stale ETag,
+5. Test actual reviewer and unauthorized accounts: denied direct writes, extra fields, stale ETag,
    competing administrators, invalid dates, changed machine, changed reading, lower/large jumps,
    already-complete Job, missing schema, failed writes and retry after a lost response.
 6. Activate `JOB_CARD_METER_APPROVAL_ENABLED` on the authoritative backend only after checks.
    Activate `VITE_JOB_CARD_METER_APPROVAL_ENABLED` with verified schema so Job reads include the
-   approval reference and date/type. Old clients cannot silently approve a meter when the backend
-   gate is on: they must send explicit confirmation for a card containing a reading.
+   approval reference and date/type. The compatible backend automatically derives the meter action
+   from the saved submission when Mark complete is processed; clients do not send editable meter values.
 7. Activate `VITE_JOB_CARD_CURSOR_QUEUE_ENABLED` only with the compatible backend. Test >501 rows,
    sparse stage pages, page failure/retry, concurrent filing, account/stage changes and exact old Job lookup.
 8. Rehearse server restarts/checkpoint cycling, failure alerting and two-browser operation before
    expanding office use. Keep the technician pilot unchanged unless separately approved.
 
-Rollback: turn off client/new backend feature flags in a coordinated release; do not delete approved
+Rollback: turn off client/new backend feature flags in a coordinated release; do not delete processed
 readings, provenance, audit, checkpoints, schema or evidence. A legacy backend must not rewrite
-new approval records without a verified round-trip compatibility test.
+new processing records without a verified round-trip compatibility test.
 
 ## Meter-writer security gate — implemented locally, not deployed
 
@@ -104,9 +106,10 @@ also preserves its ETag and Equipment-baseline checks; the plugin does not inspe
 
 The [writer manifest](../../dataverse/access/job-card-meter-writer.json) grants only Job read/write,
 Equipment read and user/role/team reads, with no baseline human role. Read-only live inspection
-found no dedicated role and confirmed production guard `1.0.1.0` with 14 access steps. This is not
-a successful live application-user test. No Entra application, credential, role/grant, secure config,
-schema or production artifact was changed.
+found no dedicated role. The meter contract introduced in `1.0.2.0` is incorporated into the newer
+live assembly, but its secure tuple is not configured. This is not a successful live application-user
+test. No Entra application, credential, role/grant or secure config was changed. The reference
+column was the sole schema change and no business row was changed.
 
 The read-only inspector and Plan-default configuration tool are ready for the separately approved
 rollout. The configuration tool preserves the human map and saves rollback before updating all
@@ -115,7 +118,7 @@ artifact/key recovery and explicit production approvals remain gates. Keep both 
 
 ## Still needs work
 
-- **Production acceptance:** shared-backend deployment, schema, effective roles, server identity,
+- **Production acceptance:** shared-backend deployment, effective roles, server identity,
   versioned rollout and independent-browser tests are not verified. Nothing in this report is live sign-off.
 - **Queue indexing:** native Table continuation fixes reachability, not scan cost or global ordering.
   Exact Job lookup is a server filter, not an index. Other filters/sorts apply to loaded pages.

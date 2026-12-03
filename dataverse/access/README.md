@@ -1,8 +1,22 @@
 # Restricted access guard
 
-**Live in production from 9 October 2026; current live assembly `1.0.27.0`.** The 23 November
-restricted initial-dispatch correction has SHA-256
-`e2af3fe2ab8cf1e138d03ca8e6de4a3a963ebad74533d577a2bc95d3daf7e2d1`.
+## Additive Quote Creator — 2 December 2026
+
+Jessamyn Betham retains `Service Operations - Office Admin` and now also has the additive
+`Service Operations - Quote Creator` Dataverse role. Its 19 organization-depth privileges are
+limited to Quote/Quote Line authoring, required append relationships, Pricing Item read/append-to,
+and read-only Service Pricing package references. The corresponding Entra claim is
+`ServiceOperations.QuoteCreator`. Both roles and assignments were provisioned and independently
+verified; each additive role is assigned only to Jess, and Jess has no broader `Service Operations`
+Dataverse role. Nargiza and other Office Admins remain read-only for Quotes.
+
+Use `scripts/manage-jess-quote-creator-access.ps1` with `Plan`, `Apply`, or `Verify`. The script
+requires the reviewed George operator session, preserves Office Admin, fails on duplicate or
+wrong-depth grants, and verifies that no other user receives the additive role.
+
+**Live in production from 9 October 2026; current live assembly `1.0.30.0`.** The 30 November
+Job-classification/accumulated guard package has SHA-256
+`89816c596512c0468e1a24d791c8bca814eab345fa5707006e3b8d928e7a2234`.
 The signed assembly and 14 synchronous PreOperation restricted-access steps are enabled with exact
 secure Dataverse role IDs, required `Before` images and no filtering attributes. The post-deployment
 read-only check also found all 15 number-invariant steps enabled; this pre-existing rollout state was
@@ -27,10 +41,10 @@ reviewed dispatch field, exact Custom API parent/request/job/recipient/message b
 additional business fields. The assembly-only correction was deployed and independently verified
 on 23 November without changing roles, assignments, schema, APIs, records, steps or feature flags.
 A fresh Nargiza send then queued and delivered successfully. The separate browser status PATCH was
-still rejected as designed, leaving a console `400` and the Job in Staging. Local `1.0.28.0` source
+still rejected as designed, leaving a console `400` and the Job in Staging. Deployed `1.0.30.0` source
 now permits only the exact status child update made by a replay of the retained dispatch API after
 the matching Email Dispatch row reports sent. Direct status writes and unrelated API child fields
-remain denied. Packaging and deployment of this follow-up are pending.
+remain denied. Compatible client deployment and named-user acceptance are pending.
 
 The 21 October source updates align the restricted Job correction allowlist with the approved
 mechanic/supplier selector and safely validate Dataverse-owned update metadata. The guard revalidates
@@ -50,7 +64,7 @@ See [audit A01/A02](../../docs/reviews/2026-10-10-application-audit.md) and
 [release gates](../../RELEASE_READINESS.md). A targeted read-only check on 10 October confirmed
 assembly `1.0.1.0` and 14 access steps; it did not reverify the entire human-access rollout.
 
-## Dedicated Job Card meter writer — local only
+## Dedicated Job Card meter writer — activation pending
 
 Source version `1.0.2.0` adds an optional, all-or-nothing secure tuple:
 `meterrole=<role GUID>;meteruser=<systemuser GUID>;meterapplication=<client GUID>`.
@@ -60,16 +74,18 @@ enabled application status, role, four-field payload and current Job checks must
 Direct Office/Book meter writes remain denied. There is no equipment/status/maintenance grant.
 
 The [writer manifest](job-card-meter-writer.json) specifies the dedicated role and six privileges.
-Live inspection found that role absent. The [rollout checklist](../../docs/job-card-meter-writer-rollout.md)
-owns configuration, acceptance and rollback. Offline tests do not authorize cloud changes or
-prove live effective privileges; both meter feature flags remain off.
+Live inspection found that role absent. The required Job columns are provisioned, including the
+reference column added and verified on 30 November 2026. The
+[rollout checklist](../../docs/job-card-meter-writer-rollout.md) owns application-user/role creation,
+secure configuration, credentials, deployment, acceptance and rollback. Offline tests do not prove
+live effective privileges; both meter feature flags remain off.
 
 ## Implemented
 
 - Distinct frontend FullAccess, ServiceCoordinator, JobCardAdmin (Office Admin),
   JobBookAdmin and an unassigned legacy JobBookOnly compatibility profile.
 - Admin Equipment writes allow fleet, alternate fleet numbers, make, model,
-  serial and Site only. The client requires an exact ETag and reloads the saved
+  serial, Site, WOF/REGO facts and the bounded Servicing Status classification only. The client requires an exact ETag and reloads the saved
   record. Moving Equipment does not rewrite historical Jobs. Dataverse-owned update metadata is
   accepted only when its primary key, direct caller, timestamp and unchanged platform values are
   validated; delegated Equipment updates remain denied.

@@ -19,10 +19,8 @@ import type {
 } from '../types/jobSchedule.types'
 import './JobDrawer.css'
 import { SERVICE_TYPES } from '../../equipment/servicePlans/equipmentServicePlan.types'
-import type { EquipmentServicePlan } from '../../equipment/servicePlans/equipmentServicePlan.types'
+import type { EquipmentServicePlan, ServiceJobType } from '../../equipment/servicePlans/equipmentServicePlan.types'
 import { jobRequiresMaintenance, STANDARD_JOB_TYPE_OPTIONS } from '../types/jobType.types'
-import JobMaintenanceSummary from './JobMaintenanceSummary'
-import { isServiceTypeEnabled } from '../../equipment/servicePlans/maintenanceConfiguration'
 import type { Job } from '../types/job.types'
 
 export type JobCreateInitialValues = {
@@ -35,6 +33,7 @@ export type JobCreateInitialValues = {
     customerId?: string
     contactId?: string
     jobType?: JobType
+    serviceType?: ServiceJobType
     description?: string
 }
 
@@ -64,12 +63,12 @@ type Props = JobRelationshipLookupProps & {
 }
 
 export default function JobCreateDrawer({
-    mechanics, mechanicsLoading, mechanicsError, onRetryMechanics, equipmentList, sites, customers, siteContacts, servicePlans,
+    mechanics, mechanicsLoading, mechanicsError, onRetryMechanics, equipmentList, sites, customers, siteContacts,
     onCreateCustomer, onCreateSite, onCreateContact, onCreateEquipment,
     onCreateJob, onCreated, onCreateScheduleOption, initialValues,
     jobTypeOptions = STANDARD_JOB_TYPE_OPTIONS, closeAfterCreate = true, onClose,
     onSearchEquipment, onSearchCustomers, onLoadCustomerSites, onLoadSiteContacts,
-    onLoadEquipment, onLoadEquipmentServicePlans,
+    onLoadEquipment,
     stagingOnly = false,
 }: Props) {
     const initialCustomer = customers.find((customer) => customer.gr_customerid === initialValues?.customerId)
@@ -85,7 +84,7 @@ export default function JobCreateDrawer({
             customerId: initialValues?.customerId ?? '',
             siteId: initialValues?.siteId ?? '',
             contactId: initialValues?.contactId ?? '',
-            serviceType: SERVICE_TYPES.NONE,
+            serviceType: initialValues?.serviceType ?? SERVICE_TYPES.NONE,
         },
         initialCustomerSearch: initialCustomer?.gr_name ?? '',
         customers,
@@ -120,9 +119,6 @@ export default function JobCreateDrawer({
             }
             const requests: Promise<unknown>[] = []
             if (onLoadEquipment) requests.push(onLoadEquipment(draft.equipmentId, controller.signal))
-            if (jobRequiresMaintenance(draft.jobType) && onLoadEquipmentServicePlans) {
-                requests.push(onLoadEquipmentServicePlans(draft.equipmentId, controller.signal))
-            }
             if (!requests.length) {
                 setEquipmentDependencyStatus('ready')
                 setEquipmentDependencyError('')
@@ -142,7 +138,7 @@ export default function JobCreateDrawer({
             window.clearTimeout(timer)
             controller.abort()
         }
-    }, [draft.equipmentId, draft.jobType, equipmentDependencyAttempt, onLoadEquipment, onLoadEquipmentServicePlans])
+    }, [draft.equipmentId, equipmentDependencyAttempt, onLoadEquipment])
 
     const createJob = async () => {
         if (locationPending || locationSaving || isSaving) return
@@ -157,11 +153,8 @@ export default function JobCreateDrawer({
         const locationError = locationErrors.customer || locationErrors.site || locationErrors.address
         if (locationError) return setSaveError(locationError)
         if (draft.customerId && !draft.siteId) return setSaveError('Select a site for the chosen customer.')
-        const selectedEquipment = equipmentList.find((item) => item.gr_equipmentid === draft.equipmentId)
         if (jobRequiresMaintenance(draft.jobType)) {
-            if (!selectedEquipment) return setSaveError('Select equipment before creating a Service Job.')
             if (draft.serviceType === SERVICE_TYPES.NONE) return setSaveError('Select a service type before creating a Service Job.')
-            if (!isServiceTypeEnabled(selectedEquipment, draft.serviceType)) return setSaveError('The selected Service Type is not active for this Equipment programme.')
         }
 
         let createdJob = false
@@ -267,13 +260,6 @@ export default function JobCreateDrawer({
                     onLoadSiteContacts={onLoadSiteContacts}
                 />
                 <JobCoreFields sectionDivider stagingOnly={stagingOnly} draft={draft} setDraft={setDraft} mechanics={mechanics} mechanicsLoading={mechanicsLoading} mechanicsError={mechanicsError} onRetryMechanics={onRetryMechanics} equipment={equipmentList.find((item) => item.gr_equipmentid === draft.equipmentId)} allowEmptyJobType jobTypeError={jobTypeError} jobTypeOptions={jobTypeOptions} />
-                {jobRequiresMaintenance(draft.jobType) && <JobMaintenanceSummary
-                    equipment={equipmentList.find((item) => item.gr_equipmentid === draft.equipmentId)}
-                    servicePlans={servicePlans.filter((plan) => plan._gr_equipment_value?.toLowerCase() === draft.equipmentId.toLowerCase())}
-                    loadStatus={equipmentDependencyStatus}
-                    loadError={equipmentDependencyError}
-                    onRetry={() => setEquipmentDependencyAttempt((current) => current + 1)}
-                />}
                 {!stagingOnly && <JobScheduleFields
                     draftOptions={scheduleDrafts}
                     onDraftOptionsChange={setScheduleDrafts}

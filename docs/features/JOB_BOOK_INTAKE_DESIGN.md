@@ -1,6 +1,6 @@
 # Job Book Intake safety model
 
-## Scope and current-state correction — 10 October 2026
+## Scope and current-state correction — 30 November 2026
 
 This document preserves the historical Intake safety model and staged unified-workflow design.
 Descriptions below of “local only”, “unregistered”, “not provisioned” or “flag off” belong to those
@@ -12,6 +12,12 @@ Use [Jobs architecture](../architecture/jobs.md) for the current intended lifecy
 [current state](../../CURRENT_STATE.md) for build/deployment evidence, and the
 [application audit](../reviews/2026-10-10-application-audit.md) for known implementation gaps.
 Do not disable current safeguards or provision historical missing items merely to match this plan.
+
+The current registration contract supersedes the historical untyped-basic-Job design below. New
+Job Book entries require Service, Breakdown, Transport, Workshop/Prep or Other; Service additionally
+requires Checkover/A/B/C. The still-deployed legacy client is temporarily tolerated by the optional
+Custom API bridge, but the new client never submits an untyped Job. The dated sample walkthrough and
+implementation sequence remain below only as design history.
 
 ## Historical Intake/managed split
 
@@ -82,6 +88,12 @@ inline machine details, Customer/Site/Contact and the final **Save changes** all
 Cancel discards the draft without changing the saved entry. The old standalone machine dialog
 and two-step inline row editor have been removed. Non-Intake records do not expose this shortcut;
 managed Jobs continue through their existing permission-gated **Open Job** route.
+
+For a managed Job Book Job, **Edit entry** also exposes required Job Type at the top of Job details.
+Only Service, Breakdown, Transport, Workshop/Prep and Other are available. Service displays required
+Checkover/A/B/C beside Job Type; it does not load the maintenance schedule. The narrow correction
+save remains ETag-bound and does not expose status, scheduling, numbering or specialist WOF/Site
+Check classification. Local client and guard source are complete; compatible deployment remains pending.
 
 The shared Equipment selector receives a display-only fallback from the entry's saved Fleet,
 Serial, Make and Model. This restores the selected tile when reopening snapshot-only equipment
@@ -292,8 +304,10 @@ Target screen membership:
 
 Admin and coordinator can use the same simple Job Book creation drawer. Admin can choose the
 **initial technician** and send a numbered Job to that technician. Later reassignment, scheduling,
-Job types, operational status and opting into coordinator management remain coordinator-only.
-Corrections and factual GT/Timecloud ticks retain their existing separate capabilities. Sending
+operational status and opting into coordinator management remain coordinator-only. Job Book creation
+requires a standard Job Type, and the narrow managed-Job correction drawer can correct that type plus
+the Checkover/A/B/C subtype for Service Jobs. WOF and Site Check classification remains in its specialist
+workflow. Corrections and factual GT/Timecloud ticks retain their existing separate capabilities. Sending
 does not automatically make a Job coordinator-managed or mark it entered in another system.
 
 ### Implementation sequence and gates
@@ -460,7 +474,9 @@ Implemented in this mode:
   registration path while Service Coordination retains the standard Job save path.
 - Both creation drawers also use the canonical Equipment/location selector and Job details fields.
   Customer, Site and Contact remain hidden until Equipment is selected or the user explicitly
-  chooses **Equipment not known yet**. Service Coordination adds only Job type and Status controls.
+  chooses **Equipment not known yet**. Both drawers require a standard Job Type and show the compact
+  Checkover/A/B/C subtype beside Service; Service Coordination additionally exposes Status. Neither
+  creation drawer renders the previous current-maintenance-schedule summary.
 - Service Coordination uses managed-work type tabs for Operational, Breakdown, Service, Workshop,
   WOF and All jobs. The former Site Check tab has been removed; generated Site Check work remains
   in its dedicated workflow. Operational uses explicit coordinator membership. The retired

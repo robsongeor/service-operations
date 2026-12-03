@@ -254,6 +254,57 @@ test('final required public submission moves an Allocated Job to Completion Revi
     })
 })
 
+test('all current processed cards complete an eligible Job with server-owned completion evidence', async () => {
+    const jobId = '00000000-0000-4000-8000-000000000001'
+    const technicianId = '00000000-0000-4000-8000-000000000003'
+    const records = [{
+        tokenHash: 'processed-card', technicianId, assignmentId: '', status: 'reviewed',
+        createdOn: '2026-11-30T05:00:00Z',
+    }]
+    const calls = []
+    const fetchImpl = async (url, options = {}) => {
+        calls.push({ url: String(url), options })
+        if (String(url).includes('/gr_jobassignments?')) return Response.json({ value: [] })
+        if (!options.method) return Response.json({
+            gr_jobid: jobId,
+            _gr_mechanic_value: technicianId,
+            gr_status: statusAutomation._test.JOB_STATUS_COMPLETION_REVIEW,
+            '@odata.etag': 'W/"20"',
+        })
+        if (options.method === 'PATCH') return new Response(null, { status: 204 })
+        throw new Error(`Unexpected request ${url}`)
+    }
+
+    const completed = await statusAutomation.completeJobAfterAllRequiredCardsProcessed({
+        jobId,
+        records,
+        dataverseOrigin: 'https://example.crm.dynamics.com',
+        authorization: 'Bearer application-token',
+        completedOn: '2026-11-30T05:05:00Z',
+        fetchImpl,
+    })
+
+    assert.equal(completed, true)
+    const patchCall = calls.find((call) => call.options.method === 'PATCH')
+    assert.equal(patchCall.options.headers.Authorization, 'Bearer application-token')
+    assert.equal(patchCall.options.headers['If-Match'], 'W/"20"')
+    assert.deepEqual(JSON.parse(patchCall.options.body), {
+        gr_status: statusAutomation._test.JOB_STATUS_COMPLETE,
+        gr_completeddate: '2026-11-30T05:05:00Z',
+    })
+})
+
+test('automatic completion requires every latest technician lifecycle to be office-processed', async () => {
+    const common = { technicianId: '00000000-0000-4000-8000-000000000003', assignmentId: '' }
+    assert.equal(statusAutomation._test.allRequiredJobCardsProcessed([
+        { ...common, tokenHash: 'old', status: 'reviewed', createdOn: '2026-11-30T04:00:00Z' },
+        { ...common, tokenHash: 'current', status: 'pendingReview', createdOn: '2026-11-30T05:00:00Z' },
+    ]), false)
+    assert.equal(statusAutomation._test.allRequiredJobCardsProcessed([
+        { ...common, tokenHash: 'current', status: 'reviewed', createdOn: '2026-11-30T05:00:00Z' },
+    ]), true)
+})
+
 test('pending queue is bounded, reports overflow and only reads its saved snapshot', async () => {
     const store = require('../api/services/jobCardStorage').getJobCardStore()
     for (let index = 0; index < 101; index++) await store.create({
@@ -298,6 +349,46 @@ test('review details and photos require office authentication and support explic
     assert.equal(JSON.parse(reviewed.body).officeStatus, 'processedInGreenTree')
     const empty = JSON.parse((await service.handleReviewRequest({ method: 'GET', headers: { authorization: 'Bearer office' }, query: {} })).body)
     assert.equal(empty.items.length, 0)
+})
+
+test('office processing uses the protected status identity rather than the delegated reviewer to complete the Job', async () => {
+    const store = require('../api/services/jobCardStorage').getJobCardStore()
+    const jobId = '00000000-0000-4000-8000-000000000001'
+    const technicianId = '00000000-0000-4000-8000-000000000003'
+    const record = await store.create({
+        ...snapshot({ technicianId }), sourceJobId: jobId, tokenHash: 'server-status-identity',
+        reviewId: '00000000-0000-4000-8000-000000000061', status: 'pendingReview', officeStatus: 'pending',
+        createdOn: '2026-11-30T05:00:00Z', submittedOn: '2026-11-30T05:01:00Z',
+        story: 'Completed', timeEntriesJson: '[]', partsJson: '[]', photosJson: '[]', officeActivitiesJson: '[]',
+    })
+    process.env.DATAVERSE_URL = 'https://example.crm.dynamics.com'
+    process.env.GREENTREE_DATAVERSE_TENANT_ID = 'tenant-id'
+    process.env.GREENTREE_DATAVERSE_CLIENT_ID = 'status-client-id'
+    process.env.GREENTREE_DATAVERSE_CLIENT_SECRET = 'status-client-secret'
+    const patches = []
+    global.fetch = async (url, options = {}) => {
+        if (String(url).includes('login.microsoftonline.com')) return Response.json({ access_token: 'protected-status-token' })
+        if (String(url).includes('/gr_jobassignments?')) return Response.json({ value: [] })
+        if (!options.method) return Response.json({
+            gr_jobid: jobId, _gr_mechanic_value: technicianId,
+            gr_status: statusAutomation._test.JOB_STATUS_COMPLETION_REVIEW,
+            '@odata.etag': 'W/"30"',
+        })
+        if (options.method === 'PATCH') { patches.push(options); return new Response(null, { status: 204 }) }
+        throw new Error(`Unexpected request ${url}`)
+    }
+
+    const response = await service.handleReviewRequest({
+        method: 'POST', headers: { authorization: 'Bearer delegated-office-token' },
+        query: { reviewId: record.reviewId },
+        body: { action: 'completeGreenTreeProcessing', etag: record.etag },
+    })
+
+    assert.equal(response.status, 200)
+    assert.equal(JSON.parse(response.body).operationalStatusWarning, undefined)
+    assert.equal(patches.length, 1)
+    assert.equal(patches[0].headers.Authorization, 'Bearer protected-status-token')
+    assert.notEqual(patches[0].headers.Authorization, 'Bearer delegated-office-token')
 })
 
 test('office review API enforces explicit transitions, immutable evidence and stale ETags', async () => {
@@ -458,13 +549,40 @@ test('hosted processes cannot enable memory storage or bypass office authenticat
     assert.throws(() => require('../api/services/jobCardStorage').getJobCardStore(), /forbidden/)
 })
 
-test('review authorisation rejects a valid office identity outside the reviewer allowlist', async () => {
+test('review authorisation admits only direct or team-derived Full, Coordinator and Office roles', async () => {
     delete process.env.JOB_CARD_LOCAL_DEVELOPMENT
     process.env.DATAVERSE_URL = 'https://example.crm.dynamics.com'
-    process.env.JOB_CARD_REVIEWER_EMAILS = 'georger@liftrucks.co.nz'
+    const identity = { authorization: 'Bearer office', userId: '00000000-0000-4000-8000-000000000020' }
+    const authorise = async (directRoles = [], teamRoles = [], overrides = {}) => {
+        global.fetch = async () => Response.json({
+            fullname: 'Office User',
+            internalemailaddress: 'office@example.com',
+            isdisabled: false,
+            systemuserroles_association: directRoles.map((name) => ({ name })),
+            teammembership_association: teamRoles.length ? [{ teamroles_association: teamRoles.map((name) => ({ name })) }] : [],
+            ...overrides,
+        })
+        return service.test.authorizeReviewer(identity)
+    }
+
+    for (const role of ['System Administrator', 'Service Operations', 'Service Operations - Office Admin']) {
+        assert.equal((await authorise([role]))?.email, 'office@example.com', role)
+    }
+    assert.equal((await authorise([], ['Service Operations - Office Admin']))?.displayName, 'Office User')
+    assert.equal(await authorise(['Service Operations - Job Book Admin']), null)
+    assert.equal(await authorise(['Service Operations - Job Book Admin'], [], { isdisabled: true }), null)
+})
+
+test('review endpoint rejects an authenticated Job Book Admin before returning private evidence', async () => {
+    delete process.env.JOB_CARD_LOCAL_DEVELOPMENT
+    process.env.DATAVERSE_URL = 'https://example.crm.dynamics.com'
     global.fetch = async (url) => String(url).endsWith('/WhoAmI')
         ? Response.json({ UserId: '00000000-0000-4000-8000-000000000020' })
-        : Response.json({ internalemailaddress: 'unapproved@example.com' })
+        : Response.json({
+            internalemailaddress: 'book.admin@example.com',
+            systemuserroles_association: [{ name: 'Service Operations - Job Book Admin' }],
+            teammembership_association: [],
+        })
     assert.equal((await service.handleReviewRequest({ method: 'GET', headers: { 'x-dataverse-authorization': 'Bearer office' }, query: {} })).status, 403)
     assert.equal((await service.handleReviewRequest({ method: 'GET', headers: { 'x-dataverse-authorization': 'Bearer office' }, query: { jobId: '00000000-0000-4000-8000-000000000001' } })).status, 403)
 })

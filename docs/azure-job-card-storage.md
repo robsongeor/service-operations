@@ -49,8 +49,11 @@ APP_PUBLIC_URL                        Authenticated application origin
 ACS_EMAIL_CONNECTION_STRING           Required only for acs mode
 ACS_EMAIL_SENDER                      Verified ACS sender
 JOB_CARD_REVIEW_EMAIL_TO              Comma-separated office recipients
-JOB_CARD_REVIEWER_EMAILS              Delegated reviewer allowlist (fail-closed)
 ```
+
+Reviewer access is not configured by email. After WhoAmI, the backend admits direct or
+team-derived `System Administrator`, `Service Operations`, and `Service Operations - Office Admin`
+role membership and denies every other role.
 
 `JOB_CARD_LOCAL_DEVELOPMENT=true` and `JOB_CARD_STORAGE_MODE=memory` are local-only. Never
 set `JOB_CARD_LOCAL_DEVELOPMENT=true` in Azure. Hosted processes also reject local shortcuts;

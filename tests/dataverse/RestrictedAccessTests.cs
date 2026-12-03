@@ -28,7 +28,39 @@ public static class RestrictedAccessTests
         {
             string r = role;
             Test(r+" corrects managed Job description", () => Change(r, "gr_job", "gr_description", "Corrected"));
+            Test(r+" corrects Job classification", () => {
+                var before=Row("gr_job"); before["gr_jobtype"]=new OptionSetValue(122830000); before["gr_servicetype"]=new OptionSetValue(122830003);
+                var target=Row("gr_job"); target["gr_jobtype"]=new OptionSetValue(122830001); target["gr_servicetype"]=new OptionSetValue(122830000);
+                RestrictedWritePolicy.Validate(r,"Update",target,before);
+            });
+            Test(r+" corrects Service subtype", () => {
+                var before=Row("gr_job"); before["gr_jobtype"]=new OptionSetValue(122830001); before["gr_servicetype"]=new OptionSetValue(122830000);
+                var target=Row("gr_job"); target["gr_servicetype"]=new OptionSetValue(122830001);
+                RestrictedWritePolicy.Validate(r,"Update",target,before);
+            });
+            Test(r+" rejects specialist Job classification", () => {
+                foreach(var value in new[]{122830003,122830004}) { var target=Row("gr_job"); target["gr_jobtype"]=new OptionSetValue(value); Denied(()=>RestrictedWritePolicy.Validate(r,"Update",target,Row("gr_job"))); }
+            });
+            Test(r+" requires a Service subtype", () => {
+                var target=Row("gr_job"); target["gr_jobtype"]=new OptionSetValue(122830001); target["gr_servicetype"]=new OptionSetValue(122830003);
+                Denied(()=>RestrictedWritePolicy.Validate(r,"Update",target,Row("gr_job")));
+            });
+            Test(r+" rejects a subtype on non-Service work", () => {
+                var target=Row("gr_job"); target["gr_jobtype"]=new OptionSetValue(122830000); target["gr_servicetype"]=new OptionSetValue(122830000);
+                Denied(()=>RestrictedWritePolicy.Validate(r,"Update",target,Row("gr_job")));
+            });
             Test(r+" edits Equipment details", () => Change(r, "gr_equipment", "gr_serial", "Corrected serial"));
+            Test(r+" classifies Equipment servicing participation", () => Change(r, "gr_equipment", "gr_servicingstatus", new OptionSetValue(122830001)));
+            Test(r+" rejects an unknown Equipment servicing status", () => Denied(() => Change(r, "gr_equipment", "gr_servicingstatus", new OptionSetValue(9))));
+            Test(r+" edits Equipment WOF and REGO compliance", () => {
+                var target=Row("gr_equipment");
+                target["gr_registrationnumber"]="ABC123";
+                target["gr_compliancestatus"]=new OptionSetValue(122830000);
+                target["gr_wofrequired"]=true;
+                target["gr_currentwofexpiry"]=new DateTime(2027,6,30);
+                target["gr_regoexpiry"]=new DateTime(2027,7,31);
+                RestrictedWritePolicy.Validate(r,"Update",target,Row("gr_equipment"));
+            });
             Test(r+" moves Equipment", () => Change(r, "gr_equipment", "gr_site", new EntityReference("gr_site", Id)));
             Test(r+" moves Equipment with validated Dataverse update metadata", () => {
                 var target=Row("gr_equipment"); target["gr_site"]=new EntityReference("gr_site",Id);
@@ -124,7 +156,7 @@ public static class RestrictedAccessTests
                 var mechanic=new Entity("gr_mechanic",OtherId); mechanic["statecode"]=new OptionSetValue(0); mechanic["gr_jobassignmentenabled"]=true;
                 Denied(() => RestrictedWritePolicy.ValidateJobAssignment(target,before,mechanic));
             });
-            foreach (string field in new[] { "gr_status", "gr_jobtype", "gr_jobnumber", "gr_coordinatormanaged", "gr_techniciansubmissionstory" })
+            foreach (string field in new[] { "gr_status", "gr_jobnumber", "gr_coordinatormanaged", "gr_techniciansubmissionstory" })
             {
                 string f=field; Test(r+" rejects Job field "+f, () => Denied(() => Change(r,"gr_job",f,"tampered")));
             }
@@ -139,7 +171,7 @@ public static class RestrictedAccessTests
             {
                 var f=field; Test(r+" denies direct meter approval field "+f.Key, () => Denied(() => Change(r,"gr_job",f.Key,f.Value)));
             }
-            foreach (string field in new[] { "gr_currenthourmeter", "gr_maintenanceprofile", "statecode", "gr_ownershiptype" })
+            foreach (string field in new[] { "gr_currenthourmeter", "gr_maintenanceprofile", "gr_lastwofcompleted", "statecode", "gr_ownershiptype" })
             {
                 string f=field; Test(r+" rejects Equipment field "+f, () => Denied(() => Change(r,"gr_equipment",f,1)));
             }
@@ -196,8 +228,16 @@ public static class RestrictedAccessTests
             var job = Row("gr_job"); job["gr_description"]="Repair mast"; job["gr_ordernumber"]="PO-1";
             job["gr_site"]=new EntityReference("gr_site",OtherId); job["gr_status"]=new OptionSetValue(122830001); job["gr_coordinatormanaged"]=false; job["gr_operatingbranch"]=new OptionSetValue(122830000);
             if (!RestrictedAccessPlugin.IsRegistrationChild(create, job)) throw new Exception("Exact registration Job create was not accepted");
+            inputs["JobType"] = 0; inputs["ServiceType"] = 0;
+            parent = Context("gr_RegisterJobBookJob", inputs, null, 30);
+            create = Context("Create", new ParameterCollection(), parent, 20);
+            if (!RestrictedAccessPlugin.IsRegistrationChild(create, job)) throw new Exception("Legacy optional Choice binder defaults were not accepted");
+            inputs.Remove("JobType"); inputs.Remove("ServiceType");
+            parent = Context("gr_RegisterJobBookJob", inputs, null, 30);
+            create = Context("Create", new ParameterCollection(), parent, 20);
             foreach(var field in new[]{"gr_gtentered","gr_officeattentionrequired","gr_registrationvoid","gr_techniciansubmissionfurtherworkrequired","gr_techniciansubmissionsafetyissueidentified","gr_techniciansubmissiontokenused","gr_timecloudentered"}) job[field]=false;
-            foreach(var field in new[]{"gr_currentofficeaction","gr_jobcardstatus","gr_servicetype"}) job[field]=new OptionSetValue(1);
+            foreach(var field in new[]{"gr_currentofficeaction","gr_jobcardstatus"}) job[field]=new OptionSetValue(1);
+            job["gr_servicetype"]=new OptionSetValue(122830003);
             job["gr_jobid"]=Id; job["createdon"]=new DateTime(2026,10,15); job["ownerid"]=new EntityReference("systemuser",Id); job["statecode"]=new OptionSetValue(0); job["statuscode"]=new OptionSetValue(1);
             if (!RestrictedAccessPlugin.IsRegistrationChild(create, job)) throw new Exception("Platform-enriched registration Job create was not accepted");
             inputs["MechanicId"] = Id;

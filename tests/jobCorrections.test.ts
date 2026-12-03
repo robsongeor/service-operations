@@ -3,6 +3,8 @@ import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { buildJobCorrectionsPatch, fetchJobForCorrection, saveJobCorrections, JobCorrectionConflictError, JobCorrectionRefreshError, type CorrectableJob, type JobCorrectionsInput } from '../src/alpha/jobs/services/jobCorrectionsApi.ts'
 import { APPLICATION_ROLES, resolveApplicationAccess } from '../src/auth/applicationAccess.ts'
+import { JOB_TYPES } from '../src/alpha/jobs/types/jobType.types.ts'
+import { SERVICE_TYPES } from '../src/alpha/equipment/servicePlans/equipmentServicePlan.types.ts'
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const job: CorrectableJob = {
@@ -14,7 +16,7 @@ const job: CorrectableJob = {
     gr_Equipment: { gr_equipmentid: id(5), gr_fleet: 'F1', gr_make: 'Make', gr_model: 'Model', gr_serial: 'S1' },
     gr_techniciansubmissionstory: 'Immutable evidence', gr_completeddate: '2026-10-02',
 }
-const input: JobCorrectionsInput = { description: 'Corrected', orderNumber: 'PO1', customerId: id(3), siteId: id(2), contactId: id(4), equipmentId: id(5), mechanicId: '' }
+const input: JobCorrectionsInput = { description: 'Corrected', orderNumber: 'PO1', jobType: JOB_TYPES.BREAKDOWN, serviceType: SERVICE_TYPES.NONE, customerId: id(3), siteId: id(2), contactId: id(4), equipmentId: id(5), mechanicId: '' }
 const originalFetch = globalThis.fetch
 test.afterEach(() => { globalThis.fetch = originalFetch })
 const json = (body: unknown, status = 200) => Response.json(body, { status })
@@ -55,7 +57,27 @@ test('external supplier corrections are separate from and exclusive with Staff',
     assert.throws(() => buildJobCorrectionsPatch(job, { ...input, externalSupplierDetails: 'x'.repeat(1001) }), /1,000/)
 })
 
-for (const field of ['jobNumber', 'jobType', 'status', 'serviceType', 'hourMeter', 'currentOfficeAction', 'gr_gtentered', 'gr_techniciansubmissionstory', 'address']) {
+test('Job Book classification corrections enforce standard types and Service subtypes', () => {
+    assert.deepEqual(buildJobCorrectionsPatch(job, { ...input, description: 'Original', jobType: JOB_TYPES.SERVICE, serviceType: SERVICE_TYPES.A }), {
+        gr_jobtype: JOB_TYPES.SERVICE,
+        gr_servicetype: SERVICE_TYPES.A,
+    })
+    const serviceJob = { ...job, gr_jobtype: JOB_TYPES.SERVICE, gr_servicetype: SERVICE_TYPES.A }
+    assert.deepEqual(buildJobCorrectionsPatch(serviceJob, { ...input, description: 'Original', jobType: JOB_TYPES.SERVICE, serviceType: SERVICE_TYPES.B }), {
+        gr_servicetype: SERVICE_TYPES.B,
+    })
+    assert.throws(() => buildJobCorrectionsPatch(job, { ...input, jobType: JOB_TYPES.SERVICE, serviceType: SERVICE_TYPES.NONE }), /Checkover, A, B or C/)
+    assert.throws(() => buildJobCorrectionsPatch(job, { ...input, serviceType: SERVICE_TYPES.A }), /only be set on a Service Job/)
+    assert.throws(() => buildJobCorrectionsPatch(job, { ...input, jobType: JOB_TYPES.WOF }), /supported Job Book job type/)
+    assert.throws(() => buildJobCorrectionsPatch(job, { ...input, jobType: JOB_TYPES.SITE_CHECK }), /supported Job Book job type/)
+
+    const staleBreakdown = { ...job, gr_jobtype: JOB_TYPES.BREAKDOWN, gr_servicetype: SERVICE_TYPES.A }
+    assert.deepEqual(buildJobCorrectionsPatch(staleBreakdown, { ...input, description: 'Original', serviceType: SERVICE_TYPES.NONE }), {
+        gr_servicetype: SERVICE_TYPES.NONE,
+    })
+})
+
+for (const field of ['jobNumber', 'status', 'hourMeter', 'currentOfficeAction', 'gr_gtentered', 'gr_techniciansubmissionstory', 'address']) {
     test(`rejects unexpected correction field: ${field}`, () => {
         assert.throws(() => buildJobCorrectionsPatch(job, { ...input, [field]: 'tampered' }), /Only recorded Job details/)
     })
@@ -181,6 +203,7 @@ test('restricted host keeps five routes and projects only correction fields into
     assert.match(hook, /invalidateJobsCache\(token\)/)
     assert.match(hook, /setReloadReason\(error.message\)/)
     const projection = hook.split('saveJobCorrections(token, job, {')[1].split('})')[0]
-    assert.doesNotMatch(projection, /\.\.\.input|status:|jobType:|jobNumber:/)
+    assert.doesNotMatch(projection, /\.\.\.input|status:|jobNumber:/)
+    assert.match(projection, /jobType: input\.jobType,\s*serviceType: jobRequiresMaintenance\(input\.jobType\) \? input\.serviceType : SERVICE_TYPES\.NONE/)
     assert.match(projection, /mechanicId:/)
 })

@@ -104,7 +104,7 @@ async function authenticateOwner(request, fetchImpl) {
     const authorization = bearer(request)
     if (!authorization) return { error: jsonResponse(401, { code: 'authentication-required', error: 'Authentication is required.' }, { 'WWW-Authenticate': 'Bearer' }) }
     const origin = dataverseOrigin()
-    if (!origin) return { error: jsonResponse(500, { code: 'configuration', error: 'Workshop Assistant authentication is not configured.' }) }
+    if (!origin) return { error: jsonResponse(500, { code: 'configuration', error: 'Private Service Operations authentication is not configured.' }) }
     let identityResponse
     try {
         identityResponse = await fetchImpl(`${origin}/api/data/v9.2/WhoAmI`, {
@@ -124,13 +124,13 @@ async function authenticateOwner(request, fetchImpl) {
             headers: { Authorization: authorization, Accept: 'application/json' }, redirect: 'error',
         })
     } catch { return { error: jsonResponse(503, { code: 'identity-unavailable', error: 'Your Service Operations identity could not be checked.' }) } }
-    if (!userResponse.ok) return { error: jsonResponse(403, { code: 'not-authorized', error: 'The Workshop Assistant is not available to this account.' }) }
+    if (!userResponse.ok) return { error: jsonResponse(403, { code: 'not-authorized', error: 'This private Service Operations feature is not available to this account.' }) }
     const user = await readJson(userResponse)
-    if (String(user?.systemuserid || '').toLowerCase() !== userId) return { error: jsonResponse(403, { code: 'not-authorized', error: 'The Workshop Assistant is not available to this account.' }) }
+    if (String(user?.systemuserid || '').toLowerCase() !== userId) return { error: jsonResponse(403, { code: 'not-authorized', error: 'This private Service Operations feature is not available to this account.' }) }
     const emails = [user?.internalemailaddress, user?.domainname]
         .filter((value) => typeof value === 'string')
         .map((value) => value.trim().toLowerCase())
-    if (!emails.includes(OWNER_EMAIL)) return { error: jsonResponse(403, { code: 'not-authorized', error: 'The Workshop Assistant is not available to this account.' }) }
+    if (!emails.includes(OWNER_EMAIL)) return { error: jsonResponse(403, { code: 'not-authorized', error: 'This private Service Operations feature is not available to this account.' }) }
     return { authorization, origin, userId, displayName: String(user.fullname || OWNER_EMAIL).trim().slice(0, 200) }
 }
 
@@ -202,6 +202,7 @@ async function handleWorkshopAssistant(request, fetchImpl = fetch) {
 module.exports = {
     handleWorkshopAssistant,
     jsonResponse,
+    authenticateOwner,
     _test: {
         OWNER_EMAIL,
         TOOLS,

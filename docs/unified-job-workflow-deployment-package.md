@@ -5,6 +5,60 @@ verified `1.0.24.0` package on 21 October. V2/V3 build unified registration/work
 workflow steps are enabled. Historical status reconciliation, other regional cutovers and optional
 Job Card progress/meter features retain independent gates.
 
+## WOF/REGO restricted Equipment access — 1 December 2026
+
+- Signed `ServiceOperations.UnifiedJobWorkflow` `1.0.32.0`, public-key token
+  `0edea2881bb8578c`, SHA-256
+  `a13ba6b33dbf56e2b2047fea55ca7b70ad7179c3cc16253b335a3a58bdcf483e`, adds only
+  registration number, compliance status, WOF-required, current WOF expiry and REGO expiry to the
+  existing Office Admin / Job Book Admin Equipment update allowlist.
+- Last-WOF-completed evidence, maintenance plans/baselines, meters, ownership, state and deletion
+  remain denied. All 249 restricted-access tests and the signed four-type build pass.
+- Package: `.tmp/unified-job-workflow-1.0.32-wof-rego-access`.
+- Deployed through scoped `UpdateAssembly` only. Independent read-only verification matched the
+  exact binary, 35 enabled registrations, one shared secure configuration, Jess and Nargiza as the
+  two enabled direct Office Admin users, no Office Admin team assignment, and tracing Off. No
+  metadata, roles, assignments, registrations, application, feature flags or business records changed.
+
+## Legacy optional-integer compatibility repair — 1 December 2026
+
+- V2 Live `5cbb7c2` and V3 Dev `b7d70fc` were inspected from their deployed public artifacts. Both
+  omit `JobType` and `ServiceType` because their Job Book forms predate the new required selector.
+- A read-only Dataverse audit verified both request parameters are optional and ruled out the
+  reported FN1523 Equipment, Wiri Site, Big Tuff Pallets Customer and Shalvin technician as the
+  validation failure.
+- Signed `ServiceOperations.UnifiedJobWorkflow` `1.0.31.0`, public-key token
+  `0edea2881bb8578c`, SHA-256
+  `e1a9fe24d281869b538112ebab73bf9336e9f09b128c7c3e5524fe2906e87631`, normalizes only the invalid
+  zero binder default to an omitted optional classification. Valid non-zero classification and
+  Service subtype checks remain unchanged.
+- All 55 registration tests, 245 restricted-access tests and the signed four-type assembly build
+  pass. The package is staged locally at `.tmp/unified-job-workflow-1.0.31-outage`.
+- With explicit owner approval, deployed through scoped `UpdateAssembly` only. Independent
+  read-only verification matched the live version, token and SHA-256; 29 enabled guards plus six
+  enabled API-operation registrations; one shared secure configuration; both optional integer
+  request parameters; two Office Admin and seven Job Book Admin assignments; and tracing Off. No
+  Custom API metadata, schema, roles, assignments, steps, application, feature flags or business
+  records changed.
+
+## Job classification API update — 30 November 2026
+
+- Deployed signed `ServiceOperations.UnifiedJobWorkflow` `1.0.30.0`, public-key token
+  `0edea2881bb8578c`, SHA-256
+  `89816c596512c0468e1a24d791c8bca814eab345fa5707006e3b8d928e7a2234`.
+- Added temporarily optional integer `JobType` and optional integer `ServiceType` request properties
+  to the existing `gr_RegisterJobBookJob` Custom API. The new client requires Job Type; the API
+  bridge permits omission only for the still-deployed legacy client. Both the registration plug-in
+  and restricted child guard validate supplied ordinary types and require Checkover/A/B/C for
+  Service.
+- Used scoped `UpdateAssemblyAndApis`. Verification preserved secure configuration, all 29 enabled
+  workflow steps, two Office Admin assignments and seven Job Book Admin assignments. No role,
+  assignment, business row, seed, migration, application deployment or feature flag changed.
+- Dataverse treats request-parameter optionality as immutable. With explicit owner approval, only
+  the exact `JobType` request-parameter row was deleted and immediately recreated as optional; the
+  parent API and every other child remained intact. Final verification passed.
+- Package: `%LOCALAPPDATA%\ServiceOperations\Packages\ServiceOperations.UnifiedJobWorkflow-1.0.30-20261130-job-classification-bridge-r1`.
+
 ## Office Admin initial-dispatch correction — 23 November 2026
 
 - Deployed and verified signed `ServiceOperations.UnifiedJobWorkflow` `1.0.27.0`, public-key token
@@ -166,7 +220,7 @@ Office Admin replacement verification. On 20 October 2026 the owner briefly retu
 Book Admin. The replacement was verified before Coordinator was removed in Entra and Dataverse and
 the Auckland home branch and unrelated roles were preserved. The owner then selected Service
 Coordinator as Pubudu's final profile; it was verified in Entra and Dataverse, Job Book Admin was
-removed, and the shared backend reviewer allowlist includes Pubudu as a Coordinator. The
+removed, and Pubudu's Service Operations role admits him as a Coordinator reviewer. The
 cutover requires a fresh assignment export, one workflow role at a time, preservation of
 unrelated platform roles and explicit approval. Pubudu performs the account sign-in and MFA; no
 credential is collected.
@@ -179,8 +233,8 @@ restricted-profile roster. Bruce, Andy and Pubudu are the three Service Coordina
 
 The secure plugin configuration requires the exact business-unit Dataverse role IDs for Full,
 Coordinator, Office and Book profiles. Any overlapping direct/team grant that restores a denied
-capability is a stop condition. The separate Job Card reviewer allowlist must be reconciled for Full,
-Coordinator and Office only.
+capability is a stop condition. The Job Card backend must admit only Full, Coordinator and Office
+roles, checking both direct and team-derived membership.
 
 ## Rollback
 

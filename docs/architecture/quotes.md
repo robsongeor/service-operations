@@ -140,6 +140,10 @@ This is current office-only commercial context, not an immutable technician subm
 
 ## Important Business Rules
 
+- Full Access and Service Coordinator can author Quotes. Office Admin can read Quotes; an Office
+  Admin with the additive `ServiceOperations.QuoteCreator` claim and matching Dataverse Quote
+  Creator role can create, edit and delete them. The additive role does not expose Pricing or
+  Service Pricing administration.
 - A Job may be linked to a Quote but does not require one.
 - Quote linkage must not alter Job Status.
 - Related Quotes are supporting invoice-review context only; status and price differences do not
@@ -157,6 +161,12 @@ This is current office-only commercial context, not an immutable technician subm
 - Pricing Items provide defaults only. Operators can activate/deactivate them or permanently delete
   one after explicit confirmation. Existing Quote Line snapshots retain copied values; Dataverse
   relationship or permission errors block deletion and remain visible to the operator.
+- Service Pricing is a separate full-page editor. It uses Pricing Items as live component rates,
+  while a customer Quote receives one packaged Service line as a historical snapshot. The Quote must
+  not expose internal labour hours, component prices, or package discount calculations.
+- **Add packaged service** in the canonical Quote editor loads a family and level, previews the
+  customer wording and current package price, and inserts one normal editable Quote Line. It stores
+  no Service Family/Level relationship, so later master-data changes cannot alter that Quote.
 
 ## Extension Points
 
@@ -178,6 +188,8 @@ abortable remote search while preserving existing direct Quote selections and Jo
 - [`../../src/alpha/quotes/QuoteEditorOverlayProvider.tsx`](../../src/alpha/quotes/QuoteEditorOverlayProvider.tsx)
 - [`../../src/alpha/quotes/services/quotesApi.ts`](../../src/alpha/quotes/services/quotesApi.ts)
 - [`../../src/alpha/quotes/services/pricingApi.ts`](../../src/alpha/quotes/services/pricingApi.ts)
+- [`../../src/alpha/service-pricing/ServicePricingScreen.tsx`](../../src/alpha/service-pricing/ServicePricingScreen.tsx)
+- [Service Pricing architecture](service-pricing.md)
 - [Quotes Dataverse schema](../quotes-dataverse-schema.md)
 - [Jobs](jobs.md)
 - [Dataverse](dataverse.md)

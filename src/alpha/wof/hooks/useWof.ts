@@ -23,7 +23,7 @@ import { JOB_STATUSES } from '../../jobs/types/jobStatus.types'
 import { JOB_TYPES } from '../../jobs/types/jobType.types'
 import { SERVICE_TYPES } from '../../equipment/servicePlans/equipmentServicePlan.types'
 import type { CreateWofInput, ServiceProvider, TechnicianQualification, UpdateWofInput, WofInspection } from '../types/wof.types'
-import { createWof as createWofApi, createWofJobFromJobDrawer, deleteWofInspection, fetchTechnicianQualifications, fetchWofInspection, fetchWofInspections, fetchWofProviders, updateWof as updateWofApi } from '../services/wofApi'
+import { addWofJobToServiceCoordination as addWofJobToServiceCoordinationApi, createWof as createWofApi, createWofJobFromJobDrawer, deleteWofInspection, fetchTechnicianQualifications, fetchWofInspection, fetchWofInspections, fetchWofProviders, markWofJobAssociationIncorrect as markWofJobAssociationIncorrectApi, updateWof as updateWofApi } from '../services/wofApi'
 import { getWofDeletionBlockReason } from '../utils/wofRules'
 import { acquireDataverseAccessToken } from '../../../auth/dataverseAuthentication'
 import { fetchMechanics as fetchStaffDirectory } from '../../mechanics/services/mechanicsApi'
@@ -35,6 +35,8 @@ import {
     WOF_INSPECTIONS_QUERY_KEY,
     wofScheduleOptionsQueryKey,
 } from '../../shared/data/operationalCollectionKeys'
+import { SERVICE_COORDINATION_BRANCH_ENABLED } from '../../jobs/domain/serviceCoordinationConfig'
+import { fetchServiceCoordinationContext } from '../../jobs/services/serviceCoordinationApi'
 
 const EMPTY_WOF_INSPECTIONS: WofInspection[] = []
 const EMPTY_WOF_SCHEDULE_OPTIONS: Awaited<ReturnType<typeof fetchJobScheduleOptionsForJobs>> = []
@@ -57,6 +59,19 @@ function equipmentRelationships(rows: Equipment[]) {
         if (site?.gr_siteid) sites.set(site.gr_siteid.toLowerCase(), { ...site, gr_address: site.gr_address ?? '' })
     })
     return { customers: [...customers.values()], sites: [...sites.values()] }
+}
+
+async function serviceCoordinationFields(accessToken: string) {
+    const context = SERVICE_COORDINATION_BRANCH_ENABLED
+        ? await fetchServiceCoordinationContext(accessToken)
+        : null
+    if (SERVICE_COORDINATION_BRANCH_ENABLED && !context?.branch) {
+        throw new Error('Your Service Coordination branch could not be determined. No changes were made.')
+    }
+    return {
+        coordinatorManaged: true,
+        ...(context?.branch ? { operatingBranch: context.branch.value } : {}),
+    }
 }
 
 export function useWof() {
@@ -245,6 +260,7 @@ export function useWof() {
 
     const createWof = async (input: CreateWofInput) => {
         const accessToken = await token()
+        const coordination = await serviceCoordinationFields(accessToken)
         await createWofApi(accessToken, input, {
             jobNumber: '', orderNumber: '', description: input.description.trim(),
             jobType: JOB_TYPES.WOF, status: JOB_STATUSES.UNALLOCATED,
@@ -252,14 +268,31 @@ export function useWof() {
             mechanicId: input.assignmentMode === 'internal' ? input.internalInspectorId : undefined,
             siteId: input.equipment.gr_Site?.gr_siteid,
             serviceType: SERVICE_TYPES.NONE,
+            ...coordination,
         })
         await refreshWorkflowData()
     }
 
     const createWofJob = async (equipmentRecord: typeof equipment[number], job: JobSaveInput) => {
-        const jobId = await createWofJobFromJobDrawer(await token(), equipmentRecord, job)
+        const accessToken = await token()
+        const jobId = await createWofJobFromJobDrawer(accessToken, equipmentRecord, {
+            ...job,
+            ...await serviceCoordinationFields(accessToken),
+        })
         await refreshWorkflowData()
         return jobId
+    }
+
+    const markWofJobAssociationIncorrect = async (inspectionId: string, jobId: string) => {
+        await markWofJobAssociationIncorrectApi(await token(), inspectionId, jobId)
+        await refreshWorkflowData()
+    }
+
+    const addWofJobToServiceCoordination = async (inspectionId: string, jobId: string) => {
+        const accessToken = await token()
+        const coordination = await serviceCoordinationFields(accessToken)
+        await addWofJobToServiceCoordinationApi(accessToken, inspectionId, jobId, coordination.operatingBranch)
+        await refreshWorkflowData()
     }
 
     const createWofScheduleOption = async (input: Parameters<typeof createJobScheduleOption>[1]) => {
@@ -417,7 +450,7 @@ export function useWof() {
         loadWofEditorSupport, loadWofJobCreationSupport,
         searchEquipmentForEditor, searchCustomersForEditor, loadCustomerSitesForEditor,
         loadSiteContactsForEditor, loadEquipmentForEditor,
-        createWof, createWofJob, createWofScheduleOption, updateWof, deleteWof, createCustomer,
+        createWof, createWofJob, markWofJobAssociationIncorrect, addWofJobToServiceCoordination, createWofScheduleOption, updateWof, deleteWof, createCustomer,
         createSite, createContact, createJobEquipment, createEquipment, updateEquipment,
         saveEquipmentMaintenanceHistory, deleteEquipment, clearEquipmentSaveError: () => setEquipmentSaveError(''),
     }

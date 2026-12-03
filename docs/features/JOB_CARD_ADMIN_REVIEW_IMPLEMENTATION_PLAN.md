@@ -4,7 +4,12 @@
 > [Technician Job Card Submission Architecture](../architecture/technician-job-submission.md) for
 > current behavior and [the 10 October implementation report](../reviews/2026-10-10-job-card-implementation.md)
 > for local-only recovery/meter work and activation gates. Checked items below are implementation
-> evidence, not proof that the shared backend, feature flags or named-user acceptance are live.
+> evidence, not proof that the shared backend, feature flags or real-role acceptance are live.
+
+> **30 November authorization update:** the separate reviewer email list described in historical
+> phases below has been retired in local source. Current server admission uses direct or team-derived
+> Dataverse membership in `System Administrator`, `Service Operations`, or `Service Operations -
+> Office Admin`, matching Full Access, Service Coordinator, and Office Admin / Job Card Admin.
 
 ## Planning status
 
@@ -31,7 +36,7 @@ gaps. Its fixes are pending; the historical implemented phases below do not clea
 Historical implementation baseline (2 October): Phases 1–3 were locally implemented.
 Later access/rollout records document role assignments, reviewer configuration and plugin deployment;
 the earlier blanket “nothing provisioned/deployed” statement is obsolete. Phase completion is still
-not proof of named-user acceptance. Use the [current access plan](JOB_BOOK_ACCESS_PLAN.md) and
+not proof of real-role acceptance. Use the [current access plan](JOB_BOOK_ACCESS_PLAN.md) and
 [release gates](../../RELEASE_READINESS.md). The 10 October audit found restricted correction and
 post-delivery status writes that conflict with the server guard.
 
@@ -329,17 +334,10 @@ Three independent controls are required:
 
 1. **Entra application role** controls the management routes and presentation.
 2. **Dedicated Dataverse security role** authoritatively restricts operational data.
-3. **`JOB_CARD_REVIEWER_EMAILS`** authorises the separate Azure Job Card API and private photos.
-
-The intended reviewer allowlist is normalized and includes:
-
-```text
-nargiza@liftrucks.co.nz,jessamynb@liftrucks.co.nz
-```
-
-Preserve any existing authorised reviewer, including George, unless the product owner separately
-approves removal. Being listed in the Staff directory does not itself grant application, Dataverse,
-or Azure-review access.
+3. **Server-verified Dataverse role membership** authorises the separate Azure Job Card API and
+   private photos. Direct and team-derived roles are both evaluated. The admitted roles are `System
+   Administrator`, `Service Operations`, and `Service Operations - Office Admin`; every other role
+   fails closed. Being listed in Staff or knowing a Job Card URL grants nothing.
 
 The proposed `Service Operations - Job Card Admin` Dataverse role grants only the table privileges
 needed to:
@@ -388,8 +386,8 @@ when an old client submits it with a current ETag and a reason.
 
 Every mutation requires the current ETag. The server:
 
-1. validates the delegated token and the configured reviewer allowlist;
-2. reads the authoritative Dataverse user identity;
+1. validates the delegated token and reads the authoritative Dataverse user identity;
+2. verifies direct or team-derived membership in one approved reviewer role;
 3. validates the current-to-next state transition, note/reference requirements, and lengths;
 4. copies the existing record and changes only allowlisted office fields plus the lifecycle status;
 5. appends the server-authored activity;
@@ -453,7 +451,7 @@ mutation path outside Job Card review and permitted Job Book Intake work.
 - Create the Entra `ServiceOperations.JobCardAdmin` app role if absent.
 - Verify Nargiza and Jess resolve to the intended tenant users; do not rely only on display names or
   Staff rows.
-- Prepare, but do not yet apply, the merged reviewer allowlist and access-control settings.
+- Prepare, but do not yet deploy, the role-aligned reviewer authorization and access-control settings.
 
 Exit: the unassigned roles and intended configuration are reviewable, and no user or production
 setting has changed without explicit approval.
@@ -461,7 +459,7 @@ setting has changed without explicit approval.
 ### Phase 5 — Assignment, pilot, and rollout
 
 - With approval, assign both named users the Entra and Dataverse roles and apply the merged server
-  reviewer allowlist.
+  reviewer role admission.
 - Deploy the tested application/API changes through the normal release process.
 - Run a target-user smoke with Nargiza first, then Jess, using clearly identified test or approved
   low-risk Job Cards.
@@ -522,7 +520,7 @@ cleanup policy.
 ## Definition of done
 
 The feature is complete only when the code, server workflow, restricted application role,
-least-privilege Dataverse role, reviewer allowlist, named-user assignments, target-user access
+least-privilege Dataverse role, server-side reviewer role admission, named-user assignments, target-user access
 smokes, five-card GreenTree reconciliation, accessibility checks, deployment evidence, and rollback
 record are all complete. Local implementation alone is not the digital Job Card operational
 cutover.

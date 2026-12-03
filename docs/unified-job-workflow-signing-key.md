@@ -1,13 +1,13 @@
 # Unified Job workflow — signing-key custody
 
-Status: primary local key used for the production `1.0.27.0` deployment on 23 November 2026; recovery
+Status: primary local key used for the production `1.0.32.0` deployment on 1 December 2026; recovery
 backup remains required.
 
-Production remains `1.0.27.0` for the Office Admin Email Dispatch Create-enrichment correction. The
+Production is `1.0.32.0` for the Job classification API and accumulated guard corrections. The
 live package has SHA-256
-`e2af3fe2ab8cf1e138d03ca8e6de4a3a963ebad74533d577a2bc95d3daf7e2d1`.
-Local source declares `1.0.28.0` for the pending evidence-bound confirmed-delivery status replay; no
-signed `1.0.28.0` package has been produced or deployed.
+`a13ba6b33dbf56e2b2047fea55ca7b70ad7179c3cc16253b335a3a58bdcf483e`.
+Local source now declares `1.0.33.0` for the pending narrow Job Book classification-correction
+allowlist; no signed `1.0.33.0` package has been produced or deployed.
 
 ## Current custody record
 
@@ -16,10 +16,10 @@ signed `1.0.28.0` package has been produced or deployed.
 - Access: George's Windows account and `SYSTEM`, Full Control, inheritance disabled.
 - Generation: 2,048-bit Microsoft Strong Cryptographic Provider signature key, created locally with
   `scripts/new-unified-job-workflow-signing-key.ps1`.
-- Assembly identity: `ServiceOperations.UnifiedJobWorkflow`, version `1.0.27.0`, public key token
+- Assembly identity: `ServiceOperations.UnifiedJobWorkflow`, version `1.0.32.0`, public key token
   `0edea2881bb8578c`.
-- Deployed package: `%LOCALAPPDATA%\ServiceOperations\Packages\ServiceOperations.UnifiedJobWorkflow-1.0.27-20261123-office-dispatch-enrichment-r1`.
-- Assembly SHA-256: `e2af3fe2ab8cf1e138d03ca8e6de4a3a963ebad74533d577a2bc95d3daf7e2d1`.
+- Deployed package: `.tmp/unified-job-workflow-1.0.32-wof-rego-access` (local reviewed release artifact).
+- Assembly SHA-256: `a13ba6b33dbf56e2b2047fea55ca7b70ad7179c3cc16253b335a3a58bdcf483e`.
 - All earlier packages are superseded for the active assembly.
 - Deployment performed: 14 restricted-access and 15 number-invariant steps live; all 29 verified.
 - Open custody gate: nominate a backup owner, create protected recovery storage and prove recovery with
@@ -61,7 +61,7 @@ reviewed Dataverse replacement path.
 
 - requires an existing `.snk` path outside the repository;
 - refuses to overwrite an existing DLL or manifest;
-- compiles the exact five reviewed source files (current local version `1.0.28.0`, pending deployment);
+- compiles the exact five reviewed source files (current live/source version `1.0.30.0`);
 - requires a non-empty public key token;
 - writes the signed DLL and a companion JSON manifest containing the public token, assembly hash,
   source hashes and plugin type list;

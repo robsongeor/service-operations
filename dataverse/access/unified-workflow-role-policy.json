@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "status": "review-required-not-provisioned",
+  "version": 2,
+  "status": "live-role-aligned-job-card-review",
   "default": "deny",
   "directNumberMutation": false,
   "profiles": [
@@ -33,6 +33,17 @@
       "capabilities": ["factual-job-correction", "customer-site-create", "restricted-equipment-edit"]
     }
   ],
+  "additiveProfiles": [
+    {
+      "profile": "quote-creator",
+      "dataverseRole": "Service Operations - Quote Creator",
+      "frontendProfile": "ServiceOperations.QuoteCreator",
+      "allowedApis": [],
+      "capabilities": ["quote-authoring"],
+      "requiresBaseProfile": true,
+      "intendedUsers": ["jessamynb@liftrucks.co.nz"]
+    }
+  ],
   "alwaysDenied": [
     "direct-job-number-create-update-clear",
     "numbered-job-delete",
@@ -41,6 +52,8 @@
     "browser-asserted-role-or-parent-context",
     "system-service-impersonation"
   ],
+  "jobCardReviewerProfiles": ["full", "coordinator", "office"],
+  "jobCardReviewerDataverseRoles": ["System Administrator", "Service Operations", "Service Operations - Office Admin"],
   "assignmentGates": [
     "Resolve every intended user to one licensed target identity.",
     "Inventory direct and team-derived Dataverse roles before adding or removing anything.",

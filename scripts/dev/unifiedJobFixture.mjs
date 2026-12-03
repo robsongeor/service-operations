@@ -37,7 +37,7 @@ export function createUnifiedJobFixture({ jobs, ledgers, tables }) {
         const allocate = action === 'gr_AllocateJobBookNumber'
         if (!allocate && action !== 'gr_RegisterJobBookJob') fail('INVALID')
         if (allocate && !coordinator) fail('FORBIDDEN', 403)
-        fields(body, allocate ? ['RequestId', 'Book', 'JobId', 'ExpectedRowVersion'] : ['RequestId', 'Book', 'Description', 'OrderNumber', 'SiteId', 'EquipmentUnknown', 'EquipmentId', 'ContactId', 'MechanicId'])
+        fields(body, allocate ? ['RequestId', 'Book', 'JobId', 'ExpectedRowVersion'] : ['RequestId', 'Book', 'Description', 'JobType', 'ServiceType', 'OrderNumber', 'SiteId', 'EquipmentUnknown', 'EquipmentId', 'ContactId', 'MechanicId'])
         if (!guid.test(body.RequestId) || !Object.hasOwn(fixtureBooks, body.Book)) fail('INVALID')
         const [collection, key, prefix] = fixtureBooks[body.Book]
         const fingerprint = createHash('sha256').update(JSON.stringify([actor.userId, action, Object.entries(body).sort(([a], [b]) => a.localeCompare(b))])).digest('hex')
@@ -57,11 +57,15 @@ export function createUnifiedJobFixture({ jobs, ledgers, tables }) {
             if ([122830003, 122830004].includes(job.gr_jobtype)) fail('SPECIALIST')
         } else {
             if (typeof body.EquipmentUnknown !== 'boolean' || body.EquipmentUnknown === Boolean(body.EquipmentId)) fail('INVALID')
+            if (![122830000, 122830001, 122830002, 122830005, 122830006].includes(body.JobType)) fail('INVALID')
+            if (body.JobType === 122830001 && ![122830000, 122830001, 122830002, 122830004].includes(body.ServiceType)) fail('INVALID')
+            if (body.JobType !== 122830001 && body.ServiceType != null && body.ServiceType !== 122830003) fail('INVALID')
             if (jobs.some((row) => row.gr_jobid === body.RequestId)) fail('REQUEST_REUSED', 409)
             const related = relations(body)
             job = { gr_jobid: body.RequestId, gr_jobnumber: null, gr_description: required(body.Description), gr_ordernumber: body.OrderNumber ? required(body.OrderNumber, 100) : null,
                 gr_Equipment: related.equipment, gr_Site: related.site, gr_Mechanic: related.mechanic, gr_Contact: related.contact,
-                gr_status: related.mechanic ? 122830000 : 122830001, gr_coordinatormanaged: false, gr_registrationvoid: false,
+                gr_jobtype: body.JobType, ...(body.JobType === 122830001 ? { gr_servicetype: body.ServiceType } : {}),
+                gr_status: 122830001, gr_coordinatormanaged: false, gr_registrationvoid: false,
                 gr_gtentered: false, gr_timecloudentered: false, createdon: new Date().toISOString(), createdby: { systemuserid: actor.userId, fullname: actor.displayName } }
         }
         const related = relations({ SiteId: job.gr_Site?.gr_siteid, EquipmentId: job.gr_Equipment?.gr_equipmentid, MechanicId: job.gr_Mechanic?.gr_mechanicid, ContactId: job.gr_Contact?.gr_contactid })
