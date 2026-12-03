@@ -41,6 +41,10 @@ overlay and its Quote data do not mount until requested. A Job drawer closes bef
 while non-Job workspaces remain underneath the higher-layer editor. The standalone Quotes register
 continues to use the same editor.
 
+Quote authoring is capability-gated. Full Access and Service Coordinator may edit Quotes; an Office
+Admin remains read-only unless the additive `ServiceOperations.QuoteCreator` claim is also present.
+That additive claim cannot admit an account or grant access outside Quote authoring.
+
 The editor composes the persisted Quote title from protected linked-record context in the order
 `Job number - Equipment fleet/serial - Job description`. Users may append their own wording, but
 cannot remove those available contextual parts through the editor. Job selection presents both the

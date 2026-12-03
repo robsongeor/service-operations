@@ -301,7 +301,7 @@ audit changed no assignments or business data.
 The exact nested Web API expansion used by the backend was also exercised read-only against the live
 environment for George and returned his enabled user plus `System Administrator` membership.
 
-## GreenTree reopening — local release validation, 30 November 2026
+## GreenTree reopening — V3 release, 30 November 2026
 
 The status-aware poller and dedicated GreenTree writer guard now agree on the narrow factual
 `Closed` to `Open` transition. `Finalised` remains terminal; inactive and Void records, mixed
@@ -311,8 +311,10 @@ assignments, technician evidence or completion side effects. A reopened Job beco
 the existing worklists that exclude `closed` and `finalised` GreenTree states.
 
 The poller/API suite, all 245 restricted-access policy tests, the complete application test suite
-and the production build pass locally. The compatible API and signed guard deployment plus a
-controlled live `Closed` to `Open` acceptance remain pending.
+and the production build pass. Signed assembly `1.0.28.0` was deployed with SHA-256
+`0e0f2293894f1ce7011b2a726090a24cbc3c5e1ec3a3ae1c85be1efb50c00e25`; post-deployment
+verification preserved the secure writer configuration, all 29 enabled workflow steps, two Office
+Admin and seven Job Book Admin assignments. Controlled live `Closed` to `Open` acceptance remains.
 
 ## Restricted Office Admin dispatch incident — 23 November 2026
 
@@ -335,12 +337,12 @@ named-user send then queued and delivered successfully, closing the initial-disp
 failure. The live V2 client still attempted a separate direct `gr_status` PATCH after delivery; the
 restricted guard correctly rejected it, leaving the Job in Staging and a `400` in the console.
 
-Deployed `1.0.30.0` source removes that direct Office Admin PATCH. After the Email Dispatch row records
+The shared assembly and V3 client remove that direct Office Admin PATCH. After the Email Dispatch row records
 `gr_emailsent = true`, the client replays the exact retained `gr_QueueInitialJobDispatch` request.
 The transactional plug-in then changes only Staging/legacy Unconfirmed to With Technician, while
-preserving later operational, inactive and Void states. Direct status writes remain denied. Focused
-offline tests and assembly/API verification pass; compatible client deployment and named-user
-acceptance remain separately approval-gated.
+preserving later operational, inactive and Void states. Direct status writes remain denied. The
+signed assembly is live and reverified; the V2 client remains unchanged, so V2 deployment and fresh
+named-user acceptance remain separately approval-gated.
 
 ## Hosted environment designation — 5 November 2026
 
@@ -354,6 +356,34 @@ it retains production-connected configuration and hosts the authoritative shared
 private storage and review lifecycle used by V2 Live. Existing technician links therefore continue
 to depend on yellow-cliff, and backend changes there remain production changes even though its
 frontend is labelled Dev.
+
+## Richard Job Card access release — 27 November 2026
+
+Richard (`richardc@liftrucks.co.nz`) is live in the client-and-server enforced online Job Card
+recipient allowlist on both hosted applications. The authoritative yellow-cliff backend was deployed
+first from V3 commit `f422394` by GitHub Actions run `45937001025`; V2 Live commit `a94ddb8` then
+completed successfully in run `45937454265`.
+
+Post-deployment checks returned `200` from both hosted applications, matched the `V3 Dev · f422394`
+and `V2 Live · a94ddb8` release labels, found Richard's address in both deployed client bundles and
+received the expected safe `404` response for an invalid anonymous Job Card token. This release
+changed no Dataverse schema, roles, assignments, feature flags or hosted settings.
+
+## Digital Job Card release — 25 November 2026
+
+The optional Customer PO field and Anthony (`anthonyc@liftrucks.co.nz`) recipient access are live on
+both hosted clients. The authoritative yellow-cliff backend was deployed from behavior commit
+`099c68b` by GitHub Actions run `45465280063` before V2 Live commit `2b3e326` completed in run
+`45465736451`. This ordering prevents V2 from displaying a field that an older shared backend would
+discard. The Customer PO is server-validated, stored with immutable submitted evidence, shown in
+office review and written into the existing **ORDER No.** PDF field; older submissions retain the
+dispatch order-number fallback.
+
+Post-deployment checks returned `200` from both hosted applications, matched the `V3 Dev · 099c68b`
+and `V2 Live · 2b3e326` release labels, and found the Customer PO form code in both deployed portal
+bundles. The shared Job Card API remained reachable and rejected an invalid anonymous token with the
+expected safe `404` response. This release changed no Dataverse schema, roles, assignments, feature
+flags or hosted settings.
 
 ## Restricted Site creation incident — 22 October 2026
 
@@ -420,7 +450,7 @@ only the assembly and six reviewed Custom APIs; it changed no roles, assignments
 records, seeds or migration state. All 29 existing workflow steps and the current two Office Admin
 and seven Job Book Admin direct Dataverse assignments were independently reverified.
 
-V3 commit `0ac63fb` was deployed successfully by GitHub Actions run `39550927453` to
+The managed-worklist baseline V3 commit `0ac63fb` was deployed successfully by GitHub Actions run `39550927453` to
 `yellow-cliff-068680700.7.azurestaticapps.net`. Root and `/jobs` return the V3 application without a
 V2 redirect. The Service Coordination backend is enabled; its anonymous request returns `401`, and
 George's delegated smoke check resolves to Auckland. The personal watch endpoint returned zero rows

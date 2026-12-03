@@ -14,9 +14,9 @@ Use `scripts/manage-jess-quote-creator-access.ps1` with `Plan`, `Apply`, or `Ver
 requires the reviewed George operator session, preserves Office Admin, fails on duplicate or
 wrong-depth grants, and verifies that no other user receives the additive role.
 
-**Live in production from 9 October 2026; current live assembly `1.0.30.0`.** The 30 November
-Job-classification/accumulated guard package has SHA-256
-`89816c596512c0468e1a24d791c8bca814eab345fa5707006e3b8d928e7a2234`.
+**Live in production from 9 October 2026; current live assembly `1.0.32.0`.** The 1 December
+WOF/REGO restricted Equipment access package has SHA-256
+`a13ba6b33dbf56e2b2047fea55ca7b70ad7179c3cc16253b335a3a58bdcf483e`.
 The signed assembly and 14 synchronous PreOperation restricted-access steps are enabled with exact
 secure Dataverse role IDs, required `Before` images and no filtering attributes. The post-deployment
 read-only check also found all 15 number-invariant steps enabled; this pre-existing rollout state was
@@ -41,10 +41,11 @@ reviewed dispatch field, exact Custom API parent/request/job/recipient/message b
 additional business fields. The assembly-only correction was deployed and independently verified
 on 23 November without changing roles, assignments, schema, APIs, records, steps or feature flags.
 A fresh Nargiza send then queued and delivered successfully. The separate browser status PATCH was
-still rejected as designed, leaving a console `400` and the Job in Staging. Deployed `1.0.30.0` source
+still rejected as designed, leaving a console `400` and the Job in Staging. The deployed assembly
 now permits only the exact status child update made by a replay of the retained dispatch API after
 the matching Email Dispatch row reports sent. Direct status writes and unrelated API child fields
-remain denied. Compatible client deployment and named-user acceptance are pending.
+remain denied. V3 uses this replay path while V2 remains on its separately deployed client until
+its compatible release is approved.
 
 The 21 October source updates align the restricted Job correction allowlist with the approved
 mechanic/supplier selector and safely validate Dataverse-owned update metadata. The guard revalidates

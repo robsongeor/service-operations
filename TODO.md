@@ -188,9 +188,9 @@ This is remaining work, not a completed-change log. See [current state](CURRENT_
 - [ ] **A10:** add map-tile quota/rate/cache controls and monitoring without exposing the provider key.
 - [ ] **A11:** strengthen deployment preflight, artifact/configuration verification, rollback capture
   and signing-key recovery rehearsal before further plugin/role activation.
-- [ ] Deploy and verify the reviewed GreenTree `Closed` to `Open` factual-status transition with the
-  matching dedicated-writer guard. Keep `Finalised` terminal, preserve operational Job status, and
-  retain the existing inactive/Void and unrelated-field denials. Never infer operational
+- [ ] Complete controlled live acceptance of the deployed GreenTree `Closed` to `Open`
+  factual-status transition and dedicated-writer guard. Keep `Finalised` terminal, preserve
+  operational Job status, and retain the existing inactive/Void and unrelated-field denials. Never infer operational
   relationships from inaccurate GT account data.
 - [ ] Confirm required technician/assignment evidence even when an assigned technician has no Azure link.
 - [ ] Make over-limit queue/history states actionable rather than silently omitting older work.

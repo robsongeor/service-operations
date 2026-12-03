@@ -59,6 +59,17 @@ Job Card progress/meter features retain independent gates.
   parent API and every other child remained intact. Final verification passed.
 - Package: `%LOCALAPPDATA%\ServiceOperations\Packages\ServiceOperations.UnifiedJobWorkflow-1.0.30-20261130-job-classification-bridge-r1`.
 
+## V3 GreenTree reopening and confirmed-dispatch replay — 30 November 2026
+
+- Deployed and verified signed `ServiceOperations.UnifiedJobWorkflow` `1.0.28.0`, public-key token
+  `0edea2881bb8578c`, SHA-256
+  `0e0f2293894f1ce7011b2a726090a24cbc3c5e1ec3a3ae1c85be1efb50c00e25`.
+- Used `UpdateAssembly` only. No schema, roles, assignments, APIs, steps, migration, seeds, feature
+  flags, application code or business records were changed by the Dataverse operation.
+- Post-deployment verification preserved the shared writer configuration, all 29 enabled workflow
+  steps, two Office Admin and seven Job Book Admin assignments. Controlled GreenTree reopening and
+  fresh named-user dispatch acceptance remain separate evidence gates.
+
 ## Office Admin initial-dispatch correction — 23 November 2026
 
 - Deployed and verified signed `ServiceOperations.UnifiedJobWorkflow` `1.0.27.0`, public-key token
