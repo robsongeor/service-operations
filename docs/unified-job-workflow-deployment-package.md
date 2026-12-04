@@ -5,14 +5,18 @@ verified `1.0.24.0` package on 21 October. V2/V3 build unified registration/work
 workflow steps are enabled. Historical status reconciliation, other regional cutovers and optional
 Job Card progress/meter features retain independent gates.
 
-## Restricted Equipment drawer compatibility — 4 December 2026
+## Shared restricted Equipment guard update — 4 December 2026
 
 - Deployed signed `ServiceOperations.UnifiedJobWorkflow` `1.0.33.0`, public-key token
   `0edea2881bb8578c`, SHA-256
   `c01ec7e9b0de3a8bcd9e1dec0ddf25d75c3dc04ecbd2b23a95f442d251fa94d6`.
-- The V3 Equipment drawer sends the bounded servicing-participation field with its complete details
-  payload. Version `1.0.32.0` allowed the WOF/REGO fields but rejected that additional field, so an
-  otherwise valid Jess or Nargiza WOF/REGO save failed with the restricted-action HTTP 400.
+- The reported WOF/REGO failure originated on V2 Live build `18c9ec9`. Inspection of that deployed
+  bundle confirmed its restricted editor sends only changed Equipment fields, and live Dataverse
+  metadata confirmed there is exactly one synchronous Equipment Update guard. The shared guard
+  update applies to both V2 and V3; a fresh named-user V2 retry remains the final acceptance check.
+- Version `1.0.33.0` retains the five WOF/REGO fields introduced in `1.0.32.0` and adds the bounded
+  servicing-participation field used by the newer complete Equipment drawer payload. It does not
+  broaden access to maintenance configuration, ownership, state, historical readings or deletion.
 - The restricted-access suite now covers the complete Equipment drawer payload—master details,
   Site, servicing status, registration number, compliance status, WOF-required, current WOF expiry
   and REGO expiry—for both Office Admin and Job Book Admin. All 263 restricted-access tests, the
