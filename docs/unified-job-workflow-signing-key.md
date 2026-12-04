@@ -1,13 +1,12 @@
 # Unified Job workflow — signing-key custody
 
-Status: primary local key used for the production `1.0.32.0` deployment on 1 December 2026; recovery
+Status: primary local key used for the production `1.0.33.0` deployment on 4 December 2026; recovery
 backup remains required.
 
-Production is `1.0.32.0` for the Job classification API and accumulated guard corrections. The
+Production is `1.0.33.0` for the Job classification API and accumulated guard corrections. The
 live package has SHA-256
-`a13ba6b33dbf56e2b2047fea55ca7b70ad7179c3cc16253b335a3a58bdcf483e`.
-Local source now declares `1.0.33.0` for the pending narrow Job Book classification-correction
-allowlist; no signed `1.0.33.0` package has been produced or deployed.
+`c01ec7e9b0de3a8bcd9e1dec0ddf25d75c3dc04ecbd2b23a95f442d251fa94d6`.
+Local source and the deployed signed package both declare `1.0.33.0`.
 
 ## Current custody record
 
@@ -16,12 +15,12 @@ allowlist; no signed `1.0.33.0` package has been produced or deployed.
 - Access: George's Windows account and `SYSTEM`, Full Control, inheritance disabled.
 - Generation: 2,048-bit Microsoft Strong Cryptographic Provider signature key, created locally with
   `scripts/new-unified-job-workflow-signing-key.ps1`.
-- Assembly identity: `ServiceOperations.UnifiedJobWorkflow`, version `1.0.32.0`, public key token
+- Assembly identity: `ServiceOperations.UnifiedJobWorkflow`, version `1.0.33.0`, public key token
   `0edea2881bb8578c`.
-- Deployed package: `.tmp/unified-job-workflow-1.0.32-wof-rego-access` (local reviewed release artifact).
-- Assembly SHA-256: `a13ba6b33dbf56e2b2047fea55ca7b70ad7179c3cc16253b335a3a58bdcf483e`.
+- Deployed package: `.tmp/unified-job-workflow-1.0.33-equipment-drawer-access` (local reviewed release artifact).
+- Assembly SHA-256: `c01ec7e9b0de3a8bcd9e1dec0ddf25d75c3dc04ecbd2b23a95f442d251fa94d6`.
 - All earlier packages are superseded for the active assembly.
-- Deployment performed: 14 restricted-access and 15 number-invariant steps live; all 29 verified.
+- Deployment performed: all 35 registered workflow steps remain enabled with one shared secure configuration.
 - Open custody gate: nominate a backup owner, create protected recovery storage and prove recovery with
   a test build. The PC-local copy alone is not sufficient production recovery.
 

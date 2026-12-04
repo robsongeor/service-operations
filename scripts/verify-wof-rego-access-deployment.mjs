@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const origin = String(process.argv[2] || 'https://org0d4246d7.crm6.dynamics.com').replace(/\/$/, '')
-const manifestPath = resolve(process.argv[3] || '.tmp/unified-job-workflow-1.0.32-wof-rego-access/ServiceOperations.UnifiedJobWorkflow.manifest.json')
+const manifestPath = resolve(process.argv[3] || '.tmp/unified-job-workflow-1.0.33-equipment-drawer-access/ServiceOperations.UnifiedJobWorkflow.manifest.json')
 const expected = JSON.parse(readFileSync(manifestPath, 'utf8'))
 const officeUsers = [
     { upn: 'jessamynb@liftrucks.co.nz', label: 'Jess' },

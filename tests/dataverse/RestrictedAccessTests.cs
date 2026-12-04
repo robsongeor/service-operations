@@ -61,6 +61,22 @@ public static class RestrictedAccessTests
                 target["gr_regoexpiry"]=new DateTime(2027,7,31);
                 RestrictedWritePolicy.Validate(r,"Update",target,Row("gr_equipment"));
             });
+            Test(r+" saves the complete Equipment drawer payload with WOF and REGO", () => {
+                var target=Row("gr_equipment");
+                target["gr_fleet"]="FN2346";
+                target["gr_alternatefleetnumbers"]="SITE-12";
+                target["gr_make"]="Komatsu";
+                target["gr_model"]="FD25T-17";
+                target["gr_serial"]="366515";
+                target["gr_registrationnumber"]="QHD117";
+                target["gr_compliancestatus"]=new OptionSetValue(122830000);
+                target["gr_wofrequired"]=true;
+                target["gr_currentwofexpiry"]=new DateTime(2026,12,14);
+                target["gr_regoexpiry"]=new DateTime(2027,12,7);
+                target["gr_servicingstatus"]=new OptionSetValue(122830000);
+                target["gr_site"]=new EntityReference("gr_site",OtherId);
+                RestrictedWritePolicy.Validate(r,"Update",target,Row("gr_equipment"));
+            });
             Test(r+" moves Equipment", () => Change(r, "gr_equipment", "gr_site", new EntityReference("gr_site", Id)));
             Test(r+" moves Equipment with validated Dataverse update metadata", () => {
                 var target=Row("gr_equipment"); target["gr_site"]=new EntityReference("gr_site",Id);

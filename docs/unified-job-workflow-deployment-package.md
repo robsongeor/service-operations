@@ -1,9 +1,27 @@
 # Unified Job workflow — deployment package review
 
 Recorded deployment: restricted-access package completed 9 October 2026 and was superseded by the
-verified `1.0.24.0` package on 21 October. V2/V3 build unified registration/workflow enabled; all 29
+verified `1.0.24.0` package on 21 October. V2/V3 build unified registration/workflow enabled; all 35
 workflow steps are enabled. Historical status reconciliation, other regional cutovers and optional
 Job Card progress/meter features retain independent gates.
+
+## Restricted Equipment drawer compatibility — 4 December 2026
+
+- Deployed signed `ServiceOperations.UnifiedJobWorkflow` `1.0.33.0`, public-key token
+  `0edea2881bb8578c`, SHA-256
+  `c01ec7e9b0de3a8bcd9e1dec0ddf25d75c3dc04ecbd2b23a95f442d251fa94d6`.
+- The V3 Equipment drawer sends the bounded servicing-participation field with its complete details
+  payload. Version `1.0.32.0` allowed the WOF/REGO fields but rejected that additional field, so an
+  otherwise valid Jess or Nargiza WOF/REGO save failed with the restricted-action HTTP 400.
+- The restricted-access suite now covers the complete Equipment drawer payload—master details,
+  Site, servicing status, registration number, compliance status, WOF-required, current WOF expiry
+  and REGO expiry—for both Office Admin and Job Book Admin. All 263 restricted-access tests, the
+  legacy V2 registration suite, the V3 registration client suite and the signed four-type build pass.
+- Package: `.tmp/unified-job-workflow-1.0.33-equipment-drawer-access`.
+- Deployed through scoped `UpdateAssembly` only. Independent read-only verification matched the
+  exact binary, 35 enabled registrations, one shared secure configuration, Jess and Nargiza as the
+  two enabled direct Office Admin users, no Office Admin team assignment, and tracing Off. No
+  metadata, roles, assignments, registrations, application, feature flags or business records changed.
 
 ## WOF/REGO restricted Equipment access — 1 December 2026
 
