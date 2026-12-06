@@ -1254,11 +1254,12 @@ export default function JobBookPrototypeScreen({
                     contactLoadStatus={intakeContactLoadStatus}
                     contactLoadError={intakeContactLoadError}
                     contactDisabledReason={!intakeContactLookupAvailable ? 'Contact setup is pending in Dataverse' : undefined}
+                    contactCreatePresentation="button"
                     siteError={intakeValidationAttempted ? intakeLocationErrors.site || (draft.customerId && !draft.siteId ? 'Select a Site for this Customer.' : undefined) : undefined}
                     onSiteChange={selectIntakeSite}
                     onContactChange={selectIntakeContact}
                     onAddSite={UNIFIED_JOB_RUNTIME && !editingIntakeRow ? () => setIntakeCreatePanel('site') : undefined}
-                    onAddContact={UNIFIED_JOB_RUNTIME && intakeContactLookupAvailable ? () => setIntakeCreatePanel('contact') : undefined}
+                    onAddContact={intakeContactLookupAvailable ? () => setIntakeCreatePanel('contact') : undefined}
                     onRetrySites={() => setIntakeSiteLoadAttempt((current) => current + 1)}
                     onRetryContacts={() => setIntakeContactLoadAttempt((current) => current + 1)}
                 />}
