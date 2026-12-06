@@ -31,6 +31,7 @@ type Props = JobRelationshipLookupProps & {
     manageEquipmentLocation?: boolean
     correctionsOnly?: boolean
     allowCorrectionMasterCreation?: boolean
+    allowCorrectionContactCreation?: boolean
     hideHeading?: boolean
     useLocationSummary?: boolean
     deferLocationUntilEquipmentChoice?: boolean
@@ -59,6 +60,7 @@ export default function JobRelationshipFields({
     manageEquipmentLocation = false,
     correctionsOnly = false,
     allowCorrectionMasterCreation = false,
+    allowCorrectionContactCreation = false,
     hideHeading = false,
     useLocationSummary = false,
     deferLocationUntilEquipmentChoice = false,
@@ -344,7 +346,7 @@ export default function JobRelationshipFields({
             }}
             onContactChange={(contactId) => setDraft((current) => ({ ...current, contactId }))}
             onAddSite={correctionsOnly ? undefined : () => openPanel('site')}
-            onAddContact={correctionsOnly ? undefined : () => openPanel('contact')}
+            onAddContact={correctionsOnly && !allowCorrectionContactCreation ? undefined : () => openPanel('contact')}
             onRetrySites={() => setSiteLoadAttempt((current) => current + 1)}
             onRetryContacts={() => setContactLoadAttempt((current) => current + 1)}
         />}

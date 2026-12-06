@@ -1330,6 +1330,12 @@ export default function JobBookPrototypeScreen({
         {canCorrectJobDetails && correctingJobId && <JobCorrectionsDrawer key={correctingJobId} jobId={correctingJobId} jobBookLabel={selectedJobBook.label} mechanics={mechanics} canAssignTechnician={canAssignInitialTechnician}
             onCreateCustomer={async (input) => createCustomer(await getAccessToken(), input)}
             onCreateSite={async (input) => createSite(await getAccessToken(), input)}
+            onCreateContact={async ({ siteId, ...input }) => {
+                const token = await getAccessToken()
+                const contactId = await createContact(token, input)
+                await createSiteContact(token, siteId, contactId)
+                return contactId
+            }}
             onCreateEquipment={async (input) => createEquipment(await getAccessToken(), input)}
             getAccessToken={getAccessToken} onClose={() => setCorrectingJobId('')} onSaved={(job) => {
             const saved = mapManagedJobBookRow(job, selectedJobBook)

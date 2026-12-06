@@ -50,13 +50,19 @@ test('corrections drawer matches the new Job Book entry layout and functions', (
     assert.match(html, /Saved Technician/)
 
     const drawer = readFileSync(new URL('../src/alpha/jobs/components/JobEditDrawer.tsx', import.meta.url), 'utf8')
-    assert.match(drawer, /correctionsOnly allowCorrectionMasterCreation=\{allowCorrectionMasterCreation\} manageEquipmentLocation useLocationSummary deferLocationUntilEquipmentChoice/)
+    assert.match(drawer, /correctionsOnly allowCorrectionMasterCreation=\{allowCorrectionMasterCreation\} allowCorrectionContactCreation=\{allowCorrectionContactCreation\} manageEquipmentLocation useLocationSummary deferLocationUntilEquipmentChoice/)
     assert.match(drawer, /onLocationPendingChange=\{setLocationPending\} onLocationSavingChange=\{setLocationSaving\}/)
 })
 
 test('corrections drawer shows the currently assigned site contact', () => {
     const html = render({ job: { ...job, gr_Contact: contact.gr_Contact } })
     assert.match(html, /<select><option value="">No contact<\/option><option value="contact" selected="">Site Contact — 021 555 0100<\/option><\/select>/)
+})
+
+test('Job Book managed-job corrections can expose contact creation without other master creation actions', () => {
+    const html = render({ allowCorrectionContactCreation: true })
+    assert.match(html, /<option value="__new__">\+ Add new contact<\/option>/)
+    assert.doesNotMatch(html, /Add new equipment|Add new customer|Add site/)
 })
 
 test('corrections drawer has no scheduling, dispatch, deletion, master creation or evidence editing actions', () => {

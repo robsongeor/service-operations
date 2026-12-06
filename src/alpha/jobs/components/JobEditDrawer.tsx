@@ -138,6 +138,7 @@ type Props = JobRelationshipLookupProps & {
     jobBookLabel?: string
     canCorrectMechanic?: boolean
     allowCorrectionMasterCreation?: boolean
+    allowCorrectionContactCreation?: boolean
     saveBlockedReason?: string
     onReloadCorrections?: () => void
     watched?: boolean
@@ -195,6 +196,7 @@ export default function JobEditDrawer({
     jobBookLabel = 'Auckland',
     canCorrectMechanic = false,
     allowCorrectionMasterCreation = false,
+    allowCorrectionContactCreation = false,
     saveBlockedReason = '',
     onReloadCorrections,
     watched = false,
@@ -639,7 +641,7 @@ export default function JobEditDrawer({
                             ? <div className="job-progressive-state job-edit-field-wide" role="status"><strong>Loading Equipment and customer choices…</strong></div>
                             : referenceDataStatus === 'error'
                                 ? <div className="job-progressive-state error job-edit-field-wide" role="alert"><strong>Editor choices could not be loaded</strong><span>{referenceDataError}</span></div>
-                                : <JobRelationshipFields correctionsOnly allowCorrectionMasterCreation={allowCorrectionMasterCreation} manageEquipmentLocation useLocationSummary deferLocationUntilEquipmentChoice
+                                : <JobRelationshipFields correctionsOnly allowCorrectionMasterCreation={allowCorrectionMasterCreation} allowCorrectionContactCreation={allowCorrectionContactCreation} manageEquipmentLocation useLocationSummary deferLocationUntilEquipmentChoice
                                     onLocationPendingChange={setLocationPending} onLocationSavingChange={setLocationSaving}
                                     unknownEquipmentOption={{
                                         selected: !draft.equipmentId,

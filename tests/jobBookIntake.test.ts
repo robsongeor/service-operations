@@ -352,6 +352,7 @@ test('Job Book intake reuses the shared Job Equipment field and bounded Customer
     assert.doesNotMatch(screen, /contactCreatePresentation/)
     assert.match(screen, /onAddContact=\{intakeContactLookupAvailable/)
     assert.doesNotMatch(screen, /onAddContact=\{UNIFIED_JOB_RUNTIME/)
+    assert.match(screen, /onCreateContact=\{async \(\{ siteId, \.\.\.input \}\)/)
     assert.match(screen, /onCreate=\{createIntakeSite\}/)
     assert.match(screen, /onCreate=\{createIntakeContact\}/)
     assert.match(relationshipFields, /import JobSiteContactFields/)

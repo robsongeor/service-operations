@@ -235,7 +235,7 @@ test('creation and edit flows reuse the location, Customer and Site components; 
     assert.match(fields, /manageEquipmentLocation = false/)
     assert.match(create, /manageEquipmentLocation/)
     assert.match(edit, /manageEquipmentLocation/)
-    assert.match(edit, /correctionsOnly allowCorrectionMasterCreation=\{allowCorrectionMasterCreation\} manageEquipmentLocation useLocationSummary deferLocationUntilEquipmentChoice/)
+    assert.match(edit, /correctionsOnly allowCorrectionMasterCreation=\{allowCorrectionMasterCreation\} allowCorrectionContactCreation=\{allowCorrectionContactCreation\} manageEquipmentLocation useLocationSummary deferLocationUntilEquipmentChoice/)
     assert.match(edit, /unknownEquipmentOption=\{\{/)
     assert.match(edit, /selected: !draft\.equipmentId/)
     assert.match(edit, /onLocationPendingChange=\{setLocationPending\}/)
