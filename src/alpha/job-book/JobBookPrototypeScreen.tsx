@@ -1258,7 +1258,7 @@ export default function JobBookPrototypeScreen({
                     onSiteChange={selectIntakeSite}
                     onContactChange={selectIntakeContact}
                     onAddSite={UNIFIED_JOB_RUNTIME && !editingIntakeRow ? () => setIntakeCreatePanel('site') : undefined}
-                    onAddContact={UNIFIED_JOB_RUNTIME && !editingIntakeRow && intakeContactLookupAvailable ? () => setIntakeCreatePanel('contact') : undefined}
+                    onAddContact={UNIFIED_JOB_RUNTIME && intakeContactLookupAvailable ? () => setIntakeCreatePanel('contact') : undefined}
                     onRetrySites={() => setIntakeSiteLoadAttempt((current) => current + 1)}
                     onRetryContacts={() => setIntakeContactLoadAttempt((current) => current + 1)}
                 />}
