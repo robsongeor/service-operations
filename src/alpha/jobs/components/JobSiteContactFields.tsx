@@ -90,7 +90,7 @@ export default function JobSiteContactFields({
                 else onContactChange(event.target.value)
             }}>
                 <option value="">{contactDisabledReason || (siteId ? 'No contact' : 'Select a site first')}</option>
-                {siteId && onAddContact && contactCreatePresentation === 'select-option' && <option value="__new__">+ Add new contact</option>}
+                {siteId && onAddContact && <option value="__new__">+ Add new contact</option>}
                 {contacts.map((item) => <option key={item.gr_sitecontactid} value={item.gr_Contact?.gr_contactid ?? ''}>{item.gr_Contact?.gr_name}{item.gr_Contact?.gr_phone ? ` — ${item.gr_Contact.gr_phone}` : ''}</option>)}
             </select>
             {siteId && contactLoadStatus === 'loading' && <small role="status">Loading Contacts for this Site…</small>}
