@@ -1254,7 +1254,6 @@ export default function JobBookPrototypeScreen({
                     contactLoadStatus={intakeContactLoadStatus}
                     contactLoadError={intakeContactLoadError}
                     contactDisabledReason={!intakeContactLookupAvailable ? 'Contact setup is pending in Dataverse' : undefined}
-                    contactCreatePresentation="button"
                     siteError={intakeValidationAttempted ? intakeLocationErrors.site || (draft.customerId && !draft.siteId ? 'Select a Site for this Customer.' : undefined) : undefined}
                     onSiteChange={selectIntakeSite}
                     onContactChange={selectIntakeContact}

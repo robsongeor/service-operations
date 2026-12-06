@@ -349,7 +349,7 @@ test('Job Book intake reuses the shared Job Equipment field and bounded Customer
     assert.match(screen, /import JobSiteCreatePanel/)
     assert.match(screen, /import JobContactCreatePanel/)
     assert.match(screen, /onAddSite=\{UNIFIED_JOB_RUNTIME && !editingIntakeRow/)
-    assert.match(screen, /contactCreatePresentation="button"/)
+    assert.doesNotMatch(screen, /contactCreatePresentation/)
     assert.match(screen, /onAddContact=\{intakeContactLookupAvailable/)
     assert.doesNotMatch(screen, /onAddContact=\{UNIFIED_JOB_RUNTIME/)
     assert.match(screen, /onCreate=\{createIntakeSite\}/)

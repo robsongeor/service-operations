@@ -21,7 +21,6 @@ type Props = {
     contactLoadStatus?: LoadStatus
     contactLoadError?: string
     contactDisabledReason?: string
-    contactCreatePresentation?: 'select-option' | 'button'
     onSiteChange: (siteId: string) => void
     onContactChange: (contactId: string) => void
     onAddSite?: () => void
@@ -47,7 +46,6 @@ export default function JobSiteContactFields({
     contactLoadStatus = 'idle',
     contactLoadError = '',
     contactDisabledReason = '',
-    contactCreatePresentation = 'select-option',
     onSiteChange,
     onContactChange,
     onAddSite,
@@ -96,9 +94,6 @@ export default function JobSiteContactFields({
             {siteId && contactLoadStatus === 'loading' && <small role="status">Loading Contacts for this Site…</small>}
             {siteId && contactLoadStatus === 'error' && <small className="job-edit-field-error" role="alert">Site Contacts are temporarily unavailable. {contactLoadError} {onRetryContacts && <button type="button" onClick={onRetryContacts}>Try again</button>}</small>}
             {contactDisabledReason && <small>{contactDisabledReason}</small>}
-        </label>
-        {siteId && onAddContact && contactCreatePresentation === 'button' && <div className="job-contact-create-action job-edit-field-wide">
-            <button type="button" onClick={onAddContact}>+ Add contact</button>
-        </div>}</>}
+        </label></>}
     </>
 }

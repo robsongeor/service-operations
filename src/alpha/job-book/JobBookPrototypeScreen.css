@@ -290,31 +290,6 @@
     grid-column: 1;
 }
 
-.job-book-intake-section > .job-contact-create-action {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: -10px;
-}
-
-.job-contact-create-action button {
-    min-height: 34px;
-    padding: 7px 11px;
-    border: 1px solid #9bbcb4;
-    border-radius: 7px;
-    background: #fff;
-    color: #176f66;
-    font: inherit;
-    font-size: 0.72rem;
-    font-weight: 750;
-    cursor: pointer;
-}
-
-.job-contact-create-action button:hover,
-.job-contact-create-action button:focus-visible {
-    border-color: #176f66;
-    background: #f1f8f6;
-}
-
 .job-book-intake-section > .job-equipment-field {
     grid-column: 1;
 }
