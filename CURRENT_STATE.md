@@ -1,7 +1,31 @@
 # Current application state
 
-Reviewed 1 December 2026 against V2 Live and the production-connected V3 Dev environment.
+Reviewed 8 December 2026 against V2 Live and the deployed V3 environment.
 This page is a current summary, not a release history or blanket live-cloud certification.
+
+## Job Card completion updates Equipment hours — V3 live, 8 December 2026
+
+V3 commit `d8f4947` deployed successfully through Azure Static Web Apps run `47895020172`. The
+deployed site returned HTTP 200 and the authoritative Job Card API returned its expected safe 404
+for an invalid bearer link. V2's compatibility bridge continues to use this same yellow-cliff Job
+Card backend, so the server completion behavior is shared without enabling the optional early
+Job-only meter feature.
+
+When the final current required Job Card is marked complete, the backend verifies the technician
+roster and immutable current lifecycles, selects the latest dated submitted whole-hour reading, and
+rejects invalid dates, changed Job/Equipment identity, different Equipment across current cards, or
+different readings on the same latest date. It then uses one ETag-protected Dataverse change set to
+save the Job reading/provenance, mark the Job Complete and update the Equipment current hour meter
+and recorded date. A newer-dated Equipment reading is preserved while the completed Job retains its
+historical evidence. A rejected or conflicting transaction leaves the Job in Completion Review and
+does not partially update Job or Equipment.
+
+For Service Jobs, Checkover/A/B/C must already be saved. Completed A/B/C Jobs immediately feed the
+existing cumulative servicing-history resolver and recalculate operational maintenance state;
+Checkover remains meter/usage evidence only. No Equipment Service Plan baseline is rewritten.
+Offline validation passed the full Node test suite, 191 API tests, focused lint, the technician UI
+suite and the production build. A controlled named production Job Card remains the final live
+business-record acceptance check.
 
 ## Equipment servicing participation — schema live, application local, 1 December 2026
 
@@ -246,7 +270,8 @@ build still requires its normal deployment and named-role acceptance before this
 
 Service completion no longer writes manual Equipment Service Plan baselines. Completed Service Jobs
 with A/B/C type, completion date and hours are the primary maintenance history; Checkover records
-usage but does not satisfy A/B/C. Saved historical baselines remain fallback evidence only. Locally,
+usage but does not satisfy A/B/C. Saved historical baselines remain fallback evidence only. In the
+8 December V3 release,
 when every current required Job Card is submitted and office-processed, the terminal processor
 selects the latest dated submitted reading, rejects same-day conflicts and changed Equipment, and
 advances Job completion plus the Equipment current-meter snapshot in one ETag-protected change set.
