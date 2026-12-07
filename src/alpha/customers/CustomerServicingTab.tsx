@@ -19,6 +19,7 @@ import {
     MAINTENANCE_PROFILES,
     type MaintenanceProfile,
 } from '../equipment/servicePlans/maintenanceConfiguration'
+import { resolveCustomerServicingMeterBasis } from './customerServicingHours'
 
 export type CustomerEquipmentMaintenance = {
     plans: EquipmentServicePlan[]
@@ -125,10 +126,18 @@ export default function CustomerServicingTab({
         }).sort((left, right) => {
             const fleetComparison = (left.gr_fleet ?? '').localeCompare(right.gr_fleet ?? '', undefined, { numeric: true, sensitivity: 'base' })
             if (sort.column === 'fleet') return fleetComparison * (sort.direction === 'ascending' ? 1 : -1)
-            const leftPrimary = maintenanceByEquipment.get(left.gr_equipmentid)?.primary ?? null
-            const rightPrimary = maintenanceByEquipment.get(right.gr_equipmentid)?.primary ?? null
-            const leftRemaining = leftPrimary ? calculateHoursRemaining(left.gr_currenthourmeter ?? 0, leftPrimary.plan.gr_nextduehours) : null
-            const rightRemaining = rightPrimary ? calculateHoursRemaining(right.gr_currenthourmeter ?? 0, rightPrimary.plan.gr_nextduehours) : null
+            const leftMaintenance = maintenanceByEquipment.get(left.gr_equipmentid)
+            const rightMaintenance = maintenanceByEquipment.get(right.gr_equipmentid)
+            const leftPrimary = leftMaintenance?.primary ?? null
+            const rightPrimary = rightMaintenance?.primary ?? null
+            const leftMeter = resolveCustomerServicingMeterBasis(left.gr_currenthourmeter, leftMaintenance?.plans ?? [])
+            const rightMeter = resolveCustomerServicingMeterBasis(right.gr_currenthourmeter, rightMaintenance?.plans ?? [])
+            const leftRemaining = leftPrimary && leftMeter.effectiveHours != null
+                ? calculateHoursRemaining(leftMeter.effectiveHours, leftPrimary.plan.gr_nextduehours)
+                : null
+            const rightRemaining = rightPrimary && rightMeter.effectiveHours != null
+                ? calculateHoursRemaining(rightMeter.effectiveHours, rightPrimary.plan.gr_nextduehours)
+                : null
             if (leftRemaining == null && rightRemaining == null) return fleetComparison
             if (leftRemaining == null) return 1
             if (rightRemaining == null) return -1
@@ -258,7 +267,10 @@ export default function CustomerServicingTab({
                     const serviceLabel = primary ? serviceTypeLabel(primary.plan.gr_servicetype) : null
                     const lastCompleted = latestCompletedService(plans)
                     const lastCompletedLabel = lastCompleted ? serviceTypeLabel(lastCompleted.gr_servicetype) : null
-                    const remaining = primary ? calculateHoursRemaining(item.gr_currenthourmeter ?? 0, primary.plan.gr_nextduehours) : null
+                    const meterBasis = resolveCustomerServicingMeterBasis(item.gr_currenthourmeter, plans)
+                    const remaining = primary && meterBasis.effectiveHours != null
+                        ? calculateHoursRemaining(meterBasis.effectiveHours, primary.plan.gr_nextduehours)
+                        : null
                     const dueDate = primary?.suggestedService?.date ?? primary?.plan.gr_nextduedate ?? null
                     const maintenanceStatusClass = primary?.status?.toLowerCase().replace(' ', '-') ?? 'needs-setup'
                     const currentStatus = resolveEquipmentServicingStatus(item.gr_servicingstatus)
@@ -268,6 +280,9 @@ export default function CustomerServicingTab({
                         ...(item.gr_currenthourmeter == null ? ['No hour-meter reading recorded'] : []),
                         ...(!plans.some((plan) => plan.gr_active) ? ['No active maintenance plan configured'] : []),
                     ]
+                    const meterIssues = meterBasis.isStale && meterBasis.highestCompletedHours != null
+                        ? [`Saved hour meter is below completed-service evidence (${numberFormatter.format(meterBasis.highestCompletedHours)} h)`]
+                        : []
                     return <tr className={`customer-service-row status-${maintenanceStatusClass}`} key={item.gr_equipmentid} onDoubleClick={onOpenEquipment ? () => onOpenEquipment(item) : undefined}>
                         {canManage && <td className="select"><input type="checkbox" aria-label={`Select ${item.gr_fleet || 'Equipment'}`} checked={selectedIds.has(item.gr_equipmentid)} disabled={isSaving} onChange={() => setSelectedIds((current) => { const next = new Set(current); if (next.has(item.gr_equipmentid)) next.delete(item.gr_equipmentid); else next.add(item.gr_equipmentid); return next })} /></td>}
                         <td><button type="button" disabled={!onOpenEquipment} onClick={() => onOpenEquipment?.(item)}>{display(item.gr_fleet)}</button><small>{display(item.gr_serial)}</small></td>
@@ -279,6 +294,7 @@ export default function CustomerServicingTab({
                         <td className="customer-service-reading customer-service-meter">
                             <strong>{item.gr_currenthourmeter != null ? `${numberFormatter.format(item.gr_currenthourmeter)} h` : 'Not recorded'}</strong>
                             <small>{item.gr_currenthourmeterrecordeddate ? `Recorded ${formatWofDateOnly(item.gr_currenthourmeterrecordeddate)}` : 'Reading date unavailable'}</small>
+                            {meterBasis.isStale && <small className="customer-service-stale-meter">Below completed-service reading</small>}
                         </td>
                         <td className="customer-service-reading customer-service-last">
                             <div className="customer-service-event">
@@ -306,9 +322,10 @@ export default function CustomerServicingTab({
                                     ? <><strong>{numberFormatter.format(Math.abs(remaining))} h</strong><span>{remaining < 0 ? 'overdue' : 'remaining'}</span></>
                                     : <strong className="customer-service-due-unavailable">Hours unavailable</strong>}
                                 <small>{dueDate ? `Due ${formatWofDateOnly(dueDate)}` : 'Due date unavailable'}</small>
+                                {meterBasis.isStale && meterBasis.highestCompletedHours != null && <small className="customer-service-meter-basis">Calculated from {numberFormatter.format(meterBasis.highestCompletedHours)} h completed-service reading</small>}
                             </div>
                         </td>
-                        <td className="quality"><EquipmentDataQualityIndicator equipment={item} servicePlans={plans} additionalWarnings={setupIssues} /></td>
+                        <td className="quality"><EquipmentDataQualityIndicator equipment={item} servicePlans={plans} additionalWarnings={[...setupIssues, ...meterIssues]} /></td>
                     </tr>
                 })}</tbody>
             </table>

@@ -225,6 +225,7 @@
 .customer-service-reading strong { display: block; color: #22342b; font-size: .88rem; font-weight: 790; line-height: 1.12; }
 .customer-servicing-table .customer-service-reading small { margin-top: 3px; color: #485950; font-size: .74rem; font-weight: 590; line-height: 1.2; }
 .customer-service-meter strong { color: #125e55; font-size: .88rem; }
+.customer-service-meter .customer-service-stale-meter { color: #94620a; font-weight: 760; }
 .customer-service-event { display: grid; grid-template-columns: minmax(68px,auto) minmax(0,1fr); align-items: center; gap: 8px; }
 .customer-service-type { max-width: 92px; color: #35453d; font-size: .77rem; font-weight: 540; line-height: 1.2; }
 .customer-service-event-details { display: grid; gap: 2px; min-width: 0; padding-left: 8px; border-left: 1px solid #d6dfda; }
@@ -237,6 +238,7 @@
 .customer-service-due > strong { grid-column: 1; grid-row: 1; color: #1c3026; font-size: .88rem; font-weight: 820; line-height: 1.12; }
 .customer-service-due > span:not(.customer-maintenance-status) { grid-column: 2; grid-row: 1; color: #46574e; font-size: .67rem; font-weight: 760; letter-spacing: .02em; line-height: 1.12; text-transform: uppercase; }
 .customer-service-due > small { grid-column: 1 / -1; grid-row: 2; margin-top: 3px; color: #3f5148; font-size: .72rem; font-weight: 620; line-height: 1.2; }
+.customer-service-due > .customer-service-meter-basis { grid-row: 3; color: #805b0a; font-size: .68rem; }
 .customer-service-due .customer-service-due-unavailable { grid-column: 1 / 3; font-size: .73rem; line-height: 1.1; }
 .customer-servicing-status { display: inline-flex; padding: 4px 8px; border-radius: 999px; background: #e8ecea; color: #59645e; font-size: .68rem; font-weight: 720; line-height: 1; white-space: nowrap; }
 .customer-servicing-status.status-122830001 { background: #dcf2e9; color: #176f56; }

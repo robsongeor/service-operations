@@ -3,6 +3,15 @@
 Reviewed 8 December 2026 against V2 Live and the deployed V3 environment.
 This page is a current summary, not a release history or blanket live-cloud certification.
 
+## Customer Servicing meter calculation correction — V3 release candidate, 8 December 2026
+
+The V3 Customer Servicing table no longer substitutes zero for an Equipment record with no Last
+Known Hour Meter; its hour-based remaining value is unavailable. When a saved meter is below the
+highest completed-service reading, the table keeps the saved value visible and flags it as stale,
+but calculates and sorts hours remaining from the completed-service reading. This safeguard is
+read-only and does not modify Equipment or maintenance history. Regression coverage includes
+missing, stale, current and invalid meter evidence.
+
 ## Job Card completion updates Equipment hours — V3 live, 8 December 2026
 
 V3 commit `d8f4947` deployed successfully through Azure Static Web Apps run `47895020172`. The

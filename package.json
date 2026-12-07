@@ -26,7 +26,7 @@
     "test:job-sheet": "node --experimental-strip-types --test tests/jobSheetPdf.test.ts",
     "test:site-check-assignment": "node --experimental-strip-types --test tests/siteCheckAssignment.test.ts",
     "test:job-photo": "node --experimental-strip-types --test tests/jobPhoto.test.ts",
-    "test:customer-dashboard": "node --experimental-strip-types --test tests/customerDashboardJobs.test.ts tests/customerDashboardSiteSettings.test.ts tests/customerSiteEquipmentCsv.test.ts tests/purchaseOrderRecipients.test.ts",
+    "test:customer-dashboard": "node --experimental-strip-types --test tests/customerDashboardJobs.test.ts tests/customerDashboardSiteSettings.test.ts tests/customerServicingHours.test.ts tests/customerSiteEquipmentCsv.test.ts tests/purchaseOrderRecipients.test.ts",
     "test:site-checks": "node --experimental-strip-types --test tests/siteChecks.test.ts tests/siteCheckChecklistAdmin.test.ts",
     "test:jobs-site-checks": "node --experimental-strip-types --test tests/jobDescription.test.ts tests/jobLifecycle.test.ts tests/jobMap.test.ts tests/jobsDataCache.test.ts tests/jobsPagination.test.ts tests/jobsRealtime.test.ts tests/jobsSiteChecksIntegration.test.ts tests/jobSpreadsheetImport.test.ts tests/schedulerDataLoading.test.ts",
     "test:quotes": "node --experimental-strip-types --test tests/quotePoRequestInvoice.test.ts tests/quotesDataLoading.test.ts",

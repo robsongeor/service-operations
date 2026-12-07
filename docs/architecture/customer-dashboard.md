@@ -281,6 +281,11 @@ queries and do not start the global Jobs list.
   Customer's due-soon and overdue service totals.
 - The Last Known Hour Meter recorded date is derived from the latest already-loaded completed
   Job containing an hour-meter reading, avoiding per-row Dataverse requests.
+- Customer Servicing never treats a missing Equipment meter as zero: hour-based remaining values
+  stay unavailable until a meter is recorded. If the saved meter is below the highest completed
+  service reading, the table preserves and flags the stale saved value but uses the completed-service
+  reading as the calculation floor. This is a display and sorting safeguard only; it does not write
+  to Equipment or maintenance history.
 - Disabled Site Check schedules do not participate in status reporting or allow new checks,
   but their historical data is never cleared.
 - PO routing is current configuration. It never proves email delivery or PO receipt and does not
