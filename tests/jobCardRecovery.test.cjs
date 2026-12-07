@@ -48,7 +48,7 @@ test('reconciliation discovery includes office-filed cards and advances past wai
         checked.push(jobId)
         return Response.json({ gr_jobid: jobId, _gr_mechanic_value: id(900), gr_status: 122830000, '@odata.etag': 'W/"1"' })
     } })
-    assert.equal((await run()).movedToCompletionReview, 1)
+    assert.equal((await run()).completed, 1)
     assert.equal((await run()).movedToCompletionReview, 1)
     assert.deepEqual([...new Set(checked)], [id(1001), id(1002)])
     assert.equal(store.reconciliationCursor, '')

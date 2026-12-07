@@ -27,8 +27,8 @@ It does not replace the detailed security, storage or rollout documents.
 - Technician form, draft recovery, time/travel, parts, meter, observations and photos.
 - Immutable submission evidence and private office access.
 - Open jobs, Submitted, Needs follow-up and Completed office queues.
-- Office audit, correction, follow-up, GreenTree-entry confirmation and optional automatic meter sync.
-- Conservative multi-technician completeness and the With Technician → Completion Review attempt.
+- Office audit, correction, follow-up, GreenTree-entry confirmation and terminal meter promotion.
+- Conservative multi-technician completeness, Completion Review and protected all-cards completion.
 
 ### Deliberately outside this workflow
 
@@ -36,8 +36,9 @@ It does not replace the detailed security, storage or rollout documents.
 - **External suppliers:** no Staff identity, Job Assignment, emailed technician card or expected return.
 - **Legacy Dataverse Job Cards:** historical read-only evidence; never the current Azure lifecycle.
 - **Technician workspace:** parked. A bearer link opens one Job only and cannot list assignments.
-- **Operational completion:** office filing does not complete the Job. Current type-specific completion
-  remains separate until the future Service/WOF card contract and atomic processor are accepted.
+- **WOF completion:** the existing WOF expiry workflow remains separate until its type-specific Job
+  Card evidence and atomic processor are accepted. Ordinary and classified Service Job Cards use
+  the all-cards completion transaction described below.
 - **GreenTree data entry:** staff enter GreenTree separately; the app records office workflow only.
 
 ## Actors and authorities
@@ -86,8 +87,8 @@ route alone is not authorization.
 | 10 | Every current required return is verified. | Only an Allocated Job may move to Completion Review; incomplete/unavailable checks block. | Multi-tech progress becomes all received/withdrawn. |
 | 11 | Reviewer checks evidence and optionally starts GreenTree entry. | Azure office audit records actor/time; no evidence is changed and no lock is taken. | Pending → In review, shown under Needs follow-up. |
 | 12 | Reviewer records follow-up/corrections as needed. | Required notes append to audit; Resume returns follow-up to In review. | Shared queue reflects latest ETag-protected action. |
-| 13 | GreenTree entry is genuinely finished; reviewer marks complete. | Office outcome becomes Processed in GreenTree; when enabled, a valid submitted meter/date is automatically synchronized to the linked Job. | Card moves to Completed; meter state reports applied, superseded, pending, or failed. |
-| 14 | Every current required card is processed and any submitted meter work is settled. | The protected reconciliation changes an eligible Job to Complete and stamps its server completion date; Service plan baselines are not written. WOF retains its separate accepted workflow. | Pending, failed or conflicting meter work keeps the Job in Completion Review. |
+| 13 | GreenTree entry is genuinely finished; reviewer marks complete. | Office outcome becomes Processed in GreenTree. | Card moves to Completed. |
+| 14 | Every current required card is processed. | The protected transaction selects the latest dated accepted meter, rejects same-day conflicts and Equipment mismatches, completes the Job, and advances the Equipment snapshot unless it is newer. Classified A/B/C Service history is then derived from the completed Job; plan baselines are not written. WOF retains its separate workflow. | Successful completion updates Job and machine hours together; unresolved evidence keeps the Job in Completion Review. |
 
 ## State models
 
@@ -418,13 +419,13 @@ Compatibility rules:
 | JC-F09 | Attempt to reopen terminal outcome | Unavailable/rejected in current UI/API. | Current; structured reopen undecided |
 | JC-F10 | Stale ETag/two reviewers | Reject write, keep local draft, require refresh before deciding again. | Current |
 | JC-F11 | Unsupported fields/actor spoofing/activity overflow | Fail closed. Server authors identity/time. | Current |
-| JC-F12 | Card has a meter but approval feature is off | Complete office filing without silently approving/writing the meter. | Current release behavior |
+| JC-F12 | Card has a meter and optional early-writer feature is off | File the office outcome; terminal all-cards completion still owns the accepted Job/Equipment meter transaction. | Current terminal behavior |
 | JC-F13 | Automatic meter sync enabled | Mark complete uses the immutable submitted whole-hour reading and submitted valid recorded date without a second office confirmation; missing/invalid dates block filing. | Gated/off in released build |
 | JC-F14 | Meter write succeeds | Patch only bound Job reading/date/type/reference under ETag; no completion/maintenance fields. | Gated |
 | JC-F15 | Meter write fails after processing evidence is saved | Show pending/failed and allow idempotent retry; office evidence remains filed. | Gated |
 | JC-F16 | Newer reading, changed Equipment, completed Job, same-day conflict or provenance mismatch | Do not overwrite silently; require operations reconciliation. | Gated fail-closed rule |
-| JC-F17 | Every current required card is office-processed | After submitted meter work is applied or safely superseded, change eligible With Technician/Completion Review Job to Complete and stamp the server completion date. | Implemented locally; deployment gated |
-| JC-F18 | Required meter work is pending, failed or conflicting | Keep the Job in Completion Review; do not complete around the meter writer. | Implemented locally; fail closed |
+| JC-F17 | Every current required card is office-processed | Atomically record the latest dated meter on the eligible Job, advance Equipment if not older, change the Job to Complete, and stamp the server completion date. | Current source contract |
+| JC-F18 | Latest-date conflict, changed Equipment, stale ETag or rejected transaction | Keep the Job in Completion Review; do not partially update Job or Equipment. | Current fail-closed rule |
 
 ### G. Compatibility, failures and security
 

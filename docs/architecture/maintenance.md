@@ -239,9 +239,14 @@ visible for review instead of receiving an invented completion date or hour read
   while a sustained lower sequence is treated as a meter reset and starts a new segment.
 - With `VITE_JOB_CARD_METER_APPROVAL_ENABLED`, an open Job can also supply an automatically
   office-processed Actual reading. Its provenance reference must match the current hours, recorded
-  date and equipment. Marking GreenTree processing complete updates usage evidence only, not service
-  completion or plan history. Both frontend/backend flags remain off pending writer-identity,
-  permission, deployment, and live acceptance.
+  date and equipment. This optional early Job-only writer remains a separate legacy rollout path.
+- When every current required Job Card has been office-processed, the server-owned completion path
+  writes the selected latest dated Actual reading to the Job and advances the Equipment current-meter
+  snapshot in the same ETag-protected transaction when the reading is not older. This terminal path
+  does not depend on the optional early-writer feature flags.
+- A completed Job Card for a classified A/B/C Service Job immediately becomes primary servicing
+  history through the existing completed-Job resolver. Checkover remains usage-only. Neither path
+  rewrites saved Equipment Service Plan baseline fields.
 - When completed Jobs contain usable meter evidence, the reading from the latest dated completed
   Job (or valid office-processed open Job when enabled) is the operational Last Known Hour Meter for displays, completion comparisons, service-due
   calculations, and forecasts. The Equipment current-meter fields are a fallback only when no such

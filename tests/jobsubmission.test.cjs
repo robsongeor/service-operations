@@ -799,12 +799,102 @@ test('scheduled reconciliation retries submitted Job Cards and reports blocked J
         meterApplied: 0,
         meterFailed: 0,
         movedToCompletionReview: 1,
+        completed: 0,
         unchanged: 1,
         failed: 0,
         truncated: false,
     })
     assert.equal(patches.length, 1)
     assert.doesNotMatch(JSON.stringify(result), /00000000|submitted|outstanding/)
+})
+
+test('finished Job Cards atomically complete the Job and advance the linked Equipment meter', async () => {
+    const jobId = '00000000-0000-4000-8000-000000000001'
+    const equipmentId = '00000000-0000-4000-8000-000000000002'
+    const technicianId = '00000000-0000-4000-8000-000000000003'
+    const reviewId = '00000000-0000-4000-8000-000000000004'
+    const records = [{
+        tokenHash: 'processed-card', reviewId, sourceJobId: jobId, equipmentId, technicianId,
+        assignmentId: '', status: 'reviewed', officeStatus: 'processedInGreenTree',
+        hourMeter: 7247, hourMeterRecordedDate: '2026-12-07',
+        createdOn: '2026-12-07T01:00:00Z', outcomeOn: '2026-12-07T03:00:00Z',
+    }]
+    const calls = []
+    const fetchImpl = async (url, options = {}) => {
+        calls.push({ url: String(url), options })
+        if (String(url).includes('/gr_jobassignments?')) return Response.json({ value: [] })
+        if (String(url).includes('/gr_equipments(')) return Response.json({
+            gr_equipmentid: equipmentId,
+            gr_currenthourmeter: 7000,
+            gr_currenthourmeterrecordeddate: '2026-11-20',
+            '@odata.etag': 'W/"30"',
+        })
+        if (String(url).endsWith('/$batch')) return new Response([
+            '--response',
+            'HTTP/1.1 204 No Content',
+            '--response',
+            'HTTP/1.1 204 No Content',
+        ].join('\r\n'), { status: 200 })
+        return Response.json({
+            gr_jobid: jobId,
+            _gr_mechanic_value: technicianId,
+            _gr_equipment_value: equipmentId,
+            gr_status: statusAutomation._test.JOB_STATUS_COMPLETION_REVIEW,
+            gr_jobtype: 122830001,
+            gr_servicetype: 122830002,
+            statecode: 0,
+            gr_registrationvoid: false,
+            '@odata.etag': 'W/"20"',
+        })
+    }
+
+    assert.equal(await statusAutomation.completeJobAfterAllRequiredCardsProcessed({
+        jobId,
+        records,
+        dataverseOrigin: 'https://example.crm.dynamics.com',
+        authorization: 'Bearer application-token',
+        completedOn: '2026-12-07T03:00:00Z',
+        fetchImpl,
+    }), true)
+
+    const batch = calls.find((call) => call.url.endsWith('/$batch'))
+    assert.ok(batch)
+    assert.match(batch.options.body, /PATCH \/api\/data\/v9\.2\/gr_jobs\(00000000-0000-4000-8000-000000000001\)/)
+    assert.match(batch.options.body, /PATCH \/api\/data\/v9\.2\/gr_equipments\(00000000-0000-4000-8000-000000000002\)/)
+    assert.match(batch.options.body, /"gr_status":122830003/)
+    assert.match(batch.options.body, /"gr_hourmeter":7247/)
+    assert.match(batch.options.body, /"gr_currenthourmeter":7247/)
+    assert.match(batch.options.body, /"gr_hourmeterrecordeddate":"2026-12-07"/)
+    assert.match(batch.options.body, /"gr_currenthourmeterrecordeddate":"2026-12-07"/)
+    assert.match(batch.options.body, new RegExp(`${reviewId}\\|7247\\|2026-12-07\\|${equipmentId}`))
+})
+
+test('finished Job Cards retain a newer Equipment meter and reject conflicting latest readings', async () => {
+    const id = (suffix) => `00000000-0000-4000-8000-${String(suffix).padStart(12, '0')}`
+    const record = (review, hours) => ({
+        tokenHash: `card-${review}`, reviewId: id(review), sourceJobId: id(1), equipmentId: id(2), technicianId: id(review + 10),
+        assignmentId: '', status: 'reviewed', hourMeter: hours, hourMeterRecordedDate: '2026-12-07', createdOn: '2026-12-07T01:00:00Z',
+    })
+    assert.throws(() => statusAutomation._test.completionMeter([record(4, 7200), record(5, 7250)]), /different hour-meter readings/)
+
+    const calls = []
+    await statusAutomation.completeReviewedJob({
+        jobId: id(1), records: [record(4, 7200)], dataverseOrigin: 'https://example.crm.dynamics.com',
+        authorization: 'Bearer application-token', expectedJobEtag: 'W/"20"', fetchImpl: async (url, options = {}) => {
+            calls.push({ url: String(url), options })
+            if (String(url).includes('/gr_equipments(')) return Response.json({
+                gr_equipmentid: id(2), gr_currenthourmeter: 7300, gr_currenthourmeterrecordeddate: '2026-12-08', '@odata.etag': 'W/"30"',
+            })
+            if (String(url).endsWith('/$batch')) return new Response('HTTP/1.1 204 No Content', { status: 200 })
+            return Response.json({
+                gr_jobid: id(1), _gr_equipment_value: id(2), gr_status: statusAutomation._test.JOB_STATUS_COMPLETION_REVIEW,
+                gr_jobtype: 122830000, statecode: 0, gr_registrationvoid: false, '@odata.etag': 'W/"20"',
+            })
+        },
+    })
+    const batch = calls.find((call) => call.url.endsWith('/$batch'))
+    assert.equal((batch.options.body.match(/PATCH \/api\/data\/v9\.2\//g) || []).length, 1)
+    assert.doesNotMatch(batch.options.body, /gr_currenthourmeter/)
 })
 
 test('authenticated per-Job history includes Azure lifecycle states without exposing tokens or evidence', async () => {

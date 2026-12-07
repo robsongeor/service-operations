@@ -1,4 +1,11 @@
-# Job Card meter writer — controlled rollout
+# Optional early Job Card meter writer — controlled rollout
+
+> **Superseded as the terminal completion dependency on 8 December 2026.** This checklist still
+> governs the optional feature that copies a processed reading to an open Job before all required
+> cards are complete. The normal all-cards-processed path now writes the selected Job meter,
+> advances the Equipment snapshot when appropriate, and completes the Job in one protected
+> transaction using the existing completion identity. Do not enable this optional early writer
+> merely to obtain terminal completion behavior.
 
 Reviewed 30 November 2026. **The Job columns and guard capability are deployed, but the meter-writer
 identity, role, secure configuration, credentials, and feature flags are not activated.** The technician app remains parked. This checklist covers office-processed

@@ -49,13 +49,13 @@ are independent layers. Test all applicable layers.
 
 ## Feature-specific release gates
 
-- **Job Cards:** follow the [office-approval activation report](docs/reviews/2026-10-10-job-card-implementation.md).
-  Meter/continuation flags are off; verify schema, narrow server identity, authoritative shared backend,
-  retries and real-account acceptance. The signed-in technician app is parked; do not expand the pilot.
-  Unified guard assembly `1.0.24.0` is deployed, but that does not enable the independent meter or
-  continuation switches or prove their application-identity acceptance.
-  Follow the [meter-writer rollout checklist](docs/job-card-meter-writer-rollout.md); explicit
-  production approval and real-identity acceptance remain required. Do not grant humans meter writes.
+- **Job Cards:** terminal all-cards completion now owns the accepted Job reading, Equipment current
+  meter advancement and Job completion in one ETag-protected transaction. Verify a controlled
+  Breakdown/Service completion, newer-Equipment preservation, same-day conflict behavior and
+  A/B/C servicing history with the server application identity. The signed-in technician app is
+  parked; do not expand the pilot. The independent cursor switch remains off. The
+  [meter-writer rollout checklist](docs/job-card-meter-writer-rollout.md) now applies only to the
+  optional early Job-only write; do not grant humans meter writes to enable it.
 - **External supplier:** enable only after schema/plugin contract and restricted create/edit/save
   tests pass; no staff record created; validate display, dispatch and status behavior.
 - **Hour-meter classification:** test Actual/Estimated writes, date-only handling, missing data

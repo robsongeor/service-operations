@@ -247,14 +247,16 @@ build still requires its normal deployment and named-role acceptance before this
 Service completion no longer writes manual Equipment Service Plan baselines. Completed Service Jobs
 with A/B/C type, completion date and hours are the primary maintenance history; Checkover records
 usage but does not satisfy A/B/C. Saved historical baselines remain fallback evidence only. Locally,
-when every current required Job Card is submitted and office-processed, the Job advances to Complete
-after any submitted meter has been safely applied or superseded. With the dedicated meter writer
-still inactive, a meter-bearing Job remains in Completion Review rather than completing without its
-reading. This automatic completion/application change is not deployed yet.
+when every current required Job Card is submitted and office-processed, the terminal processor
+selects the latest dated submitted reading, rejects same-day conflicts and changed Equipment, and
+advances Job completion plus the Equipment current-meter snapshot in one ETag-protected change set.
+A newer Equipment snapshot is retained. A classified A/B/C Service Job then becomes maintenance
+history through the existing resolver without writing plan baselines. This terminal completion path
+is independent of the optional early Job-only meter writer described below.
 
-## Automatic Job Card meter processing — local release validation, 30 November 2026
+## Optional early Job Card meter processing — local validation, 30 November 2026
 
-The office review flow now treats **Mark complete** as the meter-processing event. When a submitted
+This older optional path treats **Mark complete** as an early meter-processing event. When a submitted
 Job Card contains hours and a valid submitted reading date, the backend saves that immutable
 evidence and the verified processing administrator, then conditionally writes only
 `gr_hourmeter`, `gr_hourmeterrecordeddate`, `gr_hourmeterreadingtype = Actual` and
@@ -270,10 +272,10 @@ Choice and recorded-date Date Only columns were verified, and the missing option
 `ServiceOperationsNew`. No business row was created or updated. The affected role, workflow and Job
 Card suites pass 93 tests; focused lint, the complete `npm test` run and production build pass.
 
-This capability is **not active yet**. The dedicated meter-writer application user, least-privilege
+This optional early-write capability is **not active yet**. The dedicated meter-writer application user, least-privilege
 role assignment, secure guard tuple, protected server credentials, compatible backend/client
 deployment, both default-off feature flags and controlled allowed/denied live acceptance remain
-required. The local Servicing replacement described above is also awaiting application deployment.
+required. It is not required for terminal all-cards completion.
 
 The historical yellow-cliff meter backfill completed on 30 November 2026. Exact plan
 `782a9721b838925463efd3134f8bb435bcdb1503ae30edbef69977cd71325806`
@@ -615,8 +617,8 @@ approval, corrections are recorded by office staff, and the personal-account tec
    see the [Job Status lifecycle migration plan](docs/job-status-lifecycle-migration.md).
 2. This earlier decision is superseded for Service Jobs: Service Type is now required at Job
    creation, completed Job hours provide maintenance evidence, and no Service Plan baseline write is
-   required. Local office processing can change the Job to Complete after every current card is
-   processed and meter work is settled. The manual WOF path remains until its type-specific evidence
+   required. Local office processing changes the Job to Complete after every current card is
+   processed and its latest dated meter evidence passes the atomic Job/Equipment checks. The manual WOF path remains until its type-specific evidence
    and atomic side effects are replaced safely. See
    [Jobs architecture](docs/architecture/jobs.md#reviewed-job-card-completion).
 3. Service Coordination needs a shared Branch work queue plus a private user watchlist. Auckland's

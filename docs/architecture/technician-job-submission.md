@@ -8,13 +8,14 @@
 
 ## Current release position
 
-As at 30 November 2026, V3 is deployed but continues to use the preserved shared Job Card backend.
+As at 8 December 2026, V3 continues to use the preserved shared Job Card backend.
 Existing emailed links, private photos and review records remain authoritative. Office recovery
 controls are shown only when that backend returns `officeRecoveryAvailable: true`; meter-date
-capture has the equivalent `meterRecordedDateAvailable: true` capability check. Automatic
-office-processed meter synchronization and cursor queue paging remain separately feature-flagged and are off in the
-released build. The technician workspace remains parked; technicians use one emailed link for one
-Job/assignment. These statements describe release state, not permission to enable the gated paths.
+capture has the equivalent `meterRecordedDateAvailable: true` capability check. The optional early
+Job-only meter writer and cursor queue paging remain separately feature-flagged. Final all-cards-
+processed completion does not use that early-writer flag: it owns the accepted Job reading,
+Equipment current-meter advancement, and operational completion together. The technician workspace
+remains parked; technicians use one emailed link for one Job/assignment.
 
 For end-to-end mapping, read this page first, then:
 
@@ -33,11 +34,11 @@ Licensed office generation reads Dataverse using the caller's delegated token th
 `X-Dataverse-Authorization` and a `WhoAmI` check. Authenticated office review may separately read
 current contact/Quote context with the active account's delegated Dataverse token. Anonymous lookup
 and photo upload do not call Dataverse. The technician browser receives no Dataverse credential.
-After saving final evidence, the server currently obtains its application token and attempts an
+After saving final evidence, the server obtains its application token and attempts an
 Allocated → Completion Review update after checking both Azure lifecycles and the current primary/
-active-assignment roster. This is not evidence import or operational completion. Local recovery
-and office-processed meter changes are described in the [implementation report](../reviews/2026-10-10-job-card-implementation.md);
-deployment, assignment concurrency and durable monitoring still require acceptance.
+active-assignment roster. When every current return is subsequently office-processed, the same
+protected server workflow performs operational completion and dated meter promotion. Recovery and
+the optional early Job-only meter path are described in the [implementation report](../reviews/2026-10-10-job-card-implementation.md).
 
 V2-only releases remain compatible with the older shared backend: detail responses must explicitly
 advertise `officeRecoveryAvailable: true` before Resume, correction or technician-return controls
@@ -104,25 +105,28 @@ Coordinator, or `Service Operations - Office Admin` for Office Admin / Job Card 
 Admin, Job Book Only, disabled and unrecognised users are denied. Blob responses are authenticated,
 private/no-store, attachment-only and nosniff; no credentials or Blob URLs are public.
 
-Azure submission/review does not change Dataverse Job Card Status, complete a Job, change Completed
-Date, Equipment hours, maintenance or assignments, or create follow-up work/Quotes. With the new
-meter gate enabled, the existing office **Mark complete** event automatically updates the Job's
-meter fields from immutable submitted evidence; technician submission alone never does so. Original
-evidence remains unchanged.
-This remains the current boundary while type-specific completion cards are designed. The agreed
-future Service card will carry the Service Type, completion date and classified/dated completion
-meter evidence required by the atomic maintenance workflow. The agreed future WOF card will carry
-the completion date, classified/dated completion meter and new WOF expiry required by the atomic
+Technician submission alone does not change Dataverse Job Card Status, operational completion,
+Equipment hours, maintenance, assignments, follow-up work or Quotes. The office **Mark complete**
+event records its terminal Azure outcome. Once every current required lifecycle is processed, the
+server selects the latest dated submitted meter, verifies Job/Equipment identity and same-day
+consistency, then atomically writes the Job reading and completion plus the Equipment current meter
+when that reading is not older. Original evidence remains unchanged.
+
+Service Type remains an office-owned Job field established before dispatch. A completed classified
+A/B/C Service Job flows through the normal servicing-history resolver without plan-baseline writes;
+Checkover contributes only meter/usage history. The future WOF card will carry the completion date,
+classified/dated meter and new WOF expiry required by the atomic
 inspection/Equipment workflow. These fields extend the same assignment-owned evidence lifecycle;
 they do not authorize a public browser to write Dataverse or directly set Job Status. The deferred
 completion processor and retirement gates are owned by
 [Jobs — Reviewed Job Card completion](jobs.md#reviewed-job-card-completion).
-The local meter writer uses only dedicated backend `JOB_CARD_METER_DATAVERSE_*` credentials,
+The optional early Job-only meter writer uses only dedicated backend `JOB_CARD_METER_DATAVERSE_*` credentials,
 including in scheduled retry; it cannot fall back to the general/GreenTree token. Guard `1.0.2.0`
 binds its role, application and system user to the four-field Job patch. The human reviewer still
 authorizes the action and Azure records attribution. The [writer rollout checklist](../job-card-meter-writer-rollout.md)
 records the provisioned schema and owns the remaining identity, configuration, deployment and
-acceptance gates; this path is not yet active.
+acceptance gates for that optional early-write path. It is not a prerequisite for the terminal
+all-cards completion transaction.
 Submission's separate server-side Completion Review attempt can change `gr_status`; office review
 actions themselves do not. A failed attempt preserves the accepted submission. Local retry discovery
 now includes pending and filed cards and saves continuation progress; verify the actual scheduler,
@@ -151,14 +155,14 @@ No invoice required action is rejected by the server. Any existing records with 
 read-only in Completed with their original audit, not relabelled as GreenTree processing. Further-work
 and safety reports stay prominent but do not block V1 processing.
 
-When the meter-writer backend gate is enabled, the same **Mark complete** action automatically binds
-the technician-submitted whole-hour reading and its submitted Date Only reading date to the linked
-Job. There is no separate office meter confirmation or correction form. The server first saves the
-processing actor and immutable source values in Azure, then conditionally writes only `gr_hourmeter`,
-`gr_hourmeterrecordeddate`, Actual `gr_hourmeterreadingtype`, and
-`gr_hourmeterapprovalreference` to the still-open bound Job. A missing or invalid submitted date
-blocks filing and must enter Needs follow-up; the server never invents a date. This action does not
-update Equipment, maintenance plans, WOF state, or operational Job status.
+The same **Mark complete** action requires a valid submitted Date Only whenever hours are supplied;
+there is no separate office meter confirmation or replacement form. After the last current card is
+processed, the server checks the authoritative roster, Job state and Equipment binding. It rejects
+conflicting readings on the latest date, then writes `gr_hourmeter`,
+`gr_hourmeterrecordeddate`, Actual `gr_hourmeterreadingtype`, the bound provenance reference,
+`gr_completeddate`, and Complete status. It also advances the Equipment meter/date in the same
+change set unless Equipment already has a newer dated reading. A missing/invalid date or conflict
+leaves the Job in Completion Review for reconciliation; the server never invents a value.
 
 All changes use explicit server actions and the loaded ETag. Conflict responses preserve the local
 dialog text and require refresh before retry. Activity history is server-authored and bounded.

@@ -1,6 +1,9 @@
 # Job Cards: office meter processing and recovery
 
-Working-tree implementation from 10 October 2026, updated 30 November 2026. **Not activated.**
+Working-tree implementation from 10 October 2026, updated 30 November 2026. **Historical rollout
+report for the optional early Job-only meter writer.** On 8 December 2026, terminal
+all-cards-processed completion was separated from this gate and now owns Job completion plus dated
+Equipment meter promotion atomically.
 This updates the findings in the [initial review](2026-10-10-job-card-review.md), not the
 separate [application-wide release gates](../../RELEASE_READINESS.md).
 
@@ -14,13 +17,16 @@ separate [application-wide release gates](../../RELEASE_READINESS.md).
 - **The signed-in technician app is parked at the owner's request.** Keep existing emailed
   single-job links and the current two-recipient pilot. No personal-account access, broader
   roster, new identity provider, licences or cloud resources have been provisioned.
-- Filing a card in Completed confirms office GreenTree entry. It does not complete the
-  operational Job, perform GreenTree entry or advance service/WOF history.
+- Filing one card in Completed confirms office GreenTree entry. When it is the last current required
+  card, the terminal processor completes the operational Job and promotes accepted dated meter
+  evidence. It never performs GreenTree entry. Classified A/B/C Service history is derived from the
+  completed Job; WOF expiry remains a separate workflow.
 
 ## Implemented locally
 
 | Area | Behavior | Release boundary |
 | --- | --- | --- |
+| Terminal all-cards completion (8 December addendum) | Select the latest dated current-lifecycle meter, reject same-day conflicts/changed Equipment, then atomically write Job completion and reading plus a non-older Equipment snapshot. Classified A/B/C Service Jobs become servicing history through the existing resolver. | Independent of the optional early-writer flag; controlled live acceptance remains required. |
 | Meter processing | Mark complete automatically uses the immutable technician-submitted whole-hour reading and its valid submitted Date Only reading date. Missing/invalid dates block filing and require Needs follow-up; no value is invented. | Backend gate remains off; dedicated writer identity/permissions still required. |
 | Meter synchronization | Save the source reading/date and processing actor durably in Azure, then conditionally patch only the Job's reading, date, Actual classification and provenance reference. Show pending/failed updates and an explicit retry. | No Equipment, service-plan, WOF or operational-status write in this action. |
 | Meter writer identity | Dedicated backend credentials and the meter guard contract bind the application, system user and role to the four-field operation before any broad-role bypass. | Guard capability is included in the newer live assembly and the reference column is provisioned; role, identity, secure tuple and credentials are not deployed. |

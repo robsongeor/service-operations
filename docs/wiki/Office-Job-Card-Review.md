@@ -3,8 +3,8 @@
 This guide is for **Full Access**, **Service Coordinator**, and **Office Admin / Job Card Admin**
 users processing technician Job Card submissions. Job Book Admin and Job Book Only do not have this
 access. Reviewing a single Job Card records the office workflow. The Job closes only after every
-current required card is processed and submitted meter work is settled. Review does not send
-information to GreenTree automatically.
+current required card is processed and its latest dated meter evidence passes the completion checks.
+Review does not send information to GreenTree automatically.
 
 Some recovery controls, including **Resume entry**, office corrections and **Technician returns**,
 appear only when the shared Job Card service supports them. Their absence is a release capability
@@ -74,17 +74,21 @@ Use **Mark complete** only after GreenTree entry is genuinely complete.
 3. Confirm **Mark complete**.
 
 This moves the card to **Completed** and records who completed it and when. It cannot be reopened in
-this workflow. When all current required cards are processed and submitted meter work is settled,
-the Job is changed to Complete. This does not send data to GreenTree.
+this workflow. When all current required cards are processed, the server selects the latest dated
+submitted reading, checks that the Job still belongs to the same Equipment, and rejects different
+readings on the same latest date. It then marks the Job Complete, saves that reading as Actual, and
+updates the machine's Last Known Hour Meter in one transaction when Equipment does not already hold
+a newer reading. This does not send data to GreenTree.
 
-When automatic meter synchronization is enabled and the submitted card contains hours, Mark complete
-copies the technician-submitted reading and its recorded date to the linked Job as Actual. No separate
-office confirmation is required. The screen reports whether the write was applied, superseded by a
-newer Job reading, or needs retry. The meter write itself does not complete the Job, update
-Equipment, or advance its service schedule; the separate all-cards-processed reconciliation owns
-Job completion. Use **Retry Job meter update** only when the review shows that the meter update is
-pending or failed. A card with hours but no valid submitted reading date must move to Needs follow-up;
-the application does not invent a date.
+For a Service Job, Checkover/A/B/C must already be saved on the Job. A completed A/B/C Job then
+appears in servicing history and advances the derived maintenance recommendation; no manual service
+baseline or Equipment Service Plan baseline is written. Checkover updates meter history only. A card
+with hours but no valid submitted reading date, an Equipment mismatch, or a same-day meter conflict
+stays in Completion Review and needs reconciliation; the application does not invent a date.
+
+The older **Retry Job meter update** control belongs to the separately gated early Job-only meter
+writer. It may still appear for an existing pending/failed early-write approval, but terminal
+all-cards completion no longer depends on that feature being enabled.
 
 ## Technician returns
 

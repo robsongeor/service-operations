@@ -12,8 +12,8 @@ by scanning the repository.
 | Project rules and document routing | [`../AI_CONTEXT.md`](../AI_CONTEXT.md) |
 | Source audit: readiness, defects and refactor opportunities | [`reviews/2026-10-10-application-audit.md`](reviews/2026-10-10-application-audit.md) |
 | Job Card review screens, tracking/recovery gaps and next work | [`reviews/2026-10-10-job-card-review.md`](reviews/2026-10-10-job-card-review.md) |
-| Automatic office-processed Job Card meters, recovery implementation and activation gates | [`reviews/2026-10-10-job-card-implementation.md`](reviews/2026-10-10-job-card-implementation.md) |
-| Dedicated Job Card meter identity, guard rollout and rollback | [`job-card-meter-writer-rollout.md`](job-card-meter-writer-rollout.md) |
+| Job Card completion meters, recovery history and optional early-writer gates | [`reviews/2026-10-10-job-card-implementation.md`](reviews/2026-10-10-job-card-implementation.md) |
+| Optional early Job-only meter identity, guard rollout and rollback | [`job-card-meter-writer-rollout.md`](job-card-meter-writer-rollout.md) |
 | Obsolete features, dependencies and safe-removal checks | [`architecture/retirement-plan.md`](architecture/retirement-plan.md) |
 | Active branch, blockers, and deployment readiness | [`../CURRENT_STATE.md`](../CURRENT_STATE.md) |
 | Current V3 managed-worklist release record | [`features/SERVICE_COORDINATION_V3_MANAGED_WORKLIST.md`](features/SERVICE_COORDINATION_V3_MANAGED_WORKLIST.md) |

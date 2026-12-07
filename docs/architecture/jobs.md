@@ -568,13 +568,21 @@ The target design gives each completion-sensitive Job type a completable technic
   Card contract. Type-specific completion answers extend that contract; they do not create a second
   unrelated submission workflow.
 
-Automatic **Completion Review → Complete** processing now runs locally after every current required
-Job Card lifecycle is submitted and office-processed. If a submitted card contains meter evidence,
-that evidence must already be applied or safely superseded; pending, failed or conflicting meter
-work leaves the Job in Completion Review. The transition accepts With Technician or Completion
-Review and stamps the server completion date. It does not depend on GreenTree Closed/Finalised and
-does not invent missing readings or perform WOF side effects. Deployment and named-role acceptance
-remain gated with the meter writer.
+Automatic **Completion Review → Complete** processing runs after every current required Job Card
+lifecycle is submitted and office-processed. The final action selects the latest dated reading from
+the current technician lifecycles, rejects different readings on the same latest date, and verifies
+that the saved Job Card Equipment still matches the Job. It then completes the Job and, when the
+submitted date is not older than the Equipment snapshot, advances `gr_currenthourmeter` and
+`gr_currenthourmeterrecordeddate` in the same ETag-protected Dataverse change set. A newer Equipment
+snapshot is retained while the completed Job still keeps its historical reading. The transition
+accepts With Technician or Completion Review, stamps the server completion date, and does not depend
+on GreenTree Closed/Finalised. It does not invent missing readings or perform WOF side effects.
+
+For Service work, Checkover/A/B/C must already be saved on the Job. Completing an A/B/C Job makes
+that Job available to the existing cumulative servicing-history resolver; no Equipment Service Plan
+baseline is rewritten. Checkover updates usage/current-meter evidence but does not satisfy a planned
+service level. Scheduled reconciliation uses the same completion transaction for filed cards, so a
+transient failure can be retried without splitting Job and Equipment state.
 
 The one-time production reconciliation on 1 December 2026 applied the same evidence boundary to
 historical data. Its exact ETag-bound plan changed and re-read 223 eligible Jobs; 12 were already
@@ -638,8 +646,8 @@ The status-specific polling and provisioning contract is documented in
   old saved Site Check selection to the supported managed-work view while preserving status,
   search, sorting, office/scheduled filters, reset behavior and sticky-column preferences.
 - Job Status and Job Card Status are never interchangeable.
-- Completion Review is not completion until every current required card is processed and submitted
-  meter work is settled.
+- Completion Review is not completion until every current required card is processed and its latest
+  dated meter evidence can be reconciled without an Equipment mismatch or same-day conflict.
 - Every Job completed through an operational completion workflow must have linked Equipment and
   capture its completion hour meter. Controlled historical spreadsheet migration may create a
   completed record without meter evidence, but never updates Equipment meter or maintenance state.
@@ -655,9 +663,9 @@ The status-specific polling and provisioning contract is documented in
 - Successful dispatch moves only an Unallocated Job to Allocated. When the latest lifecycle for
   every non-withdrawn technician assignment has submitted evidence, an Allocated Job moves to
   Completion Review. Active, expired, replacement and truncated lifecycle histories block that
-  transition conservatively. After office processing completes every current card, the backend may
-  mark the Job Complete only when submitted meter work is applied or superseded. GreenTree status
-  does not determine this operational outcome.
+  transition conservatively. After office processing completes every current card, the backend
+  atomically records the selected reading on the Job, advances the Equipment snapshot when it is not
+  older, and marks the Job Complete. GreenTree status does not determine this operational outcome.
 - Generated Site Check Job status changes from both the Jobs table and Job drawer route
   through `siteCheckCompletionApi`. It reloads the parent and every sibling, blocks progress
   on expected-count mismatch, and atomically completes the final Job, occurrence, and

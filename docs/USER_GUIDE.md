@@ -459,6 +459,15 @@ The technician opens the link, checks the job details, completes the required jo
 
 Only send the link to the intended technician. If a link must no longer be used, generate a new one from the job; this replaces the old link.
 
+When office staff mark the final required Job Card complete, the app uses the latest dated submitted
+hour reading to complete the linked Job. If the machine does not already have a newer dated reading,
+its **Last Known Hour Meter** is updated at the same time. Conflicting readings on the same latest
+date or a changed Equipment link stop completion for review instead of overwriting data.
+
+For Service Jobs, select Checkover, A, B or C before dispatch. Finishing the final Job Card completes
+the classified Service Job, so A/B/C work appears automatically in servicing history and recalculates
+the maintenance recommendation. Checkover records hours but does not count as an A/B/C completion.
+
 ## Detailed screen reference
 
 This section is the detailed reference for the controls people see in the app. It is useful when someone knows which screen they are on but does not know what a button or section is for.

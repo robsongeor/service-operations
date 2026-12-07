@@ -99,11 +99,11 @@ This is remaining work, not a completed-change log. See [current state](CURRENT_
   and denied induction/master-data edits with her named account.
 - [ ] **A02:** registration must remain Staging (stored as Unallocated) until confirmed dispatch, regardless of a selected
   mechanic/supplier. Update registration/guard/tests together and plan historical correction separately.
-- [ ] **A03, owner-approved:** GreenTree closure without required completion evidence remains
-  Completion Review. Safeguard implemented locally; verify deployment and historical/void/reopen
-  handling. Local office processing now advances a Job to Complete only when all current required
-  cards are processed and any submitted meter has been applied or superseded. Deploy and accept this
-  processor with the dedicated meter writer; unresolved meter work must remain Completion Review.
+- [x] **A03, owner-approved:** GreenTree closure without required completion evidence remains
+  Completion Review. Final Job Card processing now verifies the current roster, selects one latest
+  dated meter, rejects same-day conflicts/changed Equipment, and atomically completes the Job plus
+  Equipment meter advancement. Classified A/B/C Service Jobs flow through existing servicing history;
+  unresolved evidence remains Completion Review. Live named-record acceptance remains release work.
 - [ ] **A04/A05:** prove scheduled application identity and shared Job Card store, expose per-record
   failure, add durable retries/continuation and prevent pending-card backlog starvation.
 - [ ] **A06:** connect unified Job worklist state to shared invalidation, then restore/verify V2
@@ -133,8 +133,8 @@ This is remaining work, not a completed-change log. See [current state](CURRENT_
   [Service Coordination workflow implementation plan](docs/features/SERVICE_COORDINATION_WORKFLOW_IMPLEMENTATION_PLAN.md)
   phase by phase. Initial delivery ends with lifecycle, branch queue, personal watchlist, card
   progress, reviewed migrations and staged acceptance; specialised WOF completion remains deferred.
-  The newly approved generic all-cards-processed completion rule has its own meter-writer and live
-  acceptance gate.
+  The generic all-cards-processed completion rule now owns its Job/Equipment meter transaction and
+  retains a live acceptance gate; the optional early Job-only writer remains separate.
   - [x] Complete Phases 0–2: source/authority inventory, shared labels, lifecycle model, registration
     and WOF Staging alignment, guarded dispatch recovery, and transition tests without changing
     Dataverse metadata or data.

@@ -610,13 +610,7 @@ async function handleReviewRequest(request) {
             try {
                 const records = await getJobCardStore().listByJobId(record.sourceJobId, 501)
                 const allProcessed = allRequiredJobCardsProcessed(records)
-                const pendingMeter = allProcessed && records.some((item) => item.hourMeter != null
-                    && !['applied', 'superseded'].includes(item.meterSyncStatus))
-                if (pendingMeter) {
-                    operationalStatusWarning = meterApprovalEnabled()
-                        ? 'All Job Cards are processed, but at least one hour-meter update is not confirmed. The Job remains in Completion Review until the meter update is reconciled.'
-                        : 'All Job Cards are processed, but automatic hour-meter processing is not enabled. The Job remains in Completion Review.'
-                } else if (allProcessed) {
+                if (allProcessed) {
                     const statusToken = await getGreenTreeDataverseApplicationToken()
                     await completeJobAfterAllRequiredCardsProcessed({
                         jobId: record.sourceJobId,
@@ -626,8 +620,10 @@ async function handleReviewRequest(request) {
                         completedOn: updated.outcomeOn || new Date().toISOString(),
                     })
                 }
-            } catch {
-                operationalStatusWarning = 'The Job Card outcome was saved, but the Job could not be changed to Complete automatically. Refresh the Job and reconcile its operational status.'
+            } catch (error) {
+                operationalStatusWarning = error instanceof Error
+                    ? `The Job Card outcome was saved, but operational completion needs attention: ${error.message}`
+                    : 'The Job Card outcome was saved, but the Job could not be changed to Complete automatically. Refresh the Job and reconcile its operational status.'
             }
         }
         return jsonResponse(200, { ...reviewDetails(updated), operationalStatusWarning })
