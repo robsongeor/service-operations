@@ -46,6 +46,8 @@ import {
     type EquipmentServicingStatus,
 } from '../types/equipmentServicingStatus'
 import { HOUR_METER_READING_TYPES } from '../hourMeter/hourMeterReading.types'
+import { equipmentDeleteDependenciesFrom } from '../services/equipmentManagerApi'
+import type { EquipmentDeleteDependency } from '../services/equipmentDeleteFailure'
 import { useOperationalQuery } from '../../shared/data/useOperationalQuery'
 import { focusedEquipmentServicePlansQueryKey } from '../../shared/data/operationalCollectionKeys'
 import type { GreenTreeServiceBaselineSelection } from '../../servicing/greenTreeEquipmentHistoryApi'
@@ -204,6 +206,7 @@ export default function EquipmentDrawer(props: Props) {
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
     const [isDeleting, setIsDeleting] = useState(false)
     const [deleteError, setDeleteError] = useState('')
+    const [deleteDependencies, setDeleteDependencies] = useState<EquipmentDeleteDependency[]>([])
     const [relatedError, setRelatedError] = useState('')
     const [newSite, setNewSite] = useState({ name: '', address: '' })
     const [newSiteAddressSelection, setNewSiteAddressSelection] = useState<VerifiedAddressSuggestion | null>(null)
@@ -744,10 +747,12 @@ export default function EquipmentDrawer(props: Props) {
         try {
             setIsDeleting(true)
             setDeleteError('')
+            setDeleteDependencies([])
             await props.onDelete()
             setShowDeleteConfirm(false)
         } catch (error) {
             setDeleteError(error instanceof Error ? error.message : 'The equipment could not be deleted. Please try again.')
+            setDeleteDependencies(equipmentDeleteDependenciesFrom(error))
         } finally {
             setIsDeleting(false)
         }
@@ -1297,10 +1302,20 @@ export default function EquipmentDrawer(props: Props) {
             eyebrow="Delete equipment"
             title={`Delete equipment "${equipmentName}"?`}
             message="This action cannot be undone."
-            error={deleteError}
+            error={deleteError ? <>
+                <p>{deleteError}</p>
+                {deleteDependencies.length > 0 && <div className="edit-confirmation-dependencies">
+                    <strong>Linked objects still attached</strong>
+                    <ul>{deleteDependencies.map((dependency) => <li key={`${dependency.entityLogicalName}:${dependency.recordId}`}>
+                        <span>{dependency.entityLabel}{dependency.recordLabel ? ` — ${dependency.recordLabel}` : ''}</span>
+                        <code>Record {dependency.recordId}</code>
+                    </li>)}</ul>
+                </div>}
+                <p>Open or correct the linked records, then try deleting the equipment again.</p>
+            </> : undefined}
             isBusy={isDeleting}
             confirmLabel={isDeleting ? 'Deleting...' : 'Delete equipment'}
-            onCancel={() => setShowDeleteConfirm(false)}
+            onCancel={() => { setShowDeleteConfirm(false); setDeleteError(''); setDeleteDependencies([]) }}
             onConfirm={() => void deleteRecord()}
         />}
 
