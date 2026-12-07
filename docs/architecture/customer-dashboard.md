@@ -26,6 +26,14 @@ The dashboard composes data owned by other features. It may coordinate navigatio
 presentation state, but it does not create a separate Customer data model or reimplement
 Equipment, Job, Quote, or WOF rules.
 
+Jobs created from the Customer Dashboard are operational Service Coordination work. Creation marks
+them `gr_coordinatormanaged=true` and records the signed-in user's Service Operations home branch in
+`gr_operatingbranch`, using the same regional boundary as direct creation from V3 Service
+Coordination. If branch resolution is enabled but the user's region cannot be resolved, creation is
+blocked rather than saving a branchless Job that V3 cannot display. This applies before permanent
+regional Job Number allocation; the new Job therefore appears immediately in that region's Staging
+worklist.
+
 ## Major Dataverse Relationships
 
 - Customer owns Sites.

@@ -41,6 +41,12 @@ as names.
 
 ## Historical migration
 
+Customer Dashboard Job creation uses the same managed-worklist contract as Service Coordination:
+new Jobs are coordinator managed and carry the authenticated user's home operating branch before
+number allocation. This prevents Customer-created Staging Jobs from appearing only in the broad V2
+legacy list while being absent from the V3 regional worklist. Records created before this correction
+remain explicit reconciliation candidates; the client does not silently reclassify historical Jobs.
+
 The approved read-only production snapshot exported at `2026-10-21T05:12:10Z` contained 1,396
 Jobs. Its deterministic plan contained:
 

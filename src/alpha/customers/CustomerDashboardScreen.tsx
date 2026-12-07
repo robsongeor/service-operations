@@ -58,6 +58,9 @@ import {
 import './CustomerDashboardScreen.css'
 import { useQuoteEditorOverlay } from '../quotes/QuoteEditorOverlayContext'
 import { useOperationalScreenReady } from '../shared/data/OperationalScreenPerformanceContext'
+import { useServiceCoordination } from '../jobs/hooks/useServiceCoordination'
+import { SERVICE_COORDINATION_BRANCH_ENABLED } from '../jobs/domain/serviceCoordinationConfig'
+import { buildCustomerCoordinatedJobInput } from './customerJobCreation'
 
 const dateFormatter = new Intl.DateTimeFormat('en-NZ', { dateStyle: 'medium' })
 const CUSTOMER_DASHBOARD_AUTO_EXPAND_SITE_LIMIT = 2
@@ -94,6 +97,7 @@ export default function CustomerDashboardScreen({ readOnly = false }: { readOnly
     const [relationshipQuery, setRelationshipQuery] = useState('')
     const retainedCreatedCustomer = useRef<Customer | null>(null)
     const signedInUser = getSignedInUserInfo(activeAccount)
+    const serviceCoordination = useServiceCoordination()
     const viewStorageKey = signedInUser ? getCustomerDashboardViewStateKey(signedInUser.storageId) : null
     const bulkImportAllowed = !readOnly && canUseBulkEquipmentImport(signedInUser)
     const [selectedCustomerId, setSelectedCustomerId] = useState(() => viewStorageKey
@@ -525,6 +529,14 @@ export default function CustomerDashboardScreen({ readOnly = false }: { readOnly
         siteId: record.gr_Site?.gr_siteid ?? '',
         customerId: record.gr_Site?.gr_Customer?.gr_customerid ?? selectedCustomerId,
     })
+
+    const createCustomerJob = useCallback((input: Parameters<typeof createJob>[0]) => createJob(
+        buildCustomerCoordinatedJobInput(
+            input,
+            serviceCoordination.context?.branch.value,
+            SERVICE_COORDINATION_BRANCH_ENABLED,
+        ),
+    ), [createJob, serviceCoordination.context?.branch.value])
 
     const openJobCreate = async (initialValues: JobCreateInitialValues) => {
         setPendingJobCreateInitialValues(initialValues)
@@ -1159,7 +1171,7 @@ export default function CustomerDashboardScreen({ readOnly = false }: { readOnly
             onLoadSiteContacts={loadSiteContactsForEditor}
             onLoadEquipment={loadEquipmentForEditor}
             onLoadEquipmentServicePlans={loadEquipmentServicePlansForEditor}
-            onCreateJob={createJob}
+            onCreateJob={createCustomerJob}
             onCreateScheduleOption={createScheduleOption}
             onClose={() => setCreatingJobInitialValues(null)}
         />}
