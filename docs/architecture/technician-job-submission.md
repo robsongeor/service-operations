@@ -219,7 +219,9 @@ Loading, empty, no matches, failed refresh and stale retained rows have separate
 valid requested/completed timestamps and a linked numbered Job. Number formats are Auckland
 digits or WJ/HJ/CJ plus digits, without a four/five-digit ceiling. Unnumbered/placeholder Jobs,
 failed/pending sends, generated-but-unsent links and Site Checks are excluded. The query selects
-minimal delivery metadata and expands Job/Equipment/Site/Customer and assignment submission
+only Jobs whose saved GreenTree state is null, not entered or `open`; GreenTree `closed` and
+`finalised` Jobs are filtered by Dataverse before paging and rejected again by the API projection.
+It selects minimal delivery metadata and expands Job/Equipment/Site/Customer and assignment submission
 timestamps; it never reads email bodies/subjects or sends email. Related permissions are read-only.
 Repeat sends are deduplicated by Job + assignment + recipient, newest requested send first.
 Azure accepted/reviewed evidence is checked in batches of at most 20 Job IDs (501-record sentinel

@@ -92,6 +92,9 @@ test('Open jobs requires a confirmed send and real number; links, failures and s
         const url = new URL(input)
         assert.equal(url.origin, origin)
         assert.match(url.searchParams.get('$filter'), /gr_emailsent eq true/)
+        assert.match(url.searchParams.get('$filter'), /gr_Job\/gr_greentreestatus ne 'closed'/)
+        assert.match(url.searchParams.get('$filter'), /gr_Job\/gr_greentreestatus ne 'finalised'/)
+        assert.match(url.searchParams.get('$expand'), /gr_greentreestatus/)
         assert.doesNotMatch(url.searchParams.get('$select'), /gr_body|gr_subject/)
         assert.equal(options.headers.Authorization, 'Bearer sample')
         assert.equal(options.redirect, 'error')
@@ -105,6 +108,20 @@ test('Open jobs requires a confirmed send and real number; links, failures and s
     assert.doesNotMatch(response.body, /secret-|tokenHash|technicianEmail|gr_recipientemail|story|submittedOn/)
     assert.equal(result.items[0].sentOn, rows[0].gr_completedon)
     assert.equal(result.items[0].officeStatus, undefined, 'An unsent submission must not get a fabricated office status')
+})
+
+test('Open jobs excludes GreenTree Closed and Finalised Jobs before presenting the queue', async () => {
+    const rows = [
+        dispatch(1, { gr_Job: { ...dispatch(1).gr_Job, gr_greentreestatus: 'open' } }),
+        dispatch(2, { gr_Job: { ...dispatch(2).gr_Job, gr_greentreestatus: 'closed' } }),
+        dispatch(3, { gr_Job: { ...dispatch(3).gr_Job, gr_greentreestatus: 'Finalised' } }),
+        dispatch(4, { gr_Job: { ...dispatch(4).gr_Job, gr_greentreestatus: null } }),
+    ]
+    global.fetch = async () => Response.json({ value: rows })
+
+    const result = JSON.parse((await get('open')).body)
+
+    assert.deepEqual(result.items.map((row) => row.dispatchId), [id(1), id(4)])
 })
 
 test('received cards leave Open even on hold; old evidence, different recipients and assignments do not hide newer sends', async () => {
