@@ -77,16 +77,24 @@ test('servicing register uses Job-backed hours to identify upcoming maintenance'
     assert.equal(row.currentHours, 960)
     assert.equal(row.nextServiceType, SERVICE_TYPES.A)
     assert.equal(row.status, 'due-soon')
-    assert.equal(row.hoursStatus, 'current')
+    assert.equal(row.hoursStatus, 'due-soon')
     assert.equal(row.dateStatus, 'current')
 })
 
 test('servicing register reports hour and calendar thresholds independently', () => {
     const calendarOverdue = { ...PLAN, gr_nextduehours: 1000, gr_nextduedate: '2026-11-01' }
     const [row] = buildServicingRegisterRows([EQUIPMENT], [calendarOverdue], [job({})], '2026-12-01')
-    assert.equal(row.hoursStatus, 'current')
-    assert.equal(row.dateStatus, 'attention')
+    assert.equal(row.hoursStatus, 'due-soon')
+    assert.equal(row.dateStatus, 'overdue')
     assert.equal(row.status, 'overdue')
+})
+
+test('servicing register marks hour and date thresholds due soon independently', () => {
+    const nearlyDue = { ...PLAN, gr_nextduehours: 1000, gr_nextduedate: '2026-12-20' }
+    const [row] = buildServicingRegisterRows([EQUIPMENT], [nearlyDue], [job({})], '2026-12-01')
+    assert.equal(row.hoursStatus, 'due-soon')
+    assert.equal(row.dateStatus, 'due-soon')
+    assert.equal(row.status, 'due-soon')
 })
 
 test('bulk Service Job creation excludes machines that are not yet due', () => {
@@ -178,6 +186,7 @@ test('replacement screen owns servicing navigation and prefilled Service Job cre
     const sidebar = readFileSync(new URL('../src/Sidebar.tsx', import.meta.url), 'utf8')
     const screen = readFileSync(new URL('../src/alpha/servicing/ServicingScreen.tsx', import.meta.url), 'utf8')
     const register = readFileSync(new URL('../src/alpha/servicing/servicingRegister.ts', import.meta.url), 'utf8')
+    const servicePlanner = readFileSync(new URL('../src/alpha/servicing/ServiceWorkloadPlanner.tsx', import.meta.url), 'utf8')
     const greenTreeHistory = readFileSync(new URL('../src/alpha/servicing/GreenTreeMaintenanceHistoryPanel.tsx', import.meta.url), 'utf8')
     const equipmentDrawer = readFileSync(new URL('../src/alpha/equipment/components/EquipmentDrawer.tsx', import.meta.url), 'utf8')
     assert.match(app, /path="\/servicing" element=\{<ServicingScreen/)
@@ -194,6 +203,12 @@ test('replacement screen owns servicing navigation and prefilled Service Job cre
     assert.match(screen, /Setup Required/)
     assert.match(screen, />Hours<\/span>/)
     assert.match(screen, />Date<\/span>/)
+    assert.match(screen, /Hours remaining \/ due date/)
+    assert.match(screen, /status-\$\{row\.status\}/)
+    assert.match(screen, /52-week planner/)
+    assert.match(screen, /<ServiceWorkloadPlanner rows=\{rows\}/)
+    assert.match(servicePlanner, /RollingWorkloadPlanner/)
+    assert.match(servicePlanner, /title="52-week Service workload"/)
     assert.match(screen, /tab === 'setup-required'.*EQUIPMENT_SERVICING_STATUSES\.ACTIVE && row\.setupRequired/)
     assert.match(screen, /Not Active/)
     assert.match(screen, /Not Configured/)

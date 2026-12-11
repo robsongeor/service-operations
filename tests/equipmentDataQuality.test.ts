@@ -384,7 +384,8 @@ test('Customer Dashboard reconciles completed Jobs and Equipment state without a
 
 test('Customer Dashboard creates an Equipment Job without broadly reloading the workspace', () => {
     const dashboard = readFileSync(new URL('../src/alpha/customers/CustomerDashboardScreen.tsx', import.meta.url), 'utf8')
-    assert.match(dashboard, /onCreateJob=\{createJob\}/)
+    assert.match(dashboard, /onCreateJob=\{createCustomerJob\}/)
+    assert.match(dashboard, /buildCustomerCoordinatedJobInput\(/)
     assert.doesNotMatch(dashboard, /const jobId = await createJob\(input\)\s+await reload\(\)/)
     assert.match(dashboard, /const newlyCreated = operationalJobs\.filter/)
     assert.match(dashboard, /return \[\.\.\.reconciled, \.\.\.newlyCreated\]/)

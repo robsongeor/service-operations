@@ -12,8 +12,10 @@ import { useEquipmentManager } from '../equipment/hooks/useEquipmentManager'
 import { useEquipmentJobHistory } from '../equipment/hooks/useEquipmentJobHistory'
 import { currentNewZealandDateOnly } from '../shared/dates/dateOnly'
 import { equipmentIdentifierSearchValues } from '../equipment/identifiers/alternateFleetNumbers'
-import { SERVICE_TYPE_OPTIONS, type PlannedServiceType } from '../equipment/servicePlans/equipmentServicePlan.types'
-import { resolveMaintenanceConfiguration } from '../equipment/servicePlans/maintenanceConfiguration'
+import { SERVICE_TYPE_OPTIONS, type EquipmentServicePlan, type PlannedServiceType } from '../equipment/servicePlans/equipmentServicePlan.types'
+import { calculateHoursRemaining } from '../equipment/servicePlans/servicePlanStatus'
+import { MAINTENANCE_PROFILES, resolveMaintenanceConfiguration } from '../equipment/servicePlans/maintenanceConfiguration'
+import { getEquipmentOwnershipLabel } from '../equipment/types/equipmentOwnership.types'
 import { JOB_TYPES } from '../jobs/types/jobType.types'
 import { getJobStatusLabel } from '../jobs/types/jobStatus.types'
 import type { Equipment } from '../jobs/types/equipment.types'
@@ -24,7 +26,9 @@ import { buildServicingJobInput, buildServicingRegisterRows, servicingRowCanCrea
 import { useServicingJobs } from './useServicingJobs'
 import { EQUIPMENT_SERVICING_STATUSES } from '../equipment/types/equipmentServicingStatus'
 import GreenTreeMaintenanceHistoryPanel from './GreenTreeMaintenanceHistoryPanel'
+import ServiceWorkloadPlanner from './ServiceWorkloadPlanner'
 import type { GreenTreeHourMeterFallback, GreenTreeServiceBaselineCandidate, GreenTreeServiceBaselineSelection } from './greenTreeEquipmentHistoryApi'
+import { formatWofDateOnly } from '../wof/utils/wofRules'
 import './ServicingScreen.css'
 
 type ServicingTab = 'active' | 'due-soon' | 'overdue' | 'in-progress' | 'setup-required' | 'not-active' | 'not-configured'
@@ -50,19 +54,41 @@ const STATUS_LABELS: Record<ServicingRegisterStatus, string> = {
     'not-configured': 'Not Configured',
 }
 const THRESHOLD_STATUS_LABELS = {
-    attention: 'Due or overdue',
+    overdue: 'Due or overdue',
+    'due-soon': 'Due soon',
     current: 'Current',
     unavailable: 'Not available',
 } as const
+const SERVICING_STATUS_LABELS = {
+    [EQUIPMENT_SERVICING_STATUSES.NOT_CONFIGURED]: 'Unconfigured',
+    [EQUIPMENT_SERVICING_STATUSES.ACTIVE]: 'Active',
+    [EQUIPMENT_SERVICING_STATUSES.NOT_ACTIVE]: 'Inactive',
+} as const
+const profileOptions = [
+    { value: MAINTENANCE_PROFILES.HIGH_USAGE, label: 'High Usage — half timeframe' },
+    { value: MAINTENANCE_PROFILES.STANDARD, label: 'Standard' },
+    { value: MAINTENANCE_PROFILES.LOW_USAGE, label: 'Low Usage — double timeframe' },
+    { value: MAINTENANCE_PROFILES.CUSTOM, label: 'Custom' },
+] as const
+const serviceTypeRank = new Map(SERVICE_TYPE_OPTIONS.map((option, index) => [option.value, index]))
 
 function formatDate(value?: string | null) {
-    if (!value) return '—'
-    const date = new Date(`${value.slice(0, 10)}T12:00:00Z`)
-    return Number.isNaN(date.getTime()) ? '—' : new Intl.DateTimeFormat('en-NZ', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Pacific/Auckland' }).format(date)
+    return value ? formatWofDateOnly(value) : '—'
 }
 
-function serviceTypeLabel(value: PlannedServiceType | null) {
+function serviceTypeLabel(value?: PlannedServiceType | null) {
     return SERVICE_TYPE_OPTIONS.find((option) => option.value === value)?.label ?? 'Service'
+}
+
+function profileLabel(value?: number | null) {
+    return profileOptions.find((option) => option.value === (value ?? MAINTENANCE_PROFILES.STANDARD))?.label ?? 'Not set'
+}
+
+function latestCompletedService(plans: readonly EquipmentServicePlan[]) {
+    return [...plans]
+        .filter((plan) => plan.gr_lastcompleteddate || plan.gr_lastcompletedhours != null)
+        .sort((left, right) => (right.gr_lastcompleteddate ?? '').localeCompare(left.gr_lastcompleteddate ?? '')
+            || (serviceTypeRank.get(right.gr_servicetype) ?? 0) - (serviceTypeRank.get(left.gr_servicetype) ?? 0))[0] ?? null
 }
 
 function tabMatches(tab: ServicingTab, row: ReturnType<typeof buildServicingRegisterRows>[number]) {
@@ -80,6 +106,7 @@ export default function ServicingScreen() {
     const greenTreeMaintenanceToolsAllowed = isServiceOperationsAdministrator(getSignedInUserInfo(activeAccount))
     const equipmentManager = useEquipmentManager({ loadGlobalRelationships: false })
     const servicingJobs = useServicingJobs()
+    const [screenView, setScreenView] = useState<'register' | 'planner'>('register')
     const [tab, setTab] = useState<ServicingTab>('active')
     const [search, setSearch] = useState('')
     const [editingEquipment, setEditingEquipment] = useState<Equipment | null>(null)
@@ -171,34 +198,49 @@ export default function ServicingScreen() {
     }
 
     return <main className="servicing-screen">
-        <PageHeader eyebrow="Service Operations" title="Servicing" subtitle="Monitor upcoming equipment maintenance and create the next Service Job from one queue." />
+        <PageHeader
+            eyebrow="Service Operations"
+            title="Servicing"
+            subtitle="Monitor upcoming equipment maintenance and create the next Service Job from one queue."
+            actions={<div className="servicing-header-view-switch" role="tablist" aria-label="Servicing workspace view"><button type="button" role="tab" aria-selected={screenView === 'register'} className={screenView === 'register' ? 'active' : ''} onClick={() => setScreenView('register')}>Servicing register</button><button type="button" role="tab" aria-selected={screenView === 'planner'} className={screenView === 'planner' ? 'active' : ''} onClick={() => setScreenView('planner')}>52-week planner</button></div>}
+        />
         {createdMessage && <div className="servicing-success" role="status"><span>{createdMessage}</span><button type="button" onClick={() => navigate('/jobs')}>Open Service Coordination</button></div>}
-        <div className="servicing-controls">
+        {screenView === 'register' && <div className="servicing-controls">
             <div className="servicing-tabs" role="tablist" aria-label="Servicing views">{tabs.map((item) => <button key={item.value} type="button" role="tab" aria-selected={tab === item.value} className={tab === item.value ? 'active' : ''} onClick={() => setTab(item.value)}>{item.label} <span>{counts[item.value]}</span></button>)}</div>
             <div className="servicing-search"><input type="search" aria-label="Search servicing records" placeholder="Search equipment, customer, site or job…" value={search} onChange={(event) => setSearch(event.target.value)} /><button type="button" onClick={() => void refresh()} disabled={loading}>Refresh</button></div>
-        </div>
-        <div className="servicing-bulk-actions" aria-label="Bulk Service Job creation">
+        </div>}
+        {screenView === 'register' && <div className="servicing-bulk-actions" aria-label="Bulk Service Job creation">
             <label><input type="checkbox" checked={allVisibleSelected} disabled={!branch || visibleSelectableRows.length === 0 || bulkCreateBusy} onChange={toggleVisibleSelection} /> Select all shown ready machines</label>
             <span>{selectedRows.length} selected</span>
             <span>{branch ? `Zone: ${branch.label}` : coordination.busy ? 'Loading your Service Coordination zone…' : 'Service Coordination zone unavailable'}</span>
             <button type="button" className="primary" disabled={!branch || selectedRows.length === 0 || selectedRows.length > 500 || bulkCreateBusy} onClick={() => { setBulkCreateError(''); setBulkCreateOpen(true) }}>Create {selectedRows.length || ''} Service Job{selectedRows.length === 1 ? '' : 's'}</button>
-        </div>
+        </div>}
         {coordination.contextError && <div className="servicing-state error" role="alert"><p>{coordination.contextError}</p><button type="button" onClick={() => void coordination.reload()}>Try again</button></div>}
         {loading && <div className="servicing-state" role="status">Loading servicing records…</div>}
         {error && <div className="servicing-state error" role="alert"><p>{error}</p><button type="button" onClick={() => void refresh()}>Try again</button></div>}
-        {!loading && !error && <div className="servicing-table-wrap"><table><thead><tr><th>Select</th><th>Equipment</th><th>Customer</th><th>Site</th><th>Last Hours</th><th>Next Service</th><th>Due</th><th>Status</th><th>Job</th><th>Action</th></tr></thead><tbody>{visibleRows.map((row) => {
+        {!loading && !error && screenView === 'register' && <div className="servicing-table-wrap"><table className="servicing-register-table"><thead><tr><th className="servicing-select">Select</th><th>Fleet number</th><th>Make / model</th><th>Customer</th><th>Site</th><th>Ownership</th><th>Service status</th><th>Maintenance profile</th><th className="servicing-reading-heading">Last known hour meter</th><th className="servicing-reading-heading">Last service completed</th><th className="servicing-reading-heading">Next service</th><th className="servicing-due-heading">Hours remaining / due date</th><th>Status</th><th>Job</th><th>Action</th></tr></thead><tbody>{visibleRows.map((row) => {
             const equipmentLabel = row.equipment.gr_fleet || row.equipment.gr_serial || 'Unnamed equipment'
             const due = row.primary?.suggestedService
+            const dueDate = due?.date ?? row.primary?.plan.gr_nextduedate ?? null
             const missingServiceLabel = row.missingServiceTypes.map(serviceTypeLabel).join(', ')
             const selectable = servicingRowCanCreateJob(row)
-            return <tr key={row.equipment.gr_equipmentid}>
+            const lastCompleted = latestCompletedService(row.servicePlans)
+            const remaining = row.primary && row.currentHours != null
+                ? calculateHoursRemaining(row.currentHours, row.primary.plan.gr_nextduehours)
+                : null
+            return <tr className={`servicing-register-row status-${row.status}`} key={row.equipment.gr_equipmentid}>
                 <td className="servicing-select"><input type="checkbox" aria-label={`Select ${equipmentLabel} for Service Job creation`} checked={selectedIds.has(row.equipment.gr_equipmentid) && selectable} disabled={!branch || !selectable || bulkCreateBusy} onChange={() => setSelectedIds((current) => { const next = new Set(current); if (next.has(row.equipment.gr_equipmentid)) next.delete(row.equipment.gr_equipmentid); else next.add(row.equipment.gr_equipmentid); return next })} /></td>
-                <td><button type="button" className="servicing-equipment-link" onClick={() => openEquipment(row.equipment)}><strong>{equipmentLabel}</strong><small>{[row.equipment.gr_make, row.equipment.gr_model, row.equipment.gr_serial && `S/N ${row.equipment.gr_serial}`].filter(Boolean).join(' · ') || 'No equipment details'}</small></button></td>
+                <td><button type="button" className="servicing-equipment-link" onClick={() => openEquipment(row.equipment)}><strong>{equipmentLabel}</strong><small>{row.equipment.gr_serial || 'No serial recorded'}</small></button></td>
+                <td>{row.equipment.gr_make || '—'}<small>{row.equipment.gr_model || '—'}</small></td>
                 <td>{row.equipment.gr_Site?.gr_Customer?.gr_name || 'No customer recorded'}</td>
                 <td>{row.equipment.gr_Site?.gr_name || 'No site recorded'}</td>
-                <td><strong>{row.currentHours == null ? '—' : `${row.currentHours.toLocaleString('en-NZ')} h`}</strong><small>{row.currentHoursDate ? formatDate(row.currentHoursDate) : 'No reading recorded'}</small></td>
-                <td><strong>{row.setupRequired ? 'Setup Required' : row.servicingStatus === EQUIPMENT_SERVICING_STATUSES.ACTIVE ? serviceTypeLabel(row.nextServiceType) : STATUS_LABELS[row.status]}</strong><small>{row.setupRequired ? `Missing ${missingServiceLabel || 'maintenance'} setup` : row.primary?.plan.operationalDeferral ? `Deferred ×${row.primary.plan.operationalDeferral.count} · ${row.primary.adjustedInterval?.label ?? 'next service visit'}` : row.primary?.adjustedInterval?.label || (row.status === 'not-active' ? 'Excluded from due-service tracking' : row.status === 'not-configured' ? 'Review and choose a servicing status' : 'Maintenance setup required')}</small></td>
-                <td><strong>{formatDate(due?.date)}</strong><small>{row.primary?.plan.gr_nextduehours == null ? 'No hour threshold' : `${row.primary.plan.gr_nextduehours.toLocaleString('en-NZ')} h threshold`}</small></td>
+                <td>{getEquipmentOwnershipLabel(row.equipment.gr_ownershiptype)}</td>
+                <td><span className={`servicing-participation-status status-${row.servicingStatus}`}>{SERVICING_STATUS_LABELS[row.servicingStatus]}</span></td>
+                <td>{profileLabel(row.equipment.gr_maintenanceprofile)}</td>
+                <td className="servicing-reading servicing-meter"><strong>{row.currentHours == null ? 'Not recorded' : `${row.currentHours.toLocaleString('en-NZ')} h`}</strong><small>{row.currentHoursDate ? `Recorded ${formatDate(row.currentHoursDate)}` : 'Reading date unavailable'}</small></td>
+                <td className="servicing-reading"><div className="servicing-event"><span className="servicing-service-type">{lastCompleted ? serviceTypeLabel(lastCompleted.gr_servicetype) : 'No completed service'}</span><div className="servicing-event-details"><small className="servicing-event-hours">{lastCompleted?.gr_lastcompletedhours != null ? `${lastCompleted.gr_lastcompletedhours.toLocaleString('en-NZ')} h` : 'Hours not recorded'}</small><small>{lastCompleted?.gr_lastcompleteddate ? `Completed ${formatDate(lastCompleted.gr_lastcompleteddate)}` : 'Completion date unavailable'}</small></div></div></td>
+                <td className="servicing-reading"><div className="servicing-event"><span className="servicing-service-type">{row.setupRequired ? 'Setup required' : row.primary ? serviceTypeLabel(row.nextServiceType) : 'Schedule unavailable'}</span><div className="servicing-event-details"><small className="servicing-event-hours">{row.primary?.plan.gr_nextduehours != null ? `At ${row.primary.plan.gr_nextduehours.toLocaleString('en-NZ')} h` : 'Due hours unavailable'}</small><small>{dueDate ? `Due ${formatDate(dueDate)}` : 'Due date unavailable'}</small>{row.primary?.plan.operationalDeferral && <small className="servicing-deferral">Deferred ×{row.primary.plan.operationalDeferral.count}</small>}{row.setupRequired && <small className="servicing-deferral">Missing {missingServiceLabel || 'maintenance'} setup</small>}</div></div></td>
+                <td className="servicing-due-cell"><div className="servicing-due-summary">{remaining != null ? <><strong>{Math.abs(remaining).toLocaleString('en-NZ')} h</strong><span>{remaining <= 0 ? 'overdue' : 'remaining'}</span></> : <strong className="servicing-due-unavailable">Hours unavailable</strong>}<small>{dueDate ? `Due ${formatDate(dueDate)}` : 'Due date unavailable'}</small></div></td>
                 <td>{row.primary && row.status !== 'setup-required'
                     ? <div className="servicing-threshold-statuses" aria-label={`${serviceTypeLabel(row.nextServiceType)} threshold status`}>
                         <span className={`servicing-threshold-status ${row.hoursStatus}`} title={`Hours: ${THRESHOLD_STATUS_LABELS[row.hoursStatus]}`}>Hours</span>
@@ -217,7 +259,8 @@ export default function ServicingScreen() {
                         ? <button type="button" className="servicing-row-action primary" disabled={!branch} title={branch ? `Create in ${branch.label} Service Coordination` : 'Your Service Coordination zone must be loaded first.'} onClick={() => { setCreatedMessage(''); setCreatingFor(row.equipment) }}>Create {serviceTypeLabel(row.createServiceType)} Job</button>
                         : <button type="button" className="servicing-row-action subtle" onClick={() => openEquipment(row.equipment)}>Configure</button>}</td>
             </tr>
-        })}{visibleRows.length === 0 && <tr><td colSpan={10} className="servicing-empty">No servicing records match this view.</td></tr>}</tbody></table></div>}
+        })}{visibleRows.length === 0 && <tr><td colSpan={15} className="servicing-empty">No servicing records match this view.</td></tr>}</tbody></table></div>}
+        {!loading && !error && screenView === 'planner' && <ServiceWorkloadPlanner rows={rows} />}
         {currentEditingEquipment && <EquipmentDrawer
             mode="edit"
             initialTab="maintenance"

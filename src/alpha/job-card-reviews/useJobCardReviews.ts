@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMsal } from '@azure/msal-react'
 import { useActiveMsalAccount } from '../../auth/useActiveMsalAccount'
 import { acquireDataverseAccessToken } from '../../auth/dataverseAuthentication'
-import { fetchJobCardPhoto, fetchJobCardPhotoBlob, fetchJobCardReview, fetchJobCardReviews, JobCardReviewApiError, retryJobCardNotification, updateJobCardOfficeReview } from './jobCardReviewApi'
+import { fetchAllOpenJobCardReviews, fetchJobCardPhoto, fetchJobCardPhotoBlob, fetchJobCardReview, fetchJobCardReviews, JobCardReviewApiError, retryJobCardNotification, updateJobCardOfficeReview } from './jobCardReviewApi'
 import type { JobCardOfficeAction, JobCardReview, JobCardReviewQueueView, JobCardQueueItem } from './jobCardReview.types'
 import { queueItemId } from './jobCardReviewQueueModel'
 import { createJobCardReviewPdf, downloadJobCardReviewPdf, jobCardPdfFilename } from './jobCardReviewPdf'
@@ -49,9 +49,15 @@ export function useJobCardReviews(reviewId?: string, queueView: JobCardReviewQue
         let current = true
         generation.current += 1
         void accessToken().then(async (token) => {
+            if (current) setBusy(true)
             if (reviewId) {
                 const value = await fetchJobCardReview(token, reviewId)
                 if (current) { setReview(value); setConflict(false) }
+            } else if (queueView === 'open') {
+                const value = await fetchAllOpenJobCardReviews(token, (page) => {
+                    if (current) { setItems(page.items); setTruncated(Boolean(page.truncated || page.hasMore)); setNextOffset(page.nextOffset); setNextCursor(page.nextCursor) }
+                })
+                if (current) { setItems(value.items); setTruncated(Boolean(value.truncated || value.hasMore)); setNextOffset(value.nextOffset); setNextCursor(value.nextCursor) }
             } else {
                 const value = await fetchJobCardReviews(token, queueView, 0, 100, undefined, jobNumber)
                 if (current) { setItems(value.items); setTruncated(Boolean(value.truncated || value.hasMore)); setNextOffset(value.nextOffset); setNextCursor(value.nextCursor) }
@@ -102,7 +108,7 @@ export function useJobCardReviews(reviewId?: string, queueView: JobCardReviewQue
         finally { setBusy(false) }
     }
     const loadMore = async () => {
-        if (reviewId || (nextOffset == null && !nextCursor) || busy) return
+        if (reviewId || queueView === 'open' || (nextOffset == null && !nextCursor) || busy) return
         const currentGeneration = generation.current
         setBusy(true); setError('')
         try {

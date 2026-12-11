@@ -33,6 +33,12 @@ import {
     wofNeedsAdministration,
 } from '../src/alpha/wof/utils/wofRules.ts'
 import { buildWofTableClipboard } from '../src/alpha/wof/utils/wofTableClipboard.ts'
+import {
+    buildRollingWofWeeks,
+    weekIndexForDate,
+    wofPlannerRegion,
+} from '../src/alpha/wof/planning/wofWorkloadPlanner.ts'
+import { OPERATING_BRANCHES } from '../src/alpha/jobs/types/operatingBranch.types.ts'
 
 const equipment = {
     gr_equipmentid: 'equipment-1',
@@ -390,4 +396,44 @@ test('WOF Job drawer loads one focused Job and its bounded supporting records', 
     assert.match(drawer, /loadJobOfficeUpdatesForEditor\(jobId, controller\.signal\)/)
     assert.match(screen, /scheduleOptions=\{scheduleOptions\.filter/)
     assert.doesNotMatch(drawer, /const manager = useJobs\(\)/)
+})
+
+test('WOF Job creation always enters Service Coordination without row-level repair actions', () => {
+    const screen = readFileSync(new URL('../src/alpha/wof/WofScreen.tsx', import.meta.url), 'utf8')
+    const hook = readFileSync(new URL('../src/alpha/wof/hooks/useWof.ts', import.meta.url), 'utf8')
+    const api = readFileSync(new URL('../src/alpha/wof/services/wofApi.ts', import.meta.url), 'utf8')
+
+    assert.match(hook, /coordinatorManaged: true/)
+    assert.match(hook, /createWofJobFromJobDrawer\(accessToken, equipmentRecord, \{[\s\S]*\.\.\.await serviceCoordinationFields\(accessToken\)/)
+    assert.doesNotMatch(screen, /Add to Service Coordination/)
+    assert.doesNotMatch(screen, /Not the WOF Job/)
+    assert.doesNotMatch(api, /markWofJobAssociationIncorrect/)
+    assert.doesNotMatch(api, /addWofJobToServiceCoordination/)
+})
+
+test('WOF workload planner creates a Monday-based rolling 52-week window', () => {
+    const weeks = buildRollingWofWeeks('2026-12-11')
+    assert.equal(weeks.length, 52)
+    assert.equal(weeks[0].startDate, '2026-12-07')
+    assert.equal(weeks[0].endDate, '2026-12-13')
+    assert.equal(weekIndexForDate('2026-12-13', weeks[0].startDate), 0)
+    assert.equal(weekIndexForDate('2026-12-14', weeks[0].startDate), 1)
+})
+
+test('WOF workload planner opens with the current week selected', () => {
+    const planner = readFileSync(new URL('../src/alpha/shared/workload-planner/RollingWorkloadPlanner.tsx', import.meta.url), 'utf8')
+    assert.match(planner, /const activeWeekIndex = selectedWeek \?\? 0/)
+    assert.doesNotMatch(planner, /selectedWeek \?\? busiestWeek/)
+})
+
+test('WOF workload planner uses the shared rolling planner component', () => {
+    const planner = readFileSync(new URL('../src/alpha/wof/components/WofWorkloadPlanner.tsx', import.meta.url), 'utf8')
+    assert.match(planner, /RollingWorkloadPlanner/)
+    assert.match(planner, /title="52-week WOF workload"/)
+})
+
+test('WOF workload planner uses the linked Job region before its Site estimate', () => {
+    assert.deepEqual(wofPlannerRegion(OPERATING_BRANCHES.WAIKATO, 'Auckland'), { region: 'waikato', source: 'job' })
+    assert.deepEqual(wofPlannerRegion(undefined, 'Havelock North, Hawke’s Bay'), { region: 'hastings', source: 'site-estimate' })
+    assert.deepEqual(wofPlannerRegion(undefined, 'Ashburton 7700'), { region: 'christchurch', source: 'site-estimate' })
 })

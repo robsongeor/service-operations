@@ -1,4 +1,4 @@
-import { fetchAllDataversePages } from '../../shared/dataverse/fetchAllDataversePages'
+import { fetchAllDataversePages } from '../../shared/dataverse/fetchAllDataversePages.ts'
 import type {
     ServiceFamily,
     ServiceFamilyInput,
@@ -6,7 +6,7 @@ import type {
     ServiceLevel,
     ServiceLevelInheritance,
     ServiceLevelLine,
-} from '../types/servicePricing.types'
+} from '../types/servicePricing.types.ts'
 
 const DATAVERSE_URL = import.meta.env?.VITE_DATAVERSE_URL ?? 'https://dataverse.invalid'
 const API_URL = `${DATAVERSE_URL}/api/data/v9.2`
@@ -67,7 +67,7 @@ export async function fetchServiceFamilies(accessToken: string, signal?: AbortSi
         ),
         fetchRows<ServiceLevelLine>(
             'gr_servicelevellines',
-            '$select=gr_servicelevellineid,gr_name,_gr_servicelevel_value,_gr_pricingitem_value,gr_description,gr_quantity,gr_sortorder&$orderby=gr_sortorder asc',
+            '$select=gr_servicelevellineid,gr_name,_gr_servicelevel_value,_gr_pricingitem_value,gr_description,gr_quantity,gr_unitpriceoverride,gr_sortorder&$orderby=gr_sortorder asc',
             accessToken,
             signal,
         ),
@@ -97,6 +97,7 @@ type BatchOperation = {
     method: 'POST' | 'PATCH' | 'DELETE'
     path: string
     payload?: Record<string, unknown>
+    ifMatch?: string
 }
 
 function addOperation(lines: string[], boundary: string, operation: BatchOperation, contentId: number) {
@@ -108,6 +109,7 @@ function addOperation(lines: string[], boundary: string, operation: BatchOperati
         '',
         `${operation.method} /api/data/v9.2/${operation.path} HTTP/1.1`,
         'Accept: application/json',
+        ...(operation.ifMatch ? [`If-Match: ${operation.ifMatch}`] : []),
         ...(operation.payload ? ['Content-Type: application/json', '', JSON.stringify(operation.payload)] : ['', '']),
     )
 }
@@ -139,6 +141,9 @@ async function runAtomicBatch(accessToken: string, operations: BatchOperation[],
     const statuses = [...responseBody.matchAll(/HTTP\/1\.1\s+(\d{3})/g)].map((match) => Number(match[1]))
     const failedStatus = statuses.find((status) => status >= 400)
     if (!response.ok || failedStatus || statuses.filter((status) => status >= 200 && status < 300).length !== operations.length) {
+        if (response.status === 412 || failedStatus === 412) {
+            throw new Error('This service family changed after you opened it. Reload the family and review the latest version before saving again.')
+        }
         const errorMessage = /"message"\s*:\s*"([^"]+)/.exec(responseBody)?.[1]
         throw new Error(`${action}: ${errorMessage || 'Dataverse did not accept every change.'}`)
     }
@@ -194,6 +199,7 @@ function buildCreateOperations(family: ServiceFamilyInput, familyId: string): Ba
                 'gr_PricingItem@odata.bind': `/gr_pricingitems(${line.pricingItemId})`,
                 gr_description: line.description.trim() || null,
                 gr_quantity: line.quantity,
+                gr_unitpriceoverride: line.unitPriceOverride,
                 gr_sortorder: lineIndex,
             },
         }))
@@ -224,6 +230,9 @@ export async function saveServiceFamily(
     existing?: ServiceFamily,
 ): Promise<string> {
     const familyId = existing?.gr_servicefamilyid ?? family.id ?? crypto.randomUUID()
+    if (existing && !existing['@odata.etag']) {
+        throw new Error('This service family has no version information. Reload it before saving.')
+    }
     const createOperations = buildCreateOperations(family, familyId)
     const operations: BatchOperation[] = existing ? [
         ...existing.levels.flatMap((level) => [
@@ -235,7 +244,12 @@ export async function saveServiceFamily(
         })),
         ...existing.models.map((model) => ({ method: 'DELETE' as const, path: `gr_servicefamilymodels(${model.gr_servicefamilymodelid})` })),
         ...existing.levels.map((level) => ({ method: 'DELETE' as const, path: `gr_servicelevels(${level.gr_servicelevelid})` })),
-        { method: 'PATCH', path: `gr_servicefamilies(${familyId})`, payload: { gr_name: family.name.trim(), gr_sortorder: family.sortOrder } },
+        {
+            method: 'PATCH',
+            path: `gr_servicefamilies(${familyId})`,
+            payload: { gr_name: family.name.trim(), gr_sortorder: family.sortOrder },
+            ifMatch: existing['@odata.etag'],
+        },
         ...createOperations.slice(1),
     ] : createOperations
 
@@ -244,6 +258,9 @@ export async function saveServiceFamily(
 }
 
 export async function deleteServiceFamily(accessToken: string, family: ServiceFamily): Promise<void> {
+    if (!family['@odata.etag']) {
+        throw new Error('This service family has no version information. Reload it before deleting.')
+    }
     const inheritanceRows = family.levels.length === 0 ? [] : await fetchRows<ServiceLevelInheritance>(
         'gr_servicelevelinheritances',
         `$select=gr_servicelevelinheritanceid,_gr_servicelevel_value,_gr_inheritedlevel_value,gr_sortorder&$filter=${family.levels.map((level) => `_gr_servicelevel_value eq ${level.gr_servicelevelid}`).join(' or ')}`,
@@ -254,7 +271,7 @@ export async function deleteServiceFamily(accessToken: string, family: ServiceFa
         ...family.levels.flatMap((level) => level.lines.map((line) => ({ method: 'DELETE', path: `gr_servicelevellines(${line.gr_servicelevellineid})` }) as BatchOperation)),
         ...family.models.map((model) => ({ method: 'DELETE', path: `gr_servicefamilymodels(${model.gr_servicefamilymodelid})` }) as BatchOperation),
         ...family.levels.map((level) => ({ method: 'DELETE', path: `gr_servicelevels(${level.gr_servicelevelid})` }) as BatchOperation),
-        { method: 'DELETE', path: `gr_servicefamilies(${family.gr_servicefamilyid})` },
+        { method: 'DELETE', path: `gr_servicefamilies(${family.gr_servicefamilyid})`, ifMatch: family['@odata.etag'] },
     ]
     await runAtomicBatch(accessToken, operations, 'Failed to delete service family')
 }

@@ -191,16 +191,21 @@ protocol for submitted/review/completed queues. The backend returns at most 100 
 `nextCursor`; exact `jobNumber` filtering runs on the server. Native Table continuation can reach
 past 500 records, but it is not an index or a global newest-first query. Other UI filters/sorts
 remain loaded-page-only. The flag stays off until the shared backend is upgraded and verified.
-Open jobs retains bounded dispatch paging. The queue refreshes on focus without replacing an open
-review form; full loaded-page/scroll retention remains to be improved.
+Open jobs automatically follows every verified dispatch continuation on initial load, refresh and
+focus, progressively displaying rows as they arrive until Dataverse reports that the source is
+exhausted. Staff do not need to select Load more, and the former 500-dispatch boundary does not apply
+to this stage. Refreshes never replace an open review form; full loaded-page/scroll retention remains
+to be improved.
 
 The compatible legacy `GET /api/jobcardreviews` protocol accepts `view`, `offset`, and `limit`, returns at most
-100 summaries per request, and exposes `hasMore`/`nextOffset` for visible incremental loading.
+100 summaries per request, and exposes `hasMore`/`nextOffset` for visible incremental loading. The
+Open jobs screen consumes those continuations automatically; other stages retain manual continuation.
 Views are `open`, `submitted`, `review`, and `completed`. Legacy API `active`/`history` requests
 remain compatible; old UI `history` bookmarks open Completed and `active` opens Submitted.
 Offsets advance over source records, not visible matches. An empty stage page can still have more
-records to check; it must not claim the entire queue is empty. Offset is 0–499 and limit is 1–100,
-clamped at the 500-record scan boundary. Overflow at the boundary is labelled and stops Load more.
+records to check; it must not claim the entire queue is empty. Submitted, review and completed offsets
+are 0–499 with limits of 1–100, clamped at the 500-record scan boundary. Open offsets continue in
+100-record increments until all successful dispatches have been checked.
 Azure lifecycle queries sort the same bounded 501-row population before taking each page prefix,
 so changing the page size does not reorder earlier prefixes; this is not a transactional cursor.
 Type/description/Equipment identifiers come from the existing saved
@@ -225,8 +230,9 @@ does not hide a later send cycle. No evidence or operational record is changed b
 Current lifecycle filtering retains expired unsubmitted links in Open jobs as **Expired link — resend
 needed**. Explicit withdrawal/replacement remains distinct. No email is sent by viewing the queue.
 
-Dispatch reads follow only same-origin/same-path continuation links and have finite page/row bounds.
-An access error or incomplete evidence check is an unavailable queue, not an empty queue. Open rows
+Dispatch reads follow only same-origin/same-path continuation links and have a finite per-request
+continuation-page bound. The client keeps requesting verified pages until the source is exhausted;
+a continuation overflow, access error or incomplete evidence check is an unavailable queue, not an empty queue. Open rows
 show **Sent** and **Awaiting submission**, with no fabricated review ID, review link or editing
 controls. Other stages use saved Azure snapshots. Stage/account changes remount data ownership and
 ignore stale responses; keyboard tab focus is restored after the stage changes.

@@ -3,6 +3,31 @@
 Reviewed 8 December 2026 against V2 Live and the deployed V3 environment.
 This page is a current summary, not a release history or blanket live-cloud certification.
 
+## Service Pricing — controlled manager pilot only, 8 December 2026
+
+The Service Pricing editor, inheritance/calculation rules, atomic family persistence and Quote
+snapshot insertion are implemented. Its production schema and current records pass read-only
+verification, all 18 focused Service Pricing tests and all 21 Quote workflow tests pass, and the production
+build succeeds. Production currently contains one family, three applicable models, three service
+levels, six component lines and three inheritance links with no detected integrity defects.
+
+The feature is already present in V3 through an unconditional route. It is visible to Full Access
+and Service Coordinator users, while the shared Service Operations role grants organisation-depth
+CRUD on all five tables. It is therefore approved only for a controlled named-manager pilot and is
+not approved for unrestricted V3 use.
+
+A local release candidate now limits administration to Full Access, preserves family ETags and uses
+conditional atomic update/delete, warns before draft replacement/navigation/unload, rejects blank
+fixed/discount overrides, and blocks mixed-GST packages on save and Quote insertion. Eighteen focused
+domain/API tests, 28 access/overview tests, 21 Quote tests, focused lint and the production build pass.
+The least-privilege Dataverse change is now prepared in an Inspect-first script: the shared Service
+Operations role retains five organization-read privileges for Quote package selection, a dedicated
+Service Pricing Manager role receives the 30 required privileges, and 25 shared mutation privileges
+are removed only after explicit manager assignment. A read-only production inspection confirmed the
+manager role does not yet exist and the shared role still holds all 25 mutation privileges. Nothing
+has been applied or deployed. The evidence, controls and release gates are recorded in
+[`docs/features/SERVICE_PRICING_V3_RELEASE_READINESS.md`](docs/features/SERVICE_PRICING_V3_RELEASE_READINESS.md).
+
 ## Customer Servicing meter calculation correction — V3 release candidate, 8 December 2026
 
 The V3 Customer Servicing table no longer substitutes zero for an Equipment record with no Last
@@ -194,8 +219,14 @@ maintenance configuration cannot yet produce a next service. This separates setu
 general Active Servicing list while retaining the in-page Configure workflow.
 
 Configured rows now expose independent Hours and Date status indicators for their next service.
-Each threshold is green while current, red when due/overdue and neutral when unavailable; overall
-queue placement continues to use whichever configured limit becomes due first.
+Each threshold is green while current, yellow within 50 hours or 30 days, red when due/overdue and
+neutral when unavailable; overall queue placement continues to use whichever configured limit
+becomes due first.
+
+Servicing now includes a read-only 52-week workload view that shares its rolling-week chart,
+regional filters, load bands and current-week default with the WOF planner. It plots one
+forecast-adjusted next Service for each Active Servicing machine and shows A/B/C level, due hours,
+remaining hours and deferral context in the selected-week detail.
 
 Historical baseline entry now reads and writes the stored A, B and C dates and hours independently.
 Cumulative service satisfaction remains a read-time maintenance calculation and no longer rewrites

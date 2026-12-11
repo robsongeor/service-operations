@@ -147,6 +147,25 @@ test('repeat successful sends are deduplicated across pages; open scan errors ne
     assert.doesNotMatch(denied.body, /private upstream/)
 })
 
+test('Open jobs continues past the former 500-dispatch boundary until the source is exhausted', async () => {
+    const rows = Array.from({ length: 501 }, (_, index) => dispatch(index + 1))
+    global.fetch = async (input) => {
+        const requested = Number(new URL(input).searchParams.get('$top'))
+        return Response.json({ value: rows.slice(0, requested) })
+    }
+    const beforeBoundary = JSON.parse((await get('open', { offset: '400', limit: '100' })).body)
+    assert.equal(beforeBoundary.items.length, 100)
+    assert.equal(beforeBoundary.hasMore, true)
+    assert.equal(beforeBoundary.nextOffset, 500)
+    assert.equal(beforeBoundary.scanLimitReached, false)
+
+    const finalPage = JSON.parse((await get('open', { offset: '500', limit: '100' })).body)
+    assert.equal(finalPage.items.length, 1)
+    assert.equal(finalPage.hasMore, false)
+    assert.equal(finalPage.truncated, false)
+    assert.equal(finalPage.nextOffset, undefined)
+})
+
 test('dispatch continuation is same-origin only, bounded and follows valid smaller server pages', async () => {
     let calls = 0
     global.fetch = async () => ++calls === 1 ? Response.json({ value: [dispatch(1)], '@odata.nextLink': `${origin}/api/data/v9.2/gr_emaildispatchs?$skiptoken=safe` }) : Response.json({ value: [dispatch(2)] })

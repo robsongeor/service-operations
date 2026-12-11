@@ -101,6 +101,13 @@ management worklist chosen by service coordinators. A Job appears there only whe
 `gr_coordinatormanaged` is explicitly `true`; null is not treated as managed. Job Book creation
 explicitly saves `false`, while Service Coordination creation explicitly saves `true`.
 
+The owner-only Analytics screen reports Job Book volume over a selected inclusive date range. It
+reads minimal numbered-Job and regional-ledger projections, follows every bounded date-filtered
+page, and de-duplicates only explicit registered/promoted Job links. It never infers linkage from
+matching numbers. Short ranges group by day, medium ranges by week, and longer ranges by month;
+void entries remain visible as retained history but are excluded from incoming-work totals and
+trend calculations. Analytics is read-only and does not use Schedule Options as a proxy for work.
+
 Full Access and Service Coordinator users can add an existing numbered Job Book Job to Service
 Coordination through the guarded `gr_ManageJobBookJob` action. They can use **Stop managing** on a
 numbered Job through the guarded `gr_UnmanageJobBookJob` action. Stopping management changes only

@@ -23,7 +23,7 @@ import { JOB_STATUSES } from '../../jobs/types/jobStatus.types'
 import { JOB_TYPES } from '../../jobs/types/jobType.types'
 import { SERVICE_TYPES } from '../../equipment/servicePlans/equipmentServicePlan.types'
 import type { CreateWofInput, ServiceProvider, TechnicianQualification, UpdateWofInput, WofInspection } from '../types/wof.types'
-import { addWofJobToServiceCoordination as addWofJobToServiceCoordinationApi, createWof as createWofApi, createWofJobFromJobDrawer, deleteWofInspection, fetchTechnicianQualifications, fetchWofInspection, fetchWofInspections, fetchWofProviders, markWofJobAssociationIncorrect as markWofJobAssociationIncorrectApi, updateWof as updateWofApi } from '../services/wofApi'
+import { createWof as createWofApi, createWofJobFromJobDrawer, deleteWofInspection, fetchTechnicianQualifications, fetchWofInspection, fetchWofInspections, fetchWofProviders, updateWof as updateWofApi } from '../services/wofApi'
 import { getWofDeletionBlockReason } from '../utils/wofRules'
 import { acquireDataverseAccessToken } from '../../../auth/dataverseAuthentication'
 import { fetchMechanics as fetchStaffDirectory } from '../../mechanics/services/mechanicsApi'
@@ -283,18 +283,6 @@ export function useWof() {
         return jobId
     }
 
-    const markWofJobAssociationIncorrect = async (inspectionId: string, jobId: string) => {
-        await markWofJobAssociationIncorrectApi(await token(), inspectionId, jobId)
-        await refreshWorkflowData()
-    }
-
-    const addWofJobToServiceCoordination = async (inspectionId: string, jobId: string) => {
-        const accessToken = await token()
-        const coordination = await serviceCoordinationFields(accessToken)
-        await addWofJobToServiceCoordinationApi(accessToken, inspectionId, jobId, coordination.operatingBranch)
-        await refreshWorkflowData()
-    }
-
     const createWofScheduleOption = async (input: Parameters<typeof createJobScheduleOption>[1]) => {
         await createJobScheduleOption(await token(), input)
         await refreshWorkflowData()
@@ -450,7 +438,7 @@ export function useWof() {
         loadWofEditorSupport, loadWofJobCreationSupport,
         searchEquipmentForEditor, searchCustomersForEditor, loadCustomerSitesForEditor,
         loadSiteContactsForEditor, loadEquipmentForEditor,
-        createWof, createWofJob, markWofJobAssociationIncorrect, addWofJobToServiceCoordination, createWofScheduleOption, updateWof, deleteWof, createCustomer,
+        createWof, createWofJob, createWofScheduleOption, updateWof, deleteWof, createCustomer,
         createSite, createContact, createJobEquipment, createEquipment, updateEquipment,
         saveEquipmentMaintenanceHistory, deleteEquipment, clearEquipmentSaveError: () => setEquipmentSaveError(''),
     }

@@ -6,6 +6,7 @@ import {
     customerEmailCcRecipients,
     shouldCopyOnCustomerEmail,
     staffDepartmentLabel,
+    staffDirectoryName,
     STAFF_DEPARTMENTS,
 } from '../src/alpha/mechanics/staffDirectory.ts'
 
@@ -28,6 +29,11 @@ test('active emailed office staff remain eligible as internal email recipients',
 test('department labels use Service for legacy blank values', () => {
     assert.equal(staffDepartmentLabel(STAFF_DEPARTMENTS.ACCOUNTS), 'Accounts')
     assert.equal(staffDepartmentLabel(null), 'Service')
+})
+
+test('Staff directory names include surname without changing the stored display name', () => {
+    assert.equal(staffDirectoryName({ gr_name: 'Anura', gr_surname: 'Sirimal' }), 'Anura Sirimal')
+    assert.equal(staffDirectoryName({ gr_name: 'Anura', gr_surname: null }), 'Anura')
 })
 
 test('customer email CC includes only active opted-in staff with valid unique emails', () => {

@@ -49,6 +49,15 @@ branch evidence. The Job Type is Service, so the records appear in the Service t
 Permanent regional Job Number allocation remains the existing separate confirmation in Service
 Coordination; its Job Book defaults from the Job's operating branch.
 
+The Servicing header also exposes a read-only rolling 52-week workload planner. WOF and Servicing
+share the Monday-based week window, region resolution, load-band calculation, chart and selected-
+week interaction. Servicing maps only Active Servicing Equipment into that shared component, using
+the earlier forecast-adjusted next-service date produced by the maintenance domain. Each machine
+contributes one next Service; the planner does not invent later A/B/C cycles whose dates depend on
+future completion evidence. Region comes from an active linked Service Job when present and
+otherwise falls back to a Site-address estimate. The current week is selected whenever the planner
+opens or its region changes.
+
 The baseline workspace is a manual evidence aid only. When Dataverse and its Jobs have no current
 meter, the newest dated GreenTree job with one exact SMR prefills the fallback hour meter and its
 recorded date; an existing Dataverse or Job reading remains authoritative. This prefill does not

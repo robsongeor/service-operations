@@ -1,7 +1,8 @@
 # Prioritised backlog
 
-Updated 1 December 2026 from the [source audit](docs/reviews/2026-10-10-application-audit.md)
-and the servicing/meter review.
+Updated 8 December 2026 from the [source audit](docs/reviews/2026-10-10-application-audit.md),
+the servicing/meter review and the
+[Service Pricing release audit](docs/features/SERVICE_PRICING_V3_RELEASE_READINESS.md).
 This is remaining work, not a completed-change log. See [current state](CURRENT_STATE.md) and
 [release gates](RELEASE_READINESS.md); historical backlog is retained in Git.
 
@@ -15,6 +16,24 @@ This is remaining work, not a completed-change log. See [current state](CURRENT_
   The permanent Azure key remains only in server settings and outside all `VITE_` values.
 - [ ] Design and approve the Assistant Action, Workshop Task and Transport Request Dataverse schema,
   manager permission and retention rules before implementing any mutation or provisioning metadata.
+
+## Service Pricing broad-release gates
+
+- [ ] Deploy and accept the local Full Access-only `/service-pricing` capability. Review the exact
+  Full Access manager list, then apply and verify `manage-service-pricing-access.ps1`; its prepared
+  contract retains shared read access, grants the dedicated manager role and removes shared mutation
+  privileges only after manager assignment. Route hiding is not authorization.
+- [x] Preserve family ETags and use `If-Match` for atomic update/delete so concurrent editors receive
+  a reload-and-review conflict instead of silently replacing each other's family graph.
+- [x] Add an unsaved-draft guard when changing family, starting a family, using in-app navigation or
+  unloading the browser page.
+- [x] Enforce the no-mixed-GST package rule and reject blank fixed-price or discount values on family
+  save; Quote insertion independently rejects legacy mixed-GST packages.
+- [ ] Extend the API join/create/failure/permission/ETag/conflict and draft source-contract tests
+  with rendered dirty-state behavior and named-user live Dataverse allow/deny tests.
+- [ ] Complete a reversible named-user production smoke test and confirm an existing Quote snapshot
+  remains unchanged after its source package is edited. Until these gates pass, retain the controlled
+  named-manager pilot described in the release audit.
 
 ## Current review and technician workspace
 

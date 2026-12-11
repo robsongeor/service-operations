@@ -35,7 +35,7 @@ export default function Sidebar({ access }: { access: ApplicationAccess }) {
     const activeAccount = useActiveMsalAccount()
     const isAdmin = isServiceOperationsAdministrator(getSignedInUserInfo(activeAccount))
     const allowedMenuItems = access.mode === 'full'
-        ? menuItems
+        ? menuItems.filter((item) => item.path !== '/service-pricing' || access.canManageServicePricing)
         : access.mode === 'service-coordinator'
             ? menuItems.filter((item) => SERVICE_COORDINATOR_NAVIGATION_PATHS.includes(item.path as typeof SERVICE_COORDINATOR_NAVIGATION_PATHS[number]))
             : access.mode === 'job-card-admin'
@@ -45,6 +45,7 @@ export default function Sidebar({ access }: { access: ApplicationAccess }) {
                 : menuItems.filter((item) => item.path === '/job-book')
     const visibleMenuItems = isAdmin && access.mode === 'full'
         ? [
+            { label: 'Analytics', shortLabel: 'AN', path: '/analytics' },
             ...allowedMenuItems,
             { label: 'Checklist Admin', shortLabel: 'A', path: '/site-checks/checklists' },
         ]

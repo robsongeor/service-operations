@@ -7,7 +7,21 @@ groups equipment models that share servicing content. Each family owns configura
 and each level combines live Pricing Items, customer wording, inheritance, and a package-price rule.
 
 It is deliberately separate from the Quotes register. The editor exposes the internal build-up;
-the future Quote action will copy one customer-facing packaged Service line as a snapshot.
+the implemented Quote action copies one customer-facing packaged Service line as a snapshot.
+
+## Release status — 8 December 2026
+
+The core editor, atomic persistence and Quote snapshot workflow are implemented, the production
+schema and current records pass read-only integrity checks, and the production build and focused
+tests pass. The feature is suitable for a controlled named-manager pilot, but not unrestricted V3
+use. The deployed V3 route is visible to Full Access and Service Coordinator users and relies on
+organisation-depth CRUD from the shared Service Operations role. A local release candidate now
+limits administration to Full Access, adds ETag-protected update/delete, guards edited drafts and
+rejects mixed-GST packages and blank overrides. An Inspect-first access script now prepares the
+matching Dataverse boundary, but it has not been applied or deployed.
+
+The authoritative decision, evidence, pilot controls and full-release gates are in
+[Service Pricing V3 release readiness](../features/SERVICE_PRICING_V3_RELEASE_READINESS.md).
 
 ## Domain model
 
@@ -26,6 +40,11 @@ not merged merely because they reference the same Pricing Item.
 
 - Pricing Item category, unit, GST flag, and unit price remain live catalogue values.
 - Quantity and service-specific wording belong to the Service Level Line.
+- Unlisted parts use the active Pricing Item whose code is `CUSTOMPART`. The line description is the
+  real part name; quantity is the count; and `gr_UnitPriceOverride` stores that service level's
+  ex-GST unit price. The editor provides a direct **Add custom part** action and refuses to save a
+  blank part name or unit price. This retains the required Pricing Item relationship and keeps
+  calculated totals accurate without creating a permanent catalogue record for every one-off part.
 - Inherited lines are visible and locked in the receiving level.
 - Package pricing supports calculated total, fixed override, and percentage discount.
 - Customer coverage and exclusions belong to each Service Level.
@@ -44,7 +63,27 @@ Saving replaces the selected family's child graph in one Dataverse `$batch` chan
 GUIDs allow the newly created inheritance records to refer to newly created Service Levels inside
 that atomic operation. An existing family keeps its family identity; child identities are replaced.
 Deleting a family also uses one atomic change set. Each operation is capped below the Dataverse batch
-limit.
+limit. The local release candidate preserves the family ETag and sends `If-Match` on the parent
+update/delete inside the same change set. A stale editor receives a reload-and-review conflict and
+the atomic child changes are not retained.
+
+## Access boundary
+
+The application editor is a Full Access-only capability. Service Coordinators still need read access
+to the five package tables because the Quote editor consumes approved packages; they do not need to
+create, update, delete or link package configuration. The prepared Dataverse contract therefore:
+
+- keeps organization Read on all five tables in the shared `Service Operations` role;
+- grants organization Create, Read, Write, Delete, Append and Append To on the five tables to
+  `Service Operations - Service Pricing Manager`; and
+- removes the other 25 package-table privileges from the shared role only after every explicitly
+  approved manager has the dedicated role.
+
+`scripts/manage-service-pricing-access.ps1` defaults to read-only Inspect mode. Apply requires at
+least one explicit manager email and finishes with verification. The manager list must match the
+Full Access application-role list; the script deliberately does not infer that cross-system policy.
+System Administrators retain their Dataverse administrative authority independently of this feature
+role.
 
 ## Quote integration
 
@@ -66,9 +105,9 @@ hours, and discount calculations out of customer-facing Quote content.
 The `/service-pricing` editor, live catalogue calculations, inheritance rules, package overrides,
 navigation, persistence API, and Quote package insertion are implemented.
 
-The Dataverse schema was provisioned and verified in the production Service Operations environment
-on 23 October 2026. It contains no seeded families; managers create the required families through the
-editor.
+The Dataverse schema was provisioned in the production Service Operations environment on 23 October
+2026 and reverified on 8 December 2026. Production now contains one manager-created family; there is
+no automatic seed or migration process.
 
 ## Related files
 
@@ -76,5 +115,7 @@ editor.
 - [`../../src/alpha/service-pricing/servicePricingRules.ts`](../../src/alpha/service-pricing/servicePricingRules.ts)
 - [`../../src/alpha/service-pricing/services/servicePricingApi.ts`](../../src/alpha/service-pricing/services/servicePricingApi.ts)
 - [`../../src/alpha/quotes/utils/quoteServicePackage.ts`](../../src/alpha/quotes/utils/quoteServicePackage.ts)
+- [`../../scripts/manage-service-pricing-access.ps1`](../../scripts/manage-service-pricing-access.ps1)
 - [Service pricing Dataverse schema](../service-pricing-dataverse-schema.md)
+- [V3 release readiness](../features/SERVICE_PRICING_V3_RELEASE_READINESS.md)
 - [Quotes architecture](quotes.md)

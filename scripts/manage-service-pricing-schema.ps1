@@ -35,6 +35,7 @@ $columns = @(
     C 'gr_servicelevel' 'gr_SortOrder' 'Sort Order' Integer $true @(0,100000)
     C 'gr_servicelevelline' 'gr_Description' 'Description' Memo $false 10000
     C 'gr_servicelevelline' 'gr_Quantity' 'Quantity' Decimal $true @(0.01,1000000,4)
+    C 'gr_servicelevelline' 'gr_UnitPriceOverride' 'Unit Price Override' Money
     C 'gr_servicelevelline' 'gr_SortOrder' 'Sort Order' Integer $true @(0,100000)
     C 'gr_servicelevelinheritance' 'gr_SortOrder' 'Sort Order' Integer $true @(0,100000)
 )
@@ -240,14 +241,16 @@ function Publish-All($Service) {
     $request.ParameterXml="<importexportxml><entities>$xml</entities></importexportxml>"
     $Service.Execute($request)|Out-Null
 }
-function Ensure-ServiceOperationsPrivileges($Service,[bool]$Provision) {
+function Ensure-ServiceOperationsReadPrivileges($Service,[bool]$Provision) {
     $query=[Microsoft.Xrm.Sdk.Query.QueryExpression]::new('role')
     $query.ColumnSet=[Microsoft.Xrm.Sdk.Query.ColumnSet]::new('roleid','name','ismanaged')
     $query.Criteria.AddCondition('name',[Microsoft.Xrm.Sdk.Query.ConditionOperator]::Equal,'Service Operations')
     $roles=@($Service.RetrieveMultiple($query).Entities)
     if($roles.Count-ne 1 -or [bool]$roles[0]['ismanaged']){throw 'Expected exactly one unmanaged Service Operations role.'}
-    $names=@()
-    foreach($table in $tables){foreach($verb in 'Create','Read','Write','Delete','Append','AppendTo'){$names+="prv$verb$($table.Schema)"}}
+    # Service Coordinators consume approved packages while building Quotes, so the shared role
+    # retains read-only access. Mutation rights are owned by the separately managed Service
+    # Pricing Manager role; never add them here again.
+    $names=@($tables|ForEach-Object{"prvRead$($_.Schema)"})
     $privilegeQuery=[Microsoft.Xrm.Sdk.Query.QueryExpression]::new('privilege')
     $privilegeQuery.ColumnSet=[Microsoft.Xrm.Sdk.Query.ColumnSet]::new('name')
     $privilegeQuery.Criteria.AddCondition('name',[Microsoft.Xrm.Sdk.Query.ConditionOperator]::In,[object[]]$names)
@@ -261,9 +264,9 @@ function Ensure-ServiceOperationsPrivileges($Service,[bool]$Provision) {
         $have=$current|Where-Object PrivilegeId -eq $privilege.Id|Select-Object -First 1
         if($have){if([string]$have.Depth-ne 'Global'){throw "Privilege $name must have organization depth."}}
         elseif($Provision){$grant=[Microsoft.Crm.Sdk.Messages.RolePrivilege]::new();$grant.PrivilegeId=$privilege.Id;$grant.Depth='Global';$add.Add($grant)}
-        else{throw "Missing Service Operations privilege: $name"}
+        else{throw "Missing Service Operations read privilege: $name"}
     }
-    if($add.Count){$grantRequest=[Microsoft.Crm.Sdk.Messages.AddPrivilegesRoleRequest]::new();$grantRequest.RoleId=$roles[0].Id;$grantRequest.Privileges=$add.ToArray();$Service.Execute($grantRequest)|Out-Null;Write-Output "Granted $($add.Count) Service Pricing privileges."}
+    if($add.Count){$grantRequest=[Microsoft.Crm.Sdk.Messages.AddPrivilegesRoleRequest]::new();$grantRequest.RoleId=$roles[0].Id;$grantRequest.Privileges=$add.ToArray();$Service.Execute($grantRequest)|Out-Null;Write-Output "Granted $($add.Count) read-only Service Pricing privileges."}
 }
 function Ensure-Contract($Service,[bool]$Provision) {
     foreach($table in $tables){Ensure-Table $Service $table $Provision}
@@ -274,7 +277,7 @@ function Ensure-Contract($Service,[bool]$Provision) {
     if($Provision){Publish-All $Service}
     foreach($key in $keys){Ensure-Key $Service $key $Provision}
     if($Provision){Publish-All $Service}
-    Ensure-ServiceOperationsPrivileges $Service $Provision
+    Ensure-ServiceOperationsReadPrivileges $Service $Provision
 }
 
 Import-Sdk
@@ -285,10 +288,10 @@ try {
     } elseif($Mode -eq 'Provision'){
         Ensure-Contract $service $true
         Ensure-Contract $service $false
-        Write-Output 'Service Pricing schema, Fluids category, and Service Operations privileges provisioned and verified.'
+        Write-Output 'Service Pricing schema, Fluids category, and Service Operations read privileges provisioned and verified.'
     } else {
         Ensure-Contract $service $false
-        Write-Output 'Service Pricing schema and privileges verified.'
+        Write-Output 'Service Pricing schema and shared read privileges verified.'
     }
 } finally {
     if($service -is [IDisposable]){$service.Dispose()}

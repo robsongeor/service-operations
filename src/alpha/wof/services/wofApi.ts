@@ -132,34 +132,6 @@ async function findActiveWofJob(token: string, equipment: Equipment): Promise<Ac
     return undefined
 }
 
-export async function markWofJobAssociationIncorrect(token: string, inspectionId: string, jobId: string) {
-    const inspection = await fetchWofInspection(token, inspectionId)
-    if (inspection.linkedJobId?.toLowerCase() !== jobId.toLowerCase()) {
-        throw new Error('The WOF record has changed. Refresh the page and review its current Job before trying again.')
-    }
-    if (inspection.gr_wofresult !== WOF_RESULTS.PLANNED) {
-        throw new Error('Only a planned WOF can have an incorrect Job association dismissed this way.')
-    }
-    await patch(token, `gr_wofinspections(${inspectionId})`, {
-        gr_wofresult: WOF_RESULTS.CANCELLED,
-    }, 'The incorrect WOF Job association could not be dismissed')
-}
-
-export async function addWofJobToServiceCoordination(token: string, inspectionId: string, jobId: string, operatingBranch?: JobSaveInput['operatingBranch']) {
-    const inspection = await fetchWofInspection(token, inspectionId)
-    const job = inspection.gr_Job
-    if (!job || inspection.linkedJobId?.toLowerCase() !== jobId.toLowerCase() || job.gr_jobtype !== JOB_TYPES.WOF) {
-        throw new Error('The WOF record has changed. Refresh the page and review its current Job before trying again.')
-    }
-    if (job.gr_jobnumber?.trim()) {
-        throw new Error('This repair is only for a newly created, unnumbered WOF Job.')
-    }
-    await patch(token, `gr_jobs(${jobId})`, {
-        gr_coordinatormanaged: true,
-        ...(operatingBranch !== undefined ? { gr_operatingbranch: operatingBranch } : {}),
-    }, 'The WOF Job could not be added to Service Coordination')
-}
-
 async function assertNoActiveWofJob(token: string, equipment: Equipment) {
     const activeJob = await findActiveWofJob(token, equipment)
     if (activeJob) throw new Error(`An active WOF Job${activeJob.gr_jobnumber ? ` (${activeJob.gr_jobnumber})` : ''} already exists for this Equipment. Open the existing Job instead.`)

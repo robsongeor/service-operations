@@ -20,6 +20,7 @@ export type ServiceLevelLine = {
     _gr_pricingitem_value: string
     gr_description: string | null
     gr_quantity: number
+    gr_unitpriceoverride: number | null
     gr_sortorder: number
 }
 
@@ -46,6 +47,7 @@ export type ServiceLevel = {
 }
 
 export type ServiceFamily = {
+    '@odata.etag'?: string
     gr_servicefamilyid: string
     gr_name: string
     gr_sortorder: number | null
@@ -58,6 +60,7 @@ export type ServiceLevelLineInput = {
     pricingItemId: string
     description: string
     quantity: number
+    unitPriceOverride: number | null
     sortOrder: number
 }
 

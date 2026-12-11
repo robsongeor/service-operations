@@ -1,4 +1,4 @@
-import type { JobCardHistory, JobCardOfficeAction, JobCardRequestSummary, JobCardReview, JobCardReviewQueue, JobCardReviewApiView } from './jobCardReview.types'
+import type { JobCardHistory, JobCardOfficeAction, JobCardRequestSummary, JobCardReview, JobCardReviewQueue, JobCardReviewApiView, JobCardQueueItem } from './jobCardReview.types'
 
 export class JobCardReviewApiError extends Error {
     readonly status: number
@@ -38,6 +38,35 @@ export async function fetchJobCardReviews(accessToken: string, view: JobCardRevi
         : view === 'active' && offset === 0 && limit === 100 ? '' : `?${new URLSearchParams({ view, offset: String(offset), limit: String(limit) })}`
     const response = await fetch(`/api/jobcardreviews${query}`, { cache: 'no-store', headers: headers(accessToken) })
     return readJson<JobCardReviewQueue>(response)
+}
+
+const queueItemKey = (item: JobCardQueueItem) => 'dispatchId' in item ? item.dispatchId : item.reviewId
+
+export async function fetchAllOpenJobCardReviews(accessToken: string, onPage?: (queue: JobCardReviewQueue) => void) {
+    let items: JobCardQueueItem[] = []
+    let offset = 0
+    let cursor: string | undefined
+    const continuations = new Set<string>()
+
+    while (true) {
+        const page = await fetchJobCardReviews(accessToken, 'open', offset, 100, cursor)
+        const known = new Set(items.map(queueItemKey))
+        items = [...items, ...page.items.filter((item) => {
+            const key = queueItemKey(item)
+            if (known.has(key)) return false
+            known.add(key)
+            return true
+        })]
+        const aggregate = { ...page, items }
+        onPage?.(aggregate)
+
+        if (!page.hasMore || (page.nextOffset == null && !page.nextCursor)) return aggregate
+        const continuation = `${page.nextOffset ?? ''}:${page.nextCursor ?? ''}`
+        if (continuations.has(continuation)) throw new Error('Open jobs paging did not advance. Refresh and try again.')
+        continuations.add(continuation)
+        offset = page.nextOffset ?? offset
+        cursor = page.nextCursor
+    }
 }
 
 export async function fetchJobCardHistory(accessToken: string, jobId: string) {

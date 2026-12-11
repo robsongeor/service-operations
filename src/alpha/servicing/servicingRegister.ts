@@ -5,7 +5,12 @@ import { JOB_TYPES } from '../jobs/types/jobType.types.ts'
 import { SERVICE_TYPE_OPTIONS, SERVICE_TYPES, type EquipmentServicePlan, type PlannedServiceType } from '../equipment/servicePlans/equipmentServicePlan.types.ts'
 import { calculateEquipmentUsageForecast, resolveLatestHourMeterReading } from '../equipment/servicePlans/equipmentUsageForecast.ts'
 import { resolveEffectiveServicePlans } from '../equipment/servicePlans/servicePlanCalculations.ts'
-import { calculateForecastAdjustedServicePlan, calculatePrimaryForecastAdjustedService, type ForecastAdjustedServicePlan } from '../equipment/servicePlans/servicePlanStatus.ts'
+import {
+    calculateForecastAdjustedServicePlan,
+    calculatePrimaryForecastAdjustedService,
+    SERVICE_STATUS_THRESHOLDS,
+    type ForecastAdjustedServicePlan,
+} from '../equipment/servicePlans/servicePlanStatus.ts'
 import { resolveMaintenanceConfiguration } from '../equipment/servicePlans/maintenanceConfiguration.ts'
 import {
     EQUIPMENT_SERVICING_STATUSES,
@@ -16,10 +21,11 @@ import type { JobSaveInput } from '../jobs/types/jobSave.types.ts'
 import type { OperatingBranch } from '../jobs/types/operatingBranch.types.ts'
 
 export type ServicingRegisterStatus = 'overdue' | 'due' | 'due-soon' | 'in-progress' | 'ok' | 'setup-required' | 'not-active' | 'not-configured'
-export type ServicingThresholdStatus = 'attention' | 'current' | 'unavailable'
+export type ServicingThresholdStatus = 'overdue' | 'due-soon' | 'current' | 'unavailable'
 
 export type ServicingRegisterRow = {
     equipment: Equipment
+    servicePlans: EquipmentServicePlan[]
     jobs: Job[]
     activeJob: Job | null
     primary: ForecastAdjustedServicePlan | null
@@ -97,13 +103,19 @@ function rowStatus(servicingStatus: EquipmentServicingStatus, activeJob: Job | n
 
 function hoursThresholdStatus(currentHours: number | null, dueHours?: number | null): ServicingThresholdStatus {
     if (currentHours == null || dueHours == null) return 'unavailable'
-    return currentHours >= dueHours ? 'attention' : 'current'
+    const remaining = dueHours - currentHours
+    if (remaining <= 0) return 'overdue'
+    if (remaining <= SERVICE_STATUS_THRESHOLDS.dueSoonHours) return 'due-soon'
+    return 'current'
 }
 
 function dateThresholdStatus(dueDate: string | null | undefined, today: string): ServicingThresholdStatus {
     const date = dueDate?.slice(0, 10)
     if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return 'unavailable'
-    return date <= today ? 'attention' : 'current'
+    const daysRemaining = Math.ceil((Date.parse(`${date}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000)
+    if (daysRemaining <= 0) return 'overdue'
+    if (daysRemaining <= 30) return 'due-soon'
+    return 'current'
 }
 
 export function buildServicingRegisterRows(
@@ -129,6 +141,7 @@ export function buildServicingRegisterRows(
         .filter((item) => item.statecode == null || item.statecode === 0)
         .map((item) => {
             const equipmentId = item.gr_equipmentid.toLowerCase()
+            const equipmentServicePlans = plansByEquipment.get(equipmentId) ?? []
             const servicingStatus = resolveEquipmentServicingStatus(item.gr_servicingstatus)
             const equipmentJobs = (jobsByEquipment.get(equipmentId) ?? []).sort(latestFirst)
             const activeJob = equipmentJobs.find((job) => job.gr_jobtype === JOB_TYPES.SERVICE
@@ -139,7 +152,7 @@ export function buildServicingRegisterRows(
             let createServiceType: PlannedServiceType | null = null
             let missingServiceTypes: PlannedServiceType[] = []
             if (servicingStatus === EQUIPMENT_SERVICING_STATUSES.ACTIVE) {
-                const effectivePlans = resolveEffectiveServicePlans(plansByEquipment.get(equipmentId) ?? [], item, equipmentJobs)
+                const effectivePlans = resolveEffectiveServicePlans(equipmentServicePlans, item, equipmentJobs)
                 const maintenanceConfiguration = resolveMaintenanceConfiguration(item)
                 const configuredServiceTypes = new Set(maintenanceConfiguration.activeServiceTypes)
                 const activePlansByType = new Map(effectivePlans
@@ -162,6 +175,7 @@ export function buildServicingRegisterRows(
             }
             return {
                 equipment: item,
+                servicePlans: equipmentServicePlans,
                 jobs: equipmentJobs,
                 activeJob,
                 primary,

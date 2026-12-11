@@ -39,7 +39,14 @@ export function buildQuoteServicePackage(
     if (missingItems.length > 0) {
         throw new Error('This service package contains a catalogue item that is no longer available. Update the family before quoting it.')
     }
-    const taxable = resolved.some((line) => items.get(line.pricingItemId)?.gr_taxable)
+    if (resolved.some((line) => items.get(line.pricingItemId)!.statecode !== 0)) {
+        throw new Error('This service package contains an inactive catalogue item. Update the family before quoting it.')
+    }
+    const taxTreatments = new Set(resolved.map((line) => items.get(line.pricingItemId)!.gr_taxable))
+    if (taxTreatments.size > 1) {
+        throw new Error('This service package mixes taxable and non-taxable catalogue items. Update the family before quoting it.')
+    }
+    const taxable = taxTreatments.has(true)
 
     return {
         title,

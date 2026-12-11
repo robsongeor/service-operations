@@ -12,6 +12,7 @@ L = legacy JobBookOnly. These are navigation boundaries, not server authorizatio
 | Route | Purpose | Modes |
 | --- | --- | --- |
 | `/` | Overview launchpad for F; redirects C to Jobs, O to reviews, B/L to Job Book | F/C/O/B/L |
+| `/analytics` | Private read-only Job Book volume analytics | Named owner plus F |
 | `/customers` | Customer Dashboard | F/C/O/B |
 | `/equipment` | Equipment Manager | F/C/O/B |
 | `/jobs` | Service Coordination | F/C |
@@ -55,6 +56,9 @@ loading boundaries stay in the shell. Preserve the MSAL callback bridge during b
 - Preserve filters, selected tabs and scroll where practical.
 - Keep public bearer-token routes outside the authenticated shell.
 - A new route requires updates to App, Sidebar/capabilities, this matrix and server authorization tests.
+- `/analytics` is an intentionally owner-only local pilot. Both its route and navigation require
+  the existing named-owner predicate plus Full Access. This is a client presentation boundary;
+  Dataverse continues to enforce the delegated account's underlying read privileges.
 - Test direct URLs and expired/unsupported-role sessions, not only visible menus.
 
 See [public portal](public-portal.md), [security](security.md) and the

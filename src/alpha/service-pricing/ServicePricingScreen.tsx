@@ -1,4 +1,4 @@
-import { useMemo, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import EditDrawerConfirmation from '../shared/drawer/EditDrawerConfirmation'
 import '../shared/drawer/EditDrawer.css'
 import { usePricingItems } from '../quotes/hooks/usePricingItems'
@@ -9,7 +9,9 @@ import {
     createsInheritanceCycle,
     emptyServiceFamily,
     emptyServiceLevel,
+    isCustomPartPricingItem,
     resolveServiceLines,
+    serviceFamilyDraftFingerprint,
     serviceFamilyToInput,
     validateServiceFamily,
 } from './servicePricingRules'
@@ -27,10 +29,15 @@ function lineFromItem(item: PricingItem, sortOrder: number) {
     return {
         key: crypto.randomUUID(),
         pricingItemId: item.gr_pricingitemid,
-        description: item.gr_description ?? item.gr_name,
+        description: isCustomPartPricingItem(item) ? '' : item.gr_description ?? item.gr_name,
         quantity: 1,
+        unitPriceOverride: null,
         sortOrder,
     }
+}
+
+function serviceLineUnitLabel(item: PricingItem | undefined) {
+    return isCustomPartPricingItem(item) ? 'each' : item?.gr_unitlabel ?? '—'
 }
 
 function modelsSummary(family: ServiceFamily) {
@@ -49,11 +56,21 @@ export default function ServicePricingScreen() {
     const [modelEntry, setModelEntry] = useState('')
     const [formError, setFormError] = useState('')
     const [deletingFamily, setDeletingFamily] = useState<ServiceFamily | null>(null)
+    const [savedDraftFingerprint, setSavedDraftFingerprint] = useState<string | null>(null)
+    const [pendingDraftAction, setPendingDraftAction] = useState<{ run: () => void } | null>(null)
 
     const selectedFamily = servicePricing.families.find((family) => family.gr_servicefamilyid === selectedFamilyId)
     const activeLevel = form?.levels.find((level) => level.key === activeLevelKey) ?? null
+    const draftFingerprint = form ? serviceFamilyDraftFingerprint(form) : null
+    const hasUnsavedChanges = draftFingerprint !== null
+        && savedDraftFingerprint !== null
+        && (draftFingerprint !== savedDraftFingerprint || Boolean(modelEntry.trim()))
     const pricingById = useMemo(
         () => new Map(pricing.items.map((item) => [item.gr_pricingitemid, item])),
+        [pricing.items],
+    )
+    const customPartItem = useMemo(
+        () => pricing.items.find((item) => item.statecode === 0 && isCustomPartPricingItem(item)),
         [pricing.items],
     )
     const visibleFamilies = useMemo(() => {
@@ -65,22 +82,59 @@ export default function ServicePricingScreen() {
         ].some((value) => value.toLowerCase().includes(query)))
     }, [familySearch, servicePricing.families])
 
-    const selectFamily = (family: ServiceFamily) => {
+    useEffect(() => {
+        if (!hasUnsavedChanges) return
+        const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+            event.preventDefault()
+            event.returnValue = ''
+        }
+        const guardInternalNavigation = (event: MouseEvent) => {
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+            const target = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null
+            if (!target || (target.target && target.target !== '_self')) return
+            const destination = new URL(target.href, globalThis.location.href)
+            if (destination.origin !== globalThis.location.origin || destination.href === globalThis.location.href) return
+            if (globalThis.confirm('Discard your unsaved Service Pricing changes?')) return
+            event.preventDefault()
+            event.stopPropagation()
+        }
+        globalThis.addEventListener('beforeunload', warnBeforeUnload)
+        document.addEventListener('click', guardInternalNavigation, true)
+        return () => {
+            globalThis.removeEventListener('beforeunload', warnBeforeUnload)
+            document.removeEventListener('click', guardInternalNavigation, true)
+        }
+    }, [hasUnsavedChanges])
+
+    const replaceDraft = (action: () => void) => {
+        if (hasUnsavedChanges) {
+            setPendingDraftAction({ run: action })
+            return
+        }
+        action()
+    }
+
+    const selectFamily = (family: ServiceFamily) => replaceDraft(() => {
         servicePricing.clearSaveError()
         setFormError('')
         setSelectedFamilyId(family.gr_servicefamilyid)
         const next = serviceFamilyToInput(family)
         setForm(next)
+        setModelEntry('')
+        setSavedDraftFingerprint(serviceFamilyDraftFingerprint(next))
         setActiveLevelKey(next.levels[0]?.key ?? null)
-    }
+    })
 
-    const startFamily = () => {
+    const startFamily = () => replaceDraft(() => {
         servicePricing.clearSaveError()
         setFormError('')
         setSelectedFamilyId(null)
-        setForm(emptyServiceFamily())
+        const next = emptyServiceFamily()
+        setForm(next)
+        setModelEntry('')
+        setSavedDraftFingerprint(serviceFamilyDraftFingerprint(next))
         setActiveLevelKey(null)
-    }
+    })
 
     const updateLevel = (levelKey: string, update: (level: ServiceLevelInput) => ServiceLevelInput) => {
         setForm((current) => current ? {
@@ -135,14 +189,28 @@ export default function ServicePricingScreen() {
         }))
     }
 
+    const addCustomPart = () => {
+        if (!activeLevel || !customPartItem) return
+        updateLevel(activeLevel.key, (level) => ({
+            ...level,
+            lines: [...level.lines, lineFromItem(customPartItem, level.lines.length)],
+        }))
+    }
+
     const save = async () => {
         if (!form) return
-        const validation = validateServiceFamily(form)
+        if (pricing.loadError || pricing.isLoading || pricing.items.length === 0) {
+            setFormError('The pricing catalogue must be available before this family can be saved.')
+            return
+        }
+        const draftToSave = form
+        const validation = validateServiceFamily(draftToSave, pricing.items)
         setFormError(validation)
         if (validation) return
         try {
-            const id = await servicePricing.saveFamily(form, selectedFamily)
+            const id = await servicePricing.saveFamily(draftToSave, selectedFamily)
             setSelectedFamilyId(id)
+            setSavedDraftFingerprint(serviceFamilyDraftFingerprint(draftToSave))
             setFormError('')
         } catch {
             // The hook keeps the Dataverse error visible on the page.
@@ -156,6 +224,7 @@ export default function ServicePricingScreen() {
             setDeletingFamily(null)
             setSelectedFamilyId(null)
             setForm(null)
+            setSavedDraftFingerprint(null)
             setActiveLevelKey(null)
         } catch {
             // The confirmation shows the Dataverse error.
@@ -258,7 +327,8 @@ export default function ServicePricingScreen() {
                                 </section>
 
                                 <section className="service-items-section">
-                                    <div className="service-section-heading"><div><span>Internal build-up</span><h2>Parts, fluids, consumables and labour</h2><p>Unit prices remain linked to the pricing catalogue. Quantities and descriptions belong to this service level.</p></div><button type="button" disabled={pricing.items.length === 0} onClick={addLine}>+ Add catalogue item</button></div>
+                                    <div className="service-section-heading"><div><span>Internal build-up</span><h2>Parts, fluids, consumables and labour</h2><p>Catalogue items keep their standard price. For an unlisted part, add a custom part, enter its name, quantity and unit price ex GST.</p></div><div className="service-section-actions"><button type="button" disabled={pricing.items.length === 0} onClick={addLine}>+ Add catalogue item</button><button type="button" disabled={!customPartItem} onClick={addCustomPart}>+ Add custom part</button></div></div>
+                                    {!pricing.isLoading && !pricing.loadError && !customPartItem && <p className="service-pricing-error">The generic Parts catalogue item is unavailable. Add an active Pricing item with code CUSTOMPART to enable custom parts.</p>}
                                     {pricing.loadError && <p className="service-pricing-error">Pricing catalogue: {pricing.loadError}</p>}
                                     <div className="service-line-table-wrap">
                                         <div className="service-line-grid service-line-header" aria-hidden="true"><span>#</span><span>Catalogue item</span><span>Description</span><span>Category</span><span>Qty</span><span>Unit</span><span>Unit price</span><span>Extended</span><span>GST</span><span></span></div>
@@ -267,7 +337,7 @@ export default function ServicePricingScreen() {
                                             const item = pricingById.get(line.pricingItemId)
                                             const source = form.levels.find((level) => level.key === line.sourceLevelKey)
                                             return <div className="service-line-grid inherited" key={`${line.sourceLevelKey}:${line.key}`}>
-                                                <span>{index + 1}</span><strong>{item?.gr_name ?? 'Missing catalogue item'}<small>From {source?.name || 'inherited level'}</small></strong><span>{line.description}</span><span>{item ? PRICING_CATEGORY_LABELS[item.gr_category] : 'Unknown'}</span><span>{line.quantity}</span><span>{item?.gr_unitlabel ?? '—'}</span><span>{money.format(item?.gr_unitprice ?? 0)}</span><strong>{money.format(line.quantity * (item?.gr_unitprice ?? 0))}</strong><span>{item?.gr_taxable ? '15%' : 'No'}</span><span className="service-lock" title="Inherited item">🔒</span>
+                                                <span>{index + 1}</span><strong>{item?.gr_name ?? 'Missing catalogue item'}<small>From {source?.name || 'inherited level'}</small></strong><span>{line.description}</span><span>{item ? PRICING_CATEGORY_LABELS[item.gr_category] : 'Unknown'}</span><span>{line.quantity}</span><span>{serviceLineUnitLabel(item)}</span><span>{money.format(isCustomPartPricingItem(item) ? line.unitPriceOverride ?? 0 : item?.gr_unitprice ?? 0)}</span><strong>{money.format(line.quantity * (isCustomPartPricingItem(item) ? line.unitPriceOverride ?? 0 : item?.gr_unitprice ?? 0))}</strong><span>{item?.gr_taxable ? '15%' : 'No'}</span><span className="service-lock" title="Inherited item">🔒</span>
                                             </div>
                                         })}
                                         {ownLines.map((line, index) => {
@@ -279,18 +349,19 @@ export default function ServicePricingScreen() {
                                                     updateLevel(activeLevel.key, (level) => ({ ...level, lines: level.lines.map((candidate) => candidate.key === line.key ? {
                                                         ...candidate,
                                                         pricingItemId: event.target.value,
-                                                        description: nextItem?.gr_description ?? nextItem?.gr_name ?? candidate.description,
+                                                        description: isCustomPartPricingItem(nextItem) ? '' : nextItem?.gr_description ?? nextItem?.gr_name ?? candidate.description,
+                                                        unitPriceOverride: null,
                                                     } : candidate) }))
                                                 }}>
                                                     {Object.entries(PRICING_CATEGORY_LABELS).map(([category, label]) => {
                                                         const categoryItems = pricing.items.filter((candidate) => candidate.gr_category === Number(category))
-                                                        return categoryItems.length > 0 && <optgroup key={category} label={label}>{categoryItems.map((candidate) => <option key={candidate.gr_pricingitemid} value={candidate.gr_pricingitemid}>{candidate.gr_name}{candidate.statecode === 0 ? '' : ' (inactive)'}</option>)}</optgroup>
+                                                        return categoryItems.length > 0 && <optgroup key={category} label={label}>{categoryItems.map((candidate) => <option key={candidate.gr_pricingitemid} value={candidate.gr_pricingitemid}>{isCustomPartPricingItem(candidate) ? 'Parts — enter description' : candidate.gr_name}{candidate.statecode === 0 ? '' : ' (inactive)'}</option>)}</optgroup>
                                                     })}
                                                 </select>
-                                                <input value={line.description} onChange={(event) => updateLevel(activeLevel.key, (level) => ({ ...level, lines: level.lines.map((candidate) => candidate.key === line.key ? { ...candidate, description: event.target.value } : candidate) }))} />
+                                                <input aria-label={isCustomPartPricingItem(item) ? 'Part name' : 'Line description'} placeholder={isCustomPartPricingItem(item) ? 'Enter the part name' : undefined} value={line.description} onChange={(event) => updateLevel(activeLevel.key, (level) => ({ ...level, lines: level.lines.map((candidate) => candidate.key === line.key ? { ...candidate, description: event.target.value } : candidate) }))} />
                                                 <span>{item ? PRICING_CATEGORY_LABELS[item.gr_category] : 'Unknown'}</span>
-                                                <input type="number" min="0.01" step="0.01" value={line.quantity} onChange={(event) => updateLevel(activeLevel.key, (level) => ({ ...level, lines: level.lines.map((candidate) => candidate.key === line.key ? { ...candidate, quantity: Number(event.target.value) } : candidate) }))} />
-                                                <span>{item?.gr_unitlabel ?? '—'}</span><span>{money.format(item?.gr_unitprice ?? 0)}</span><strong>{money.format(line.quantity * (item?.gr_unitprice ?? 0))}</strong><span>{item?.gr_taxable ? '15%' : 'No'}</span>
+                                                <input aria-label={isCustomPartPricingItem(item) ? 'Total parts value ex GST' : 'Quantity'} title={isCustomPartPricingItem(item) ? 'Enter the total parts value excluding GST' : undefined} type="number" min="0.01" step="0.01" value={line.quantity} onChange={(event) => updateLevel(activeLevel.key, (level) => ({ ...level, lines: level.lines.map((candidate) => candidate.key === line.key ? { ...candidate, quantity: Number(event.target.value) } : candidate) }))} />
+                                                <span>{serviceLineUnitLabel(item)}</span>{isCustomPartPricingItem(item) ? <input aria-label="Unit price ex GST" type="number" min="0" step="0.01" placeholder="0.00" value={line.unitPriceOverride ?? ''} onChange={(event) => updateLevel(activeLevel.key, (level) => ({ ...level, lines: level.lines.map((candidate) => candidate.key === line.key ? { ...candidate, unitPriceOverride: event.target.value === '' ? null : Number(event.target.value) } : candidate) }))} /> : <span>{money.format(item?.gr_unitprice ?? 0)}</span>}<strong>{money.format(line.quantity * (isCustomPartPricingItem(item) ? line.unitPriceOverride ?? 0 : item?.gr_unitprice ?? 0))}</strong><span>{item?.gr_taxable ? '15%' : 'No'}</span>
                                                 <button type="button" aria-label="Remove service item" onClick={() => updateLevel(activeLevel.key, (level) => ({ ...level, lines: level.lines.filter((candidate) => candidate.key !== line.key).map((candidate, sortOrder) => ({ ...candidate, sortOrder })) }))}>×</button>
                                             </div>
                                         })}
@@ -328,6 +399,18 @@ export default function ServicePricingScreen() {
             confirmLabel={servicePricing.isSaving ? 'Deleting…' : 'Delete family'}
             onCancel={() => { servicePricing.clearSaveError(); setDeletingFamily(null) }}
             onConfirm={() => void removeFamily()}
+        />}
+        {pendingDraftAction && <EditDrawerConfirmation
+            eyebrow="Unsaved changes"
+            title="Discard this Service Pricing draft?"
+            message="Your changes have not been saved. Discard them before opening another family or starting a new one?"
+            confirmLabel="Discard changes"
+            onCancel={() => setPendingDraftAction(null)}
+            onConfirm={() => {
+                const action = pendingDraftAction.run
+                setPendingDraftAction(null)
+                action()
+            }}
         />}
     </main>
 }

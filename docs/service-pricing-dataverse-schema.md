@@ -5,17 +5,30 @@ existing `gr_` publisher and should use the same ownership model as Pricing Item
 
 ## Deployment status
 
-Provisioned and fully verified on 23 October 2026 in
+Provisioned on 23 October 2026 and reverified on 11 December 2026 in
 `https://org0d4246d7.crm6.dynamics.com`, solution `ServiceOperationsNew`. Verification covered the
 five tables, columns, relationships, package-price choice, Fluids category additions, alternate key,
-and organisation-depth privileges on the existing Service Operations role. No Service Family seed
-records were created; the editor intentionally starts empty.
+and organisation-depth privileges on the existing Service Operations role. Production contains one
+Service Family, three models, three levels, six lines and three inheritance records. Integrity checks
+found no orphans, invalid or inactive Pricing Item references, non-positive referenced prices,
+invalid/duplicate inheritance, cycles or mixed-tax levels. The active generic `CUSTOMPART` Pricing
+Item was added on 11 December 2026. No automatic Service Family seed records or migration are used.
 
 ## Pricing Item category addition
 
 Add `Fluids` with value `122830006` to the `gr_category` choice used by both Pricing Item and Quote
 Line (whether it is shared or table-local). Existing values must not be renumbered. Fluids include engine oils, transmission oils,
 hydraulic oils, and coolants; brake cleaner and chain lubricant remain Consumables.
+
+The Pricing catalogue also contains one active generic part item used by the Service Pricing editor:
+
+| Name | Code | Category | Unit | Catalogue unit price ex GST | GST |
+| --- | --- | --- | --- | ---: | --- |
+| Parts | `CUSTOMPART` | Parts | each | $1.00 placeholder | Yes |
+
+For this item only, a Service Level Line's description is the actual part name and its
+`gr_UnitPriceOverride` is the price used by the package calculation. The catalogue price is not used
+for custom-part calculations.
 
 ## Package price method choice
 
@@ -74,10 +87,12 @@ entity set `gr_servicelevellines`.
 | Pricing Item | `gr_PricingItem` | Lookup | Yes | Live catalogue source; restrict deletion |
 | Description | `gr_description` | Multiple lines | No | Service-specific wording |
 | Quantity | `gr_quantity` | Decimal | Yes | Must be greater than zero in the app |
+| Unit price override | `gr_unitpriceoverride` | Currency | No | Required by the app for `CUSTOMPART`; ignored for normal catalogue items |
 | Sort order | `gr_sortorder` | Whole number | Yes | Line display order |
 
-Do not copy category, unit, unit price, or GST onto this table. Those are deliberately read live from
-Pricing Item until a package is inserted into a Quote.
+Do not copy category, unit or GST onto this table. Normal line prices remain live Pricing Item
+values; only `CUSTOMPART` uses the optional line price override. The resolved package price is
+snapshotted when the package is inserted into a Quote.
 
 ## Service Level Inheritance
 
@@ -100,9 +115,21 @@ service-pricing changes.
 
 ## Security and route
 
-The current rollout uses existing Service Operations access; no new app role is enforced yet. The
-route is `/service-pricing`. A later rollout may restrict create/update/delete permissions to Service
-Operations Managers without changing the stored model.
+The current deployment uses the existing Service Operations role, which has organisation-depth CRUD
+on all five Service Pricing tables. A read-only production inspection on 8 December 2026 confirmed
+five shared Read grants and all 25 non-read mutation/link grants; the dedicated manager role does not
+yet exist. No manager-only Dataverse role is enforced. The deployed
+`/service-pricing` route is visible to Full Access and Service Coordinator users. A local application
+release candidate restricts the navigation, route and actions to Full Access, but this is not a
+Dataverse security boundary. Create, update and delete must be restricted consistently in both the
+app and Dataverse before broad release.
+See [Service Pricing V3 release readiness](features/SERVICE_PRICING_V3_RELEASE_READINESS.md).
+
+The prepared target contract uses `Service Operations - Service Pricing Manager` for organization
+Create, Read, Write, Delete, Append and Append To on the five package tables. The shared `Service
+Operations` role retains only organization Read so Service Coordinators can select approved packages
+in Quotes. The access script assigns approved managers before removing shared mutation privileges
+and refuses Apply without an explicit manager email.
 
 Validate the deployment definition without connecting:
 
@@ -112,5 +139,18 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/manage-service-p
 
 Use `-Mode Provision` through the normal controlled Dataverse deployment process, then run
 `-Mode Verify`. When multiple Microsoft identities are available, pass the intended account with
-`-UserName`. Provisioning creates the five tables, adds the Fluids choice to Pricing Item and
-Quote Line, and grants organisation-depth table privileges to the existing Service Operations role.
+`-UserName`. Schema provisioning creates the five tables, adds the Fluids choice to Pricing Item and
+Quote Line, and grants only organization Read on the five package tables to the shared Service
+Operations role. It never restores shared mutation privileges.
+
+Validate and inspect the manager boundary without changing Dataverse:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/manage-service-pricing-access.ps1 -ValidateDefinition
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/manage-service-pricing-access.ps1 -Mode Inspect -UserName manager@liftrucks.co.nz
+```
+
+After the Full Access manager list is reviewed and the application release is scheduled, the
+controlled operator can use `-Mode Apply -ManagerEmails ...` and then independently run `-Mode
+Verify` with the same manager list. Apply changes live security and must not be run as an ordinary
+development check.

@@ -17,6 +17,7 @@ by scanning the repository.
 | Obsolete features, dependencies and safe-removal checks | [`architecture/retirement-plan.md`](architecture/retirement-plan.md) |
 | Active branch, blockers, and deployment readiness | [`../CURRENT_STATE.md`](../CURRENT_STATE.md) |
 | Current V3 managed-worklist release record | [`features/SERVICE_COORDINATION_V3_MANAGED_WORKLIST.md`](features/SERVICE_COORDINATION_V3_MANAGED_WORKLIST.md) |
+| Service Pricing V3 readiness, pilot controls and release gates | [`features/SERVICE_PRICING_V3_RELEASE_READINESS.md`](features/SERVICE_PRICING_V3_RELEASE_READINESS.md) |
 | Prioritised product and technical backlog | [`../TODO.md`](../TODO.md) |
 | System boundaries and document map | [`architecture/README.md`](architecture/README.md) |
 | Dataverse conventions and relationships | [`architecture/dataverse.md`](architecture/dataverse.md) |
@@ -68,7 +69,7 @@ The [Microsoft access audit](features/JOB_BOOK_ACCESS_AUDIT.md) records live rea
 | Customers | [`architecture/customer-dashboard.md`](architecture/customer-dashboard.md) | [`purchase-order-recipient-schema.md`](purchase-order-recipient-schema.md); Site and Equipment schemas linked from their owning documents |
 | Scheduler | [`architecture/scheduler.md`](architecture/scheduler.md) | Job scheduling relationships are documented with Jobs |
 | WOF | [`architecture/wof.md`](architecture/wof.md) | [`wof-dataverse-schema.md`](wof-dataverse-schema.md) — includes registration/REGO fields used by the WOF workflow |
-| Quotes and pricing | [`architecture/quotes.md`](architecture/quotes.md) | [`quotes-dataverse-schema.md`](quotes-dataverse-schema.md) |
+| Quotes and pricing | [`architecture/quotes.md`](architecture/quotes.md), [`architecture/service-pricing.md`](architecture/service-pricing.md) | [`quotes-dataverse-schema.md`](quotes-dataverse-schema.md), [`service-pricing-dataverse-schema.md`](service-pricing-dataverse-schema.md), [`features/SERVICE_PRICING_V3_RELEASE_READINESS.md`](features/SERVICE_PRICING_V3_RELEASE_READINESS.md) — controlled pilot only |
 | Chargeable Invoice Review (release validation pending) | [`features/CHARGEABLE_INVOICE_REVIEW_IMPLEMENTATION_PLAN.md`](features/CHARGEABLE_INVOICE_REVIEW_IMPLEMENTATION_PLAN.md) | [`chargeable-invoice-review-dataverse-schema.md`](chargeable-invoice-review-dataverse-schema.md) — provisioned schema and unassigned role; [`chargeable-invoice-review-operations.md`](chargeable-invoice-review-operations.md) — release/smoke/rollback checklist |
 
 ## Cross-cutting architecture

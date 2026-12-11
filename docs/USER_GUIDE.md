@@ -236,10 +236,17 @@ It opens directly on Maintenance; Details and Job History remain available witho
 register or clearing the current view. Creating a Job does not rewrite maintenance history or plan
 baselines.
 
-The **Status** column separates the two service limits. **Hours** is green until the machine reaches
-its due-hour threshold and red once due or overdue. **Date** does the same for the calendar due date.
-A grey indicator means that limit is unavailable. Either limit can make the service overdue, so a
-machine can correctly show green Hours and red Date.
+The **Status** column separates the two service limits. **Hours** and **Date** are green while
+current, yellow within 50 hours or 30 days, and red when due or overdue. A grey indicator means that
+limit is unavailable. The limits are evaluated independently, so a machine can correctly show
+green Hours and red Date.
+
+Use the header switch to open the **52-week planner**. It uses the same rolling planner as WOF,
+opens on the current week and groups each Active Servicing machine's next forecast-adjusted Service
+date by region. The chart highlights quiet, balanced, busy and overloaded weeks; select a week to
+see the Equipment, customer, Site, A/B/C level, due hours, remaining hours and any operational
+deferral. This is a read-only capacity view. It does not move due dates or create speculative repeat
+Services after the machine's currently calculated next visit.
 
 ### Create several Service Jobs
 
@@ -415,7 +422,8 @@ Open **Pricing** to maintain the standard items used in quotes. Add or edit item
 
 Open **Servicing pricing** to build packaged services for groups of machines that use the same
 parts, fluids, consumables and labour. This is a separate setup screen; it does not create a customer
-quote by itself.
+quote by itself. Until the manager-only access boundary is deployed, this screen is a controlled
+pilot: only specifically authorised managers should create, edit or delete a family.
 
 Price changes affect future use of that item. Check the amount and description carefully before saving.
 
@@ -840,7 +848,8 @@ Consumables, Service, Travel and Other.
 
 The Servicing pricing screen turns catalogue items into reusable service packages. The family list
 on the left lets you move between equipment groups such as `Komatsu FG18–30`, `Bendi B315–320`, or
-an electric counterbalance range.
+an electric counterbalance range. It is currently a controlled named-manager pilot, even though the
+navigation may also be visible to Service Coordinators.
 
 1. Select **New family**, enter the family name, and add every model or equipment group it covers.
 2. Add the service levels that apply to that family. Names are flexible: use A, B and C, Checkover,
@@ -849,6 +858,10 @@ an electric counterbalance range.
    levels**. For example, C can inherit A and B without inheriting Checkover.
 4. Add catalogue items for the selected level and set the required quantity and service-specific
    description. The category, unit, GST setting and current unit price come from Pricing.
+   For a part that is not listed separately, select **+ Add custom part** (or **Parts — enter
+   description** in the catalogue list), type the actual part name in Description, then enter its
+   count in Quantity and its ex-GST price for each item in Unit price. Custom-part prices belong to
+   that service level; they do not change the shared Pricing catalogue.
 5. Enter customer-facing coverage and exclusions. Do not put internal labour-hour explanations in
    this wording.
 6. Choose the package-price method: calculated catalogue total, fixed package price, or a percentage
@@ -858,7 +871,14 @@ an electric counterbalance range.
 Inherited items are shown but locked in the receiving level. Edit them in the level where they were
 originally added. The screen prevents circular inheritance. Updating a Pricing catalogue price
 updates the current package calculation; it does not change a service package already copied into a
-saved customer quote.
+saved customer quote. Deleting a family also leaves existing Quote snapshots unchanged.
+
+In the current deployed pilot, only one person should edit a family at a time. A pending V3 update
+will detect a stale family save and warn before discarding an edited draft; use those safeguards once
+that update is released. Keep package components under one GST treatment. The pending update rejects
+mixed taxable and non-taxable components because one customer-facing Quote line cannot represent
+both treatments safely. Fixed prices and percentage discounts must be entered explicitly and
+reviewed before saving.
 
 ### Chargeable Invoices screen: detailed use
 

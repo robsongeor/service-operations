@@ -5,6 +5,8 @@ const API_URL = `${import.meta.env?.VITE_DATAVERSE_URL ?? ''}/api/data/v9.2`
 
 export type MechanicInput = {
     name: string
+    surname: string
+    greenTreeEmployeeCode: string
     phone: string
     email: string
     camNumber: string
@@ -39,21 +41,15 @@ async function ensureSuccess(response: Response, action: string) {
 export async function fetchMechanics(token: string, signal?: AbortSignal): Promise<Mechanic[]> {
     const baseUrl = `${API_URL}/gr_mechanics?`
     const init = { cache: 'no-store' as const, headers: headers(token), signal }
-    let response = await fetch(
-        `${baseUrl}$select=gr_mechanicid,gr_name,gr_phone,gr_email,gr_camnumber,gr_rego,gr_region,gr_department,gr_jobassignmentenabled,gr_customeremailccenabled,statecode&$orderby=gr_name asc`,
-        init,
-    )
-    if (response.status === 400) {
-        response = await fetch(
-            `${baseUrl}$select=gr_mechanicid,gr_name,gr_phone,gr_email,gr_camnumber,gr_rego,gr_region,gr_department,gr_jobassignmentenabled,statecode&$orderby=gr_name asc`,
-            init,
-        )
-        if (response.status === 400) {
-            response = await fetch(
-                `${baseUrl}$select=gr_mechanicid,gr_name,gr_phone,gr_email,gr_camnumber,gr_rego,gr_region,statecode&$orderby=gr_name asc`,
-                init,
-            )
-        }
+    const projections = [
+        'gr_mechanicid,gr_name,gr_surname,gr_greentreeemployeecode,gr_phone,gr_email,gr_camnumber,gr_rego,gr_region,gr_department,gr_jobassignmentenabled,gr_customeremailccenabled,statecode',
+        'gr_mechanicid,gr_name,gr_phone,gr_email,gr_camnumber,gr_rego,gr_region,gr_department,gr_jobassignmentenabled,gr_customeremailccenabled,statecode',
+        'gr_mechanicid,gr_name,gr_phone,gr_email,gr_camnumber,gr_rego,gr_region,gr_department,gr_jobassignmentenabled,statecode',
+        'gr_mechanicid,gr_name,gr_phone,gr_email,gr_camnumber,gr_rego,gr_region,statecode',
+    ]
+    let response = await fetch(`${baseUrl}$select=${projections[0]}&$orderby=gr_name asc`, init)
+    for (let index = 1; response.status === 400 && index < projections.length; index += 1) {
+        response = await fetch(`${baseUrl}$select=${projections[index]}&$orderby=gr_name asc`, init)
     }
     await ensureSuccess(response, 'Failed to load staff')
     const firstPage = await response.json() as DataverseCollectionPage<Mechanic>
@@ -73,6 +69,8 @@ export async function createMechanic(token: string, mechanic: MechanicInput): Pr
         headers: { ...headers(token, true), Prefer: 'return=representation' },
         body: JSON.stringify({
             gr_name: mechanic.name.trim(),
+            gr_surname: mechanic.surname.trim() || null,
+            gr_greentreeemployeecode: mechanic.greenTreeEmployeeCode.trim().toUpperCase() || null,
             gr_phone: mechanic.phone.trim() || null,
             gr_email: mechanic.email.trim() || null,
             gr_camnumber: mechanic.camNumber.trim() || null,
@@ -97,6 +95,8 @@ export async function updateMechanic(
         headers: headers(token, true),
         body: JSON.stringify({
             gr_name: mechanic.name.trim(),
+            gr_surname: mechanic.surname.trim() || null,
+            gr_greentreeemployeecode: mechanic.greenTreeEmployeeCode.trim().toUpperCase() || null,
             gr_phone: mechanic.phone.trim() || null,
             gr_email: mechanic.email.trim() || null,
             gr_camnumber: mechanic.camNumber.trim() || null,

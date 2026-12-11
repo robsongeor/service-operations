@@ -26,6 +26,8 @@ type Props = {
 
 export default function MechanicDialog({ mechanic, isSaving, error, onClose, onSave, qualifications, qualificationTypes, qualificationsLoading, qualificationTypesLoading, qualificationsError, qualificationTypesError, onRetryQualifications, onRetryQualificationTypes, onCreateQualification, onUpdateQualification, onDeactivateQualification }: Props) {
     const [name, setName] = useState(mechanic?.gr_name ?? '')
+    const [surname, setSurname] = useState(mechanic?.gr_surname ?? '')
+    const [greenTreeEmployeeCode, setGreenTreeEmployeeCode] = useState(mechanic?.gr_greentreeemployeecode ?? '')
     const [phone, setPhone] = useState(mechanic?.gr_phone ?? '')
     const [email, setEmail] = useState(mechanic?.gr_email ?? '')
     const [camNumber, setCamNumber] = useState(mechanic?.gr_camnumber ?? '')
@@ -43,7 +45,7 @@ export default function MechanicDialog({ mechanic, isSaving, error, onClose, onS
             setValidationError('Enter a valid staff email before including this person on customer emails.')
             return
         }
-        await onSave({ name, phone, email, camNumber, rego, region, department, jobAssignmentEnabled, customerEmailCcEnabled })
+        await onSave({ name, surname, greenTreeEmployeeCode, phone, email, camNumber, rego, region, department, jobAssignmentEnabled, customerEmailCcEnabled })
     }
 
     return (
@@ -64,8 +66,16 @@ export default function MechanicDialog({ mechanic, isSaving, error, onClose, onS
                 </header>
                 <form onSubmit={(event) => void submit(event)}>
                     <label className="mechanic-field">
-                        <span>Name *</span>
+                        <span>First / display name *</span>
                         <input required autoFocus value={name} onChange={(event) => setName(event.target.value)} />
+                    </label>
+                    <label className="mechanic-field">
+                        <span>Surname</span>
+                        <input value={surname} onChange={(event) => setSurname(event.target.value)} />
+                    </label>
+                    <label className="mechanic-field">
+                        <span>GreenTree employee code</span>
+                        <input value={greenTreeEmployeeCode} autoCapitalize="characters" placeholder="e.g. BOB" onChange={(event) => setGreenTreeEmployeeCode(event.target.value)} />
                     </label>
                     <label className="mechanic-field">
                         <span>Phone</span>

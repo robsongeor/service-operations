@@ -8,6 +8,7 @@ import { runJobWorkflow } from '../jobs/services/jobWorkflowApi.ts'
 import { EXTERNAL_SUPPLIER_ASSIGNMENT_ENABLED } from '../jobs/domain/externalSupplierAssignment.ts'
 import type { JobType } from '../jobs/types/jobType.types.ts'
 import { SERVICE_TYPES, type ServiceType } from '../equipment/servicePlans/equipmentServicePlan.types.ts'
+import { createdOnDayFilter } from './jobBookDateFilters.ts'
 
 const DATAVERSE_URL = import.meta.env?.VITE_DATAVERSE_URL ?? ''
 const EXTERNAL_SUPPLIER_SELECT = EXTERNAL_SUPPLIER_ASSIGNMENT_ENABLED ? ',gr_externalsupplierdetails' : ''
@@ -177,33 +178,6 @@ function odataText(value: string) {
 function containsAny(term: string, fields: string[]) {
     const value = odataText(term)
     return value ? `(${fields.map((field) => `contains(${field},'${value}')`).join(' or ')})` : ''
-}
-
-function aucklandStartOfDay(value: string) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-    if (!match) return ''
-    const target = [Number(match[1]), Number(match[2]), Number(match[3])]
-    let instant = Date.UTC(target[0], target[1] - 1, target[2])
-    const formatter = new Intl.DateTimeFormat('en-NZ', {
-        timeZone: 'Pacific/Auckland', year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
-    })
-    for (let iteration = 0; iteration < 3; iteration++) {
-        const parts = Object.fromEntries(formatter.formatToParts(new Date(instant)).map((part) => [part.type, part.value]))
-        const represented = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second))
-        const wanted = Date.UTC(target[0], target[1] - 1, target[2])
-        instant += wanted - represented
-    }
-    return new Date(instant)
-}
-
-function createdOnDayFilter(value: string) {
-    const start = aucklandStartOfDay(value)
-    if (!start) return ''
-    const nextLocalDate = new Date(`${value}T12:00:00Z`)
-    nextLocalDate.setUTCDate(nextLocalDate.getUTCDate() + 1)
-    const end = aucklandStartOfDay(nextLocalDate.toISOString().slice(0, 10))
-    return end ? `(createdon ge ${start.toISOString()} and createdon lt ${end.toISOString()})` : ''
 }
 
 function combinedFilter(parts: string[]) {

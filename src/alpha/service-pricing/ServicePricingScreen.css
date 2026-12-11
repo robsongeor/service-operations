@@ -48,6 +48,7 @@
 .service-level-remove { border:0; background:transparent; color:#9b3028; padding:8px; cursor:pointer; }
 .service-items-section { border:1px solid #dbe2df; border-radius:10px; overflow:hidden; }
 .service-section-heading { display:flex; justify-content:space-between; gap:16px; padding:15px 16px; background:#f8faf9; }
+.service-section-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
 .service-section-heading h2,.service-wording-card h2 { margin:3px 0; font-size:1rem; }
 .service-section-heading p { margin:0; color:#6b7972; font-size:.76rem; }
 .service-section-heading button { align-self:center; border:1px solid #a9bdb4; border-radius:7px; background:white; padding:8px 11px; color:#235244; font-weight:750; cursor:pointer; }
