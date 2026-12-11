@@ -25,6 +25,7 @@ export type JobCardReviewSummary = {
     customerName?: string
     siteName?: string
     technicianName?: string
+    greenTreeLabour?: GreenTreeJobLabour
     submittedOn: string
     safetyIssueIdentified: boolean
     furtherWorkRequired: boolean
@@ -48,6 +49,15 @@ export type JobCardReviewSummary = {
     officeCorrections?: JobCardOfficeActivity[]
     isTerminal: boolean
     operationalStatusWarning?: string
+}
+
+export type GreenTreeJobLabour = {
+    status: 'found' | 'none' | 'unmapped' | 'unavailable'
+    totalHours?: number
+    lineCount?: number
+    firstWorkDate?: string
+    latestWorkDate?: string
+    lastSynchronizedOn?: string
 }
 
 export type JobCardOfficeStatus = 'pending' | 'inReview' | 'needsClarification' | 'onHold' | 'processedInGreenTree' | 'noInvoiceRequired' | 'legacyReviewed'

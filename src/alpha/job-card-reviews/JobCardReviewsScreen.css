@@ -158,6 +158,9 @@
 .review-parts-table :is(th,td):last-child { width: 48px; }
 .review-parts-table td:first-child { overflow-wrap: anywhere; white-space: pre-wrap; }
 .review-resource-empty { margin: 6px 0 0; color: #617067; font-size: .82rem; line-height: 1.4; }
+.review-greentree-evidence { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; padding: 9px 10px; border: 1px solid #d9e5de; border-radius: 8px; background: #f7faf8; }
+.review-greentree-evidence > span { color: #53655c; font-size: .72rem; font-weight: 650; }
+.review-greentree-evidence .review-greentree-labour { justify-items: end; text-align: right; }
 .review-no-evidence { margin: 0; padding: 12px 0; font-size: .8rem; color: #6b7b73; }
 .review-photos .review-section-heading { margin-bottom: 8px; }
 .review-photos .review-note { margin: 0 0 14px; }

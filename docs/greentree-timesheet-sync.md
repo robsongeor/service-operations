@@ -45,14 +45,23 @@ The alternate source key prevents duplicate rows when a run is retried. If Green
 
 One summary row per technician and job number. It stores total hours, line count, first/latest work dates, a Staff lookup, and `Has labour`. Job Card Reviews should query this table rather than calculate totals from raw lines on every screen load.
 
-## Matching rule for Job Card Reviews
+## Job Card Reviews integration
 
 Match the submitted job card to GreenTree labour using:
 
 1. the job number; and
 2. the submitting technician's Staff record / GreenTree employee code.
 
-The first UI version should show GreenTree hours, the latest GreenTree work date, and a clear state such as `Labour found`, `No labour found`, or `Technician not mapped`. Labour is evidence that work has started; it does not by itself prove that the job or job card is complete.
+Job Card Review queue and detail responses are enriched server-side from `GreenTree Job Labour`. The match uses the saved technician Staff ID and job number; the technician's displayed first name is never used as a join key. The internal Staff ID is removed before the response is returned to the browser.
+
+The UI shows:
+
+- the GreenTree total hours and latest work date when labour is found;
+- `No labour` when the technician is mapped but has no posted labour for that job;
+- `Not mapped` when the saved technician has no GreenTree employee match; and
+- `Unavailable` when the supplementary Dataverse lookup fails.
+
+A labour lookup failure does not hide or fail the Job Card queue. Labour is evidence that work has started; it does not by itself prove that the job or job card is complete.
 
 ## Synchronisation behaviour
 

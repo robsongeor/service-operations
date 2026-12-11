@@ -7,6 +7,7 @@ import { jobCardPhotoFilename } from './jobCardPhotoDownload'
 import type { JobCardOfficeAction, JobCardReview } from './jobCardReview.types'
 import type { useJobCardReviews } from './useJobCardReviews'
 import { OFFICE_STATUS_LABELS } from './jobCardReviewQueueModel'
+import GreenTreeLabourStatus from './GreenTreeLabourStatus'
 
 const dateTime = new Intl.DateTimeFormat('en-NZ', { timeZone: 'Pacific/Auckland', dateStyle: 'medium', timeStyle: 'short' })
 type Props = { review: JobCardReview; state: ReturnType<typeof useJobCardReviews>; embedded?: boolean; onWorkflowChanged?: () => void }
@@ -116,6 +117,7 @@ export default function JobCardReviewDetail({ review, state, embedded = false, o
                     <div className="review-resource-grid">
                         <article className="review-resource-section" aria-labelledby="review-time-heading">
                             <div className="review-section-heading"><h2 id="review-time-heading">Time &amp; travel</h2></div>
+                            <div className="review-greentree-evidence"><span>GreenTree posted labour</span><GreenTreeLabourStatus labour={review.greenTreeLabour} /></div>
                             {review.timeEntries.length ? <table className="review-resource-table" aria-labelledby="review-time-heading">
                                 <thead><tr><th scope="col">Date</th><th scope="col" className="review-number">Labour</th><th scope="col" className="review-number">Travel</th></tr></thead>
                                 <tbody>{review.timeEntries.map((entry, index) => <tr key={index}><td><time dateTime={entry.date}>{entry.date.split('-').reverse().join('/')}</time></td><td className="review-number">{entry.hours} h</td><td className="review-number">{entry.kilometres} km</td></tr>)}</tbody>
