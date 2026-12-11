@@ -12,7 +12,7 @@ The initial history boundary is **20 October 2026**, when the Job Book was deplo
 
 ## Pilot status
 
-The Dataverse schema was provisioned and verified on 11 December 2026. A read-only GreenTree preview found:
+The Dataverse schema was provisioned and verified on 11 December 2026. The initial V3 service-identity import completed on the same date with:
 
 | Measure | Result |
 | --- | ---: |
@@ -24,6 +24,8 @@ The Dataverse schema was provisioned and verified on 11 December 2026. A read-on
 | Total labour hours | 5,646.62 |
 
 All 1,976 previewed lines used GreenTree work centre `LAB` and activity code `51000`. The synchroniser retains the source work centre and activity code on every row so this classification can be audited later.
+
+An immediate incremental verification checked all 30 mapped staff records successfully and returned zero changed timesheets, zero new/deactivated lines and zero changed summaries. This confirmed that all technician checkpoints advanced and the retry did not create duplicates.
 
 ## Dataverse model
 
@@ -97,7 +99,7 @@ Provision or repair the schema and role grants:
 ./scripts/manage-greentree-timesheet-schema.ps1 -Mode Provision -AuthenticationMode Auto
 ```
 
-The initial production import should be triggered through the deployed endpoint so it uses the dedicated service identity and Azure checkpoint store. The result must be checked for per-technician failures before the Job Card Review UI relies on the summaries.
+Production imports are triggered through the deployed endpoint so they use the dedicated service identity and Azure checkpoint store. The initial history is loaded, but no recurring scheduler is enabled during the pilot. Every run must be checked for per-technician failures before the Job Card Review UI relies on newly changed summaries.
 
 ## Pause and rollback
 
