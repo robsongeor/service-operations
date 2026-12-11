@@ -10,6 +10,8 @@
     "AZURE_STORAGE_CONNECTION_STRING": "your-server-only-storage-connection-string",
     "GREENTREE_SYNC_TABLE_NAME": "GreenTreeSyncState",
     "GREENTREE_SYNC_SECRET": "a-long-random-secret-shared-only-with-the-scheduler",
+    "GREENTREE_TIMESHEET_SYNC_ENABLED": "false",
+    "GREENTREE_TIMESHEET_START_AT": "2026-10-20T00:00:00+13:00",
     "GREENTREE_DATAVERSE_TENANT_ID": "your-tenant-id",
     "GREENTREE_DATAVERSE_CLIENT_ID": "your-dedicated-greentree-sync-application-client-id",
     "GREENTREE_DATAVERSE_CLIENT_SECRET": "your-dedicated-greentree-sync-application-client-secret",
