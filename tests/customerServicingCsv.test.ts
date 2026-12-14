@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { SERVICE_TYPES } from '../src/alpha/equipment/servicePlans/equipmentServicePlan.types.ts'
-import { MAINTENANCE_PROFILES } from '../src/alpha/equipment/servicePlans/maintenanceConfiguration.ts'
-import { EQUIPMENT_OWNERSHIP_TYPES } from '../src/alpha/equipment/types/equipmentOwnership.types.ts'
-import { EQUIPMENT_SERVICING_STATUSES } from '../src/alpha/equipment/types/equipmentServicingStatus.ts'
 import type { Equipment } from '../src/alpha/jobs/types/equipment.types.ts'
 import {
     CUSTOMER_SERVICING_CSV_COLUMNS,
@@ -20,9 +17,6 @@ const equipment: Equipment = {
     gr_model: 'FG25',
     gr_currenthourmeter: 100,
     gr_currenthourmeterrecordeddate: '2026-12-14T00:00:00Z',
-    gr_servicingstatus: EQUIPMENT_SERVICING_STATUSES.ACTIVE,
-    gr_maintenanceprofile: MAINTENANCE_PROFILES.STANDARD,
-    gr_ownershiptype: EQUIPMENT_OWNERSHIP_TYPES.CUSTOMER_OWNED,
     gr_Site: { gr_siteid: 'site-1', gr_name: 'Main, Site' },
 }
 
@@ -74,10 +68,17 @@ test('Customer Servicing CSV exports the filtered servicing evidence shown by th
     const csv = customerServicingCsvText([equipment], maintenance)
 
     assert.ok(csv.startsWith(`\uFEFF${CUSTOMER_SERVICING_CSV_COLUMNS.join(',')}\r\n`))
-    assert.match(csv, /FN10,SERIAL-10,'=unsafe,FG25,"Main, Site",Customer owned,Active servicing,Standard/)
-    assert.match(csv, /,100,2026-12-14,A Service,120,2026-11-20,A Service,500,2027-03-20,380,OK,2,450,/)
-    assert.match(csv, /Saved hour meter is below completed-service evidence \(120 h\)/)
+    assert.equal(CUSTOMER_SERVICING_CSV_COLUMNS.length, 10)
+    assert.match(csv, /FN10,SERIAL-10,'=unsafe,FG25,100,14\/12\/2026,A Service,500,20\/03\/2027,380/)
+    assert.doesNotMatch(csv, /Main, Site|Customer owned|Active servicing|Last Completed Service|Meter Warning/)
     assert.ok(csv.endsWith('\r\n'))
+})
+
+test('Customer Servicing CSV leaves unconfigured servicing details blank', () => {
+    const withoutPlan = { ...equipment, gr_equipmentid: 'equipment-no-plan', gr_currenthourmeter: null }
+    const csv = customerServicingCsvText([withoutPlan], new Map()).split('\r\n')[1]
+
+    assert.equal(csv, "FN10,SERIAL-10,'=unsafe,FG25,,,,,,")
 })
 
 test('Customer Servicing CSV keeps the supplied filtered and sorted row order', () => {
