@@ -221,6 +221,8 @@ test('Customer Servicing tab keeps activation to select and confirm while retain
     assert.match(servicingSource, /'Active'/)
     assert.match(servicingSource, /'Inactive'/)
     assert.match(servicingSource, /Clear filters/)
+    assert.match(servicingSource, /Export filtered CSV/)
+    assert.match(servicingSource, /customerServicingCsvText\(filtered, maintenanceByEquipment\)/)
     assert.match(servicingSource, /Select equipment below to make changes/)
     assert.doesNotMatch(servicingSource, /<label>Status<select/)
     assert.match(servicingSource, /Add to servicing/)

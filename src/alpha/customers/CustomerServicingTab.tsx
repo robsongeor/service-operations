@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import type { Equipment } from '../jobs/types/equipment.types'
 import type { EquipmentServicePlan } from '../equipment/servicePlans/equipmentServicePlan.types'
 import { SERVICE_TYPE_OPTIONS } from '../equipment/servicePlans/equipmentServicePlan.types'
-import type { ForecastAdjustedServicePlan } from '../equipment/servicePlans/servicePlanStatus'
 import { calculateHoursRemaining } from '../equipment/servicePlans/servicePlanStatus'
 import EquipmentDataQualityIndicator from '../equipment/components/EquipmentDataQualityIndicator'
 import { getEquipmentOwnershipLabel } from '../equipment/types/equipmentOwnership.types'
@@ -20,11 +19,14 @@ import {
     type MaintenanceProfile,
 } from '../equipment/servicePlans/maintenanceConfiguration'
 import { resolveCustomerServicingMeterBasis } from './customerServicingHours'
+import { currentNewZealandDateOnly } from '../shared/dates/dateOnly'
+import {
+    customerServicingCsvFilename,
+    customerServicingCsvText,
+    type CustomerEquipmentMaintenance,
+} from './customerServicingCsv'
 
-export type CustomerEquipmentMaintenance = {
-    plans: EquipmentServicePlan[]
-    primary: ForecastAdjustedServicePlan | null
-}
+export type { CustomerEquipmentMaintenance } from './customerServicingCsv'
 
 type Props = {
     customerName: string
@@ -176,6 +178,19 @@ export default function CustomerServicingTab({
             direction: current.column === column && current.direction === 'ascending' ? 'descending' : 'ascending',
         }))
     }
+    const exportCsv = () => {
+        if (!filtered.length) return
+        setError('')
+        const blob = new Blob([customerServicingCsvText(filtered, maintenanceByEquipment)], { type: 'text/csv;charset=utf-8' })
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = customerServicingCsvFilename(customerName, currentNewZealandDateOnly())
+        link.click()
+        link.remove()
+        URL.revokeObjectURL(url)
+        setFeedback(`${filtered.length} filtered machine${filtered.length === 1 ? '' : 's'} sent to your browser downloads.`)
+    }
     const applyStatus = async () => {
         if (pendingStatus == null || selected.length === 0) return
         setError('')
@@ -214,7 +229,10 @@ export default function CustomerServicingTab({
     return <section className="customer-servicing-panel" role="tabpanel">
         <header>
             <div><span>Customer servicing</span><h3>Equipment servicing</h3><p>Review service timing, then select machines only when you need to make a change.</p></div>
-            <strong>{equipment.length} machines</strong>
+            <div className="customer-servicing-header-actions">
+                <strong>{equipment.length} machines</strong>
+                <button type="button" disabled={!filtered.length} onClick={exportCsv}>Export filtered CSV</button>
+            </div>
         </header>
         <div className="customer-servicing-summary" role="group" aria-label="Filter by servicing status">
             <button

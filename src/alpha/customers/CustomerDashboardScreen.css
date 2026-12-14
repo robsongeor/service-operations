@@ -172,7 +172,11 @@
 .customer-servicing-panel > header span { color: #737a76; font-size: .67rem; font-weight: 750; letter-spacing: .09em; text-transform: uppercase; }
 .customer-servicing-panel > header h3 { margin: 3px 0 0; color: #29322d; font-size: 1.15rem; }
 .customer-servicing-panel > header p { max-width: 650px; margin: 4px 0 0; color: #758079; font-size: .69rem; line-height: 1.4; }
-.customer-servicing-panel > header > strong { padding: 5px 9px; border-radius: 999px; background: #f0f4f2; color: #56635c; font-size: .68rem; white-space: nowrap; }
+.customer-servicing-header-actions { display: flex; align-items: center; gap: 8px; }
+.customer-servicing-header-actions strong { padding: 5px 9px; border-radius: 999px; background: #f0f4f2; color: #56635c; font-size: .68rem; white-space: nowrap; }
+.customer-servicing-header-actions button { min-height: 32px; padding: 0 11px; border: 1px solid #bfcfc7; border-radius: 8px; background: #fff; color: #246153; font-size: .69rem; font-weight: 750; cursor: pointer; white-space: nowrap; }
+.customer-servicing-header-actions button:hover:not(:disabled) { border-color: #176f66; background: #f0f8f5; }
+.customer-servicing-header-actions button:disabled { cursor: not-allowed; opacity: .5; }
 .customer-servicing-summary { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 1px; }
 .customer-servicing-summary button { display: inline-flex; align-items: center; gap: 9px; min-height: 34px; padding: 0 10px 0 12px; border: 1px solid #dce4df; border-radius: 999px; background: #f7f9f8; color: #52605a; font-size: .69rem; font-weight: 700; cursor: pointer; }
 .customer-servicing-summary button:hover { border-color: #9fb9af; background: #f2f7f4; }
