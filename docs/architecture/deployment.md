@@ -41,6 +41,19 @@ reconciliation action. Read-only smoke checks found the exact `V3 Dev · 4c37d36
 Card reconciliation requests. No hosted setting, Dataverse schema, role or assignment was changed.
 Named-user recovery acceptance, scheduling and backlog monitoring remain separate gates.
 
+### Servicing, REGO and operations release evidence (18 December 2026)
+
+V3 commit `3cf0a9f` deployed successfully to yellow-cliff in GitHub Actions run `50241208672`; the
+version-controlled Wiki published successfully in run `50241208650`. The release adds the separate
+REGO renewal workspace, provisional A/B/C service evidence after all required Job Card submissions,
+historical service-completion audit tooling and the accumulated owner-only operations updates.
+Before push, the complete application suite, full lint and production build passed. Read-only live
+checks found the exact `V3 Dev · 3cf0a9f` label, returned `200` for `/`, `/rego` and `/servicing`,
+returned the expected `404` for an invalid anonymous Job Card token, and returned `401` for anonymous
+Service Coordination and Job Card review reads. No Dataverse schema, role, assignment or hosted
+setting was changed by this release. Named-user REGO renewal and submitted-Service evidence remain
+the final operational acceptance checks.
+
 ### Richard Job Card access release evidence (27 November 2026)
 
 The shared-backend-first release deployed yellow-cliff commit `f422394` in GitHub Actions run

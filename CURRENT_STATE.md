@@ -3,7 +3,7 @@
 Reviewed 18 December 2026 against V2 Live and the deployed V3 environment.
 This page is a current summary, not a release history or blanket live-cloud certification.
 
-## REGO renewal workspace — local release candidate, 18 December 2026
+## REGO renewal workspace — V3 Dev deployed, 18 December 2026
 
 Full Access and Service Coordinator navigation now includes a separate `/rego` register for Road
 Registered Equipment. It groups current, due-soon, expired and missing-expiry records, supports
@@ -11,9 +11,11 @@ search and sortable REGO/Customer/expiry columns, stores the due-soon preference
 copies the complete action population as an email-ready table. Renewal saves normalize the
 registration number, require a later Date Only expiry and use the current Equipment ETag so a
 concurrent edit cannot be silently overwritten. The focused tests, complete application suite,
-lint and production build pass. V3 deployment and named-user acceptance are pending.
+lint and production build pass. V3 commit `3cf0a9f` deployed successfully through GitHub Actions
+run `50241208672`; live smoke checks found the matching release label and returned `200` for
+`/rego`. Named-user renewal acceptance remains pending.
 
-## Submitted service hours update servicing — local release candidate, 18 December 2026
+## Submitted service hours update servicing — V3 Dev deployed, 18 December 2026
 
 When every current required technician Job Card has been submitted for a classified A/B/C Service
 Job, the backend now publishes one provisional dated meter reading while moving the Job to
@@ -28,7 +30,10 @@ finished it replaces the provisional provenance, records the real completion dat
 Complete. Missing, invalid or conflicting submitted meters still move the Job to Completion Review
 but do not alter Job service evidence, Equipment hours or maintenance history. Focused Job Card and
 maintenance suites, the complete API suite, Customer Dashboard suite, focused lint and production
-build pass. V3 deployment and a named-record acceptance check are still pending.
+build pass. V3 commit `3cf0a9f` deployed successfully in GitHub Actions run `50241208672`; live
+checks found the matching release label, returned `200` for `/servicing`, retained the expected
+invalid-token `404`, and denied anonymous coordination/review reads with `401`. A named submitted
+Service Job acceptance check is still pending.
 
 ## Operational Job status ownership — V3 Dev deployed, 18 December 2026
 
