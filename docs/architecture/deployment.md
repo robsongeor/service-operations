@@ -31,6 +31,18 @@ authoritative shared backend used by V2. Do not call the current yellow-cliff fr
 the host merely because V1 navigation was replaced. A yellow-cliff frontend change is a development
 release; a yellow-cliff API/storage change can still affect V2 Live and requires production controls.
 
+### Open-job export and 14-day Job Card links (18 December 2026)
+
+V3 commit `ea53e59` deployed successfully to yellow-cliff in GitHub Actions run `50249401108`, then
+the isolated production commit `b19336c` deployed successfully to V2 Live in run `50249419353`.
+Read-only asset checks found `V3 Dev · ea53e59` and `V2 Live · b19336c`; the V2 Job Card review bundle
+contains the Open jobs CSV control. The release adds filtered technician Open-job exports with
+GreenTree labour totals/latest dates and explicitly requests a 336-hour lifetime for new or resent
+ordinary Job Card links. Existing link expiries and the separate Site Check link lifecycle are not
+migrated. Pre-push validation passed 202 API tests, 12 Job Card link/email tests, 58 technician/review
+UI tests, full lint and the production build. No Dataverse schema, role, assignment or hosted setting
+changed. The pre-cutover rollback tag `v2-live-before-v3-cutover-2026-12-18` remains available.
+
 ### Operational Job status ownership release evidence (18 December 2026)
 
 V3 commit `4c37d36` deployed successfully to yellow-cliff in GitHub Actions run `50226752493`.

@@ -981,6 +981,20 @@ Work through an imported review in this order:
 
 The app records activity and retains evidence. A ready item can be deliberately returned to In Progress, but that action should be used only when further review is needed.
 
+### Job Card reviews: open-job follow-up
+
+Open **Job Card reviews**, select **Open jobs**, then choose a technician to focus the Jobs still
+awaiting their Job Card. Select **Export CSV** after the full queue has loaded. The downloaded list
+uses the current filters and sort order and includes Job, Equipment, Customer/Site and work-required
+details together with that technician's GreenTree labour status, total hours and latest labour date.
+The export is deliberately unavailable while results are incomplete, after a load error or when no
+rows match.
+
+Use the labour information to prioritise likely missing returns, not as proof that work is complete.
+No labour found for one technician does not rule out another technician having worked on the Job.
+Newly generated or resent ordinary Job Card links are valid for 14 days. Existing links keep their
+saved expiry, and Site Check assignment links remain a separate workflow.
+
 ### Technician job-card page: detailed use
 
 This is the page reached through a technician's secure link. It is separate from the signed-in office app.
