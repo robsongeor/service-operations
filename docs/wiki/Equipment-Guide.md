@@ -61,6 +61,19 @@ registration number, REGO expiry and WOF expiry carefully before saving.
 Turning off Road use or changing compliance details affects the shared Equipment record. Stop and
 request help when the correct compliance state is uncertain.
 
+## Job History and machine hours
+
+Job History shows the hour-meter reading saved on each individual Job. When the final required Job
+Card is processed, its accepted dated reading can be saved to the Job and become the machine's Last
+Known Hour Meter when the Equipment does not already hold newer evidence.
+
+The servicing views can also use verified historical GreenTree Job-story readings. These readings
+help establish the latest trusted meter and average usage without turning an incomplete operational
+Job into a completed one. Older Job History rows keep their own historical readings.
+
+See [Customer servicing and machine hours](Customer-Servicing-and-Machine-Hours) for planning,
+sorting, CSV export and the 52-week view.
+
 ## Restricted actions
 
 Job Book Admins and Office Admins do not have the full Equipment-management workflow. In particular,
@@ -84,4 +97,4 @@ message and a screenshot if the problem remains.
 
 Back to [Service Operations user guides](Home) · [Customers, Sites and Contacts](Customers-Sites-and-Contacts) · [Job Book Admin guide](Job-Book-Admin-Guide) · [Office Admin guide](Office-Admin-Guide)
 
-_Last reviewed: 1 December 2026. The live restricted guard now supports the WOF/REGO fields listed above._
+_Last reviewed: 18 December 2026. The live restricted guard supports the WOF/REGO fields listed above._

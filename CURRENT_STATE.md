@@ -1,6 +1,6 @@
 # Current application state
 
-Reviewed 8 December 2026 against V2 Live and the deployed V3 environment.
+Reviewed 18 December 2026 against V2 Live and the deployed V3 environment.
 This page is a current summary, not a release history or blanket live-cloud certification.
 
 ## Operational Job status ownership — V3 Dev deployed, 18 December 2026
@@ -21,16 +21,27 @@ checks confirmed the V3 release label, `200` for `/` and `/jobs`, and `401` for 
 Coordination and reconciliation requests. Named-user workflow acceptance, scheduler durability and
 backlog alerting remain open. The complete local test suite, production build and scoped lint pass.
 
-## Technician Job analytics — local release candidate, 11 December 2026
+## Technician Job analytics — V3 Dev deployed, 18 December 2026
 
-The owner-only Analytics workspace now has a local **By technician** view using the provisioned
+The owner-only Analytics workspace has a deployed **By technician** view using the provisioned
 GreenTree Timesheet Line records. It reports distinct Jobs actually worked, Job-days, averages per
 active technician-day/week and total posted hours, with day/week/month trends, technician filters
 and sortable technician comparisons. Repeated timesheet lines do not inflate Job counts;
 multi-technician Jobs count once for each technician. The UI labels the 20 October 2026 history
 boundary and does not treat earlier dates, leave or weekends as zero output. The change is read-only
-and does not infer Job or Job Card completion. Focused analytics tests, focused lint and the
-production build pass; localhost sign-in/data acceptance remains before deployment consideration.
+and does not infer Job or Job Card completion. It remains restricted to George Robson's Full Access
+account. The feature shipped in V3 commit `4c37d36`; the complete local suite, focused lint and
+production build passed, and the deployment completed successfully in GitHub Actions run
+`50226752493`. Named-user data interpretation remains an operational acceptance activity.
+
+## User documentation — V3 source update, 18 December 2026
+
+The repository user guide and version-controlled GitHub Wiki source now describe the deployed Job
+status lifecycle, Workflow exceptions, Job Card status reconciliation, Customer Servicing sorting
+and CSV export, trusted machine-hour evidence, usage forecasting and owner-only Analytics boundary.
+Dedicated role-based Wiki pages keep coordinator, reviewer, servicing and private Analytics actions
+separate. Publication is owned by `.github/workflows/publish-wiki.yml` when these sources reach the
+V3 deployment branch.
 
 ## Service Pricing — controlled manager pilot only, 8 December 2026
 

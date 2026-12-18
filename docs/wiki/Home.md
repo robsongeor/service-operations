@@ -32,7 +32,24 @@ a separate change is announced.
 - [Office Admin guide](Office-Admin-Guide)
 - [Customers, Sites and Contacts](Customers-Sites-and-Contacts)
 - [Equipment guide](Equipment-Guide)
+- [Customer servicing and machine hours](Customer-Servicing-and-Machine-Hours)
+- [Service Coordination](Service-Coordination)
 - [Office Job Card review](Office-Job-Card-Review)
+- [Private Analytics](Private-Analytics) — currently visible only to George Robson's Full Access account
+
+## New in V3
+
+- Operational Job status is now workflow-controlled: confirmed dispatch, technician returns and
+  final office processing move a Job through Staging, With Technician, Completion Review and
+  Complete.
+- Service Coordination has a separate **Workflow exceptions** view for GreenTree Closed or
+  Finalised Jobs whose operational workflow still needs attention.
+- Authorised Job Card reviewers can use **Reconcile Job statuses** to retry safe workflow transitions
+  after evidence is already present.
+- Customer Servicing can sort independently by Hours remaining or Due date and export the filtered
+  schedule to CSV.
+- Completed Job Card readings and verified historical GreenTree Job readings contribute to machine
+  hours and average-usage forecasting.
 
 ## Important rules
 
@@ -46,6 +63,8 @@ a separate change is announced.
   take a few seconds to appear; free-text manual addresses cannot be saved.
 - Bulk Job creation and Site Check creation are not available in this release.
 - TimeCloud creation is live in production mode. Its status is automatic and read-only.
+- Operational Job status is also read-only in ordinary Job editing. Use dispatch, Job Card review and
+  reconciliation rather than trying to override it.
 
 ## Need help?
 
@@ -58,4 +77,4 @@ then paste the screenshot into your support email. Never include a password or v
 > These pages are user instructions. Technical architecture, security controls and rollout records
 > remain in the main Service Operations repository.
 
-_Last reviewed: 21 October 2026._
+_Last reviewed: 18 December 2026._

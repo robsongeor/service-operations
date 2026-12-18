@@ -4,7 +4,7 @@ Service Operations is the day-to-day workspace for forklift and materials-handli
 
 This guide is written for people who do not work with computer systems every day. It explains every area of the app, what it is for, and the normal steps to use it.
 
-## Current rollout cautions — 21 October 2026
+## Current rollout cautions — 18 December 2026
 
 Available screens depend on your role and deployed feature switches. This guide describes
 workflows, not a guarantee that every feature is enabled or signed off for your account.
@@ -13,8 +13,9 @@ workflows, not a guarantee that every feature is enabled or signed off for your 
   browser-only. They are scheduled to be hidden until proper saving exists.
 - If a mechanic or Equipment save is rejected, report it; do not repeatedly create replacement
   records. A known client/server permission mismatch is under review.
-- A GreenTree-driven Complete badge does not yet guarantee maintenance/WOF evidence was recorded.
-  The agreed correction is Completion Review until required evidence is present.
+- Operational Job status is workflow-controlled and read-only in ordinary editing. GreenTree Closed
+  or Finalised is not the same as operationally Complete; use Workflow exceptions and Job Card
+  reconciliation when the two systems do not agree.
 
 The technical [release checklist](../RELEASE_READINESS.md) tracks these blockers.
 
@@ -34,10 +35,11 @@ The technical [release checklist](../RELEASE_READINESS.md) tracks these blockers
 12. [Site Checks](#site-checks)
 13. [Quotes and Pricing](#quotes-and-pricing)
 14. [Chargeable Invoices](#chargeable-invoices)
-15. [Technician job-card link](#technician-job-card-link)
-16. [Detailed screen reference](#detailed-screen-reference)
-17. [Common end-to-end tasks](#common-end-to-end-tasks)
-18. [Help and troubleshooting](#help-and-troubleshooting)
+15. [Private Analytics](#private-analytics)
+16. [Technician job-card link](#technician-job-card-link)
+17. [Detailed screen reference](#detailed-screen-reference)
+18. [Common end-to-end tasks](#common-end-to-end-tasks)
+19. [Help and troubleshooting](#help-and-troubleshooting)
 
 ## Getting started
 
@@ -225,8 +227,10 @@ Due Soon, Overdue, In Progress, Setup Required, Not Active and Not Configured vi
 Required** to work through active machines whose maintenance programme or service plans are not yet
 complete. Search by fleet or serial number, make/model, customer, site or active Job number.
 
-Each row combines the latest valid Job-backed hour reading with the Equipment service programme and
-completed A/B/C Service Jobs. **Open Job** continues existing work. **Create A/B/C Service Job**
+Each row combines the latest trusted dated Job reading with the Equipment service programme and
+completed A/B/C Service Jobs. Trusted readings include completed Job Card evidence and verified
+historical GreenTree Job-story readings; the Equipment meter is a fallback when no newer Job-backed
+reading exists. **Open Job** continues existing work. **Create A/B/C Service Job**
 opens the normal Job drawer with Equipment, Job Type and Service Type already selected; check the
 description, technician and schedule before saving. If more than one service level is Due or
 Overdue, this action selects the largest service that is due: C before B before A. Select the
@@ -286,6 +290,9 @@ narrow the managed worklist:
 - Select a column heading to sort the list.
 - Use **Home branch**, **All branches** or **My watchlist** to choose shared branch work,
   cross-branch work or your private watched subset. Home branch is a default, not a visibility rule.
+- Use **Workflow exceptions** to find managed Jobs that GreenTree says are Closed or Finalised but
+  whose operational workflow is not Complete. These Jobs are deliberately excluded from the normal
+  worklist.
 - Use Settings to choose which scheduled Jobs appear and save your preferred default view.
 
 The old spreadsheet copy/paste allocation workflow is not the current Service coordination process.
@@ -327,19 +334,26 @@ Common actions include:
 - Add office notes and flag work that needs office attention.
 - Prepare an email to a technician.
 - Open or create a linked quote.
-- Update the job-card status.
+- Review Job Card history and open the office review queue where permitted.
 
 Always save your changes before closing the panel.
 
 ### Complete a job
 
-1. Open the job.
-2. Change the operational status to **Complete**.
-3. Follow the completion prompts.
-4. Enter the meter reading shown on the machine when requested.
-5. Confirm completion.
+Operational status is read-only in normal Job editing. The ordinary technician Job Card workflow
+moves it forward:
 
-The app checks the job type and equipment before completion. For example, equipment-linked work requires a whole-number hour-meter reading that is not lower than the stored reading. Completed A/B/C Service Jobs become maintenance history without rewriting service-plan baselines. WOF jobs collect the new expiry alongside the completion information.
+1. Confirmed dispatch moves a Staging Job to **With Technician**.
+2. All current required technician returns move it to **Completion Review**.
+3. Office staff process every current required Job Card after entering the work in GreenTree.
+4. The final processed required card completes the Job only when its Equipment and dated meter
+   evidence pass the completion checks.
+
+The accepted reading is saved to the Job and can update the Equipment's Last Known Hour Meter when
+the machine does not already have newer dated evidence. Completed A/B/C Service Jobs become
+maintenance history without rewriting service-plan baselines. Conflicting or missing evidence leaves
+the Job in Completion Review. Use **Reconcile Job statuses** in Job Card reviews when valid evidence
+is already present but a safe status transition did not finish.
 
 ## Scheduling
 
@@ -458,6 +472,18 @@ Use the available actions to:
 - Return a ready item to **In Progress** if further work is needed.
 
 Permanent delete is intentionally difficult: it requires the invoice number to be typed and confirmed. Use it only for a record that must be completely removed under your approved process.
+
+## Private Analytics
+
+The **Analytics** screen is currently visible only to George Robson's Full Access account. This is
+an intentional owner-only boundary; other Full Access and Service Coordinator accounts do not see
+it.
+
+The Job Book view summarises Job creation over a selected date range and regional books. **By
+technician** uses positive GreenTree Timesheet labour from 20 October 2026 onward to show distinct
+Jobs worked, Job-days, averages per active day/week, posted hours and day/week/month trends.
+Repeated lines do not inflate distinct Job counts, and a multi-technician Job counts once for each
+technician who posted labour. Analytics is read-only and does not infer Job or Job Card completion.
 
 ## Technician job-card link
 
@@ -661,7 +687,7 @@ The standard table presents the important at-a-glance information:
 | Description | What needs to be done. |
 | Contact | Site contact information, if entered. |
 | Mechanic | Primary assigned technician. |
-| Status | The operational position of the work. Some status changes can be made directly in the table. |
+| Status | The workflow-controlled operational position of the work. It is read-only in the ordinary table and Job editor. |
 | Order | Purchase order/order number. |
 | Latest update | The newest office note. |
 | Actions | Open/edit the Job, work with Job Cards or email where permitted, and use coordinator-only managed-membership actions where eligible. |
@@ -705,7 +731,8 @@ removing its permanent history.
 
 #### Completing work: what the prompts change
 
-Completion is more than a label change. The app shows a confirmation because it can update related records.
+Completion is more than a label change. The final required office-processed Job Card can update
+related records through the protected completion workflow.
 
 | Job type | Completion can update |
 | --- | --- |
@@ -714,7 +741,9 @@ Completion is more than a label change. The app shows a confirmation because it 
 | WOF job | Job completion date, WOF inspection history, equipment current WOF expiry, current hour meter and job status. |
 | Site Check job | Operational job progress, which contributes to the Site Check occurrence's progress. |
 
-If the completion prompt says the meter is invalid, read the message and use the actual machine reading. Configure power type, service programme and maintenance profile from Equipment before relying on due-date projections.
+If completion reports invalid or conflicting meter evidence, check the submitted reading, its date
+and the linked Equipment. Do not manually override Job status. Configure power type, service
+programme and maintenance profile from Equipment before relying on due-date projections.
 
 ### Scheduling screen: detailed use
 
@@ -940,7 +969,7 @@ Select **Submit Job Card** when all information is complete. A confirmation page
 3. Add the equipment against the correct site.
 4. Create the job from the site or equipment record.
 5. Assign the technician and schedule it.
-6. Complete the job after the work is done.
+6. Send and process the required Job Card after the work is done.
 
 ### Breakdowns and urgent work
 
@@ -949,15 +978,15 @@ Select **Submit Job Card** when all information is complete. A confirmation page
 3. Assign a technician and set the date or time requirement.
 4. Use **Scheduling** to see the work in the weekly plan.
 5. Track office updates and job-card information on the job.
-6. Complete the job with the correct hour-meter reading if required.
+6. Process the required Job Card with the correct dated hour-meter reading if required.
 
 ### Regular service work
 
 1. Open the equipment and check its maintenance details.
 2. Create or open the service job.
 3. Assign and schedule the work.
-4. On completion, enter the actual hour-meter reading.
-5. Follow the service completion prompts so maintenance history and plans stay accurate.
+4. Ensure the technician submits the actual dated hour-meter reading.
+5. Process every required Job Card so the classified Service Job can complete and feed maintenance history.
 
 ### A WOF is close to expiry
 

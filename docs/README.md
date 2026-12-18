@@ -40,7 +40,10 @@ security, rollout and operational controls.
 - [`wiki/Office-Admin-Guide.md`](wiki/Office-Admin-Guide.md)
 - [`wiki/Customers-Sites-and-Contacts.md`](wiki/Customers-Sites-and-Contacts.md)
 - [`wiki/Equipment-Guide.md`](wiki/Equipment-Guide.md)
+- [`wiki/Customer-Servicing-and-Machine-Hours.md`](wiki/Customer-Servicing-and-Machine-Hours.md)
+- [`wiki/Service-Coordination.md`](wiki/Service-Coordination.md)
 - [`wiki/Office-Job-Card-Review.md`](wiki/Office-Job-Card-Review.md)
+- [`wiki/Private-Analytics.md`](wiki/Private-Analytics.md)
 
 ## Job Book rollout
 

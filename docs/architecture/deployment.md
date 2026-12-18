@@ -269,9 +269,22 @@ Application deployment does not implicitly provision Dataverse.
 
 Do not deploy, provision, tag, or change production settings without explicit authorisation.
 
+## GitHub Wiki publication
+
+End-user Wiki pages are version-controlled under `docs/wiki/`. A push to `v2-deployment` or
+`v3-deployment` that changes those files runs `.github/workflows/publish-wiki.yml`. The workflow
+clones the repository Wiki, mirrors the complete `docs/wiki/` directory and pushes only when the
+generated Wiki commit has changes.
+
+Keep role boundaries and release status explicit in user pages. Do not describe a local-only
+feature, an unprovisioned schema or a pending acceptance gate as live. Update `Home.md`,
+`_Sidebar.md` and the relevant role guide together when adding a new page, then verify the Wiki
+publication job after the source commit is pushed.
+
 ## Related files
 
 - [`../../.github/workflows/azure-static-web-apps-yellow-cliff-068680700.yml`](../../.github/workflows/azure-static-web-apps-yellow-cliff-068680700.yml)
+- [`../../.github/workflows/publish-wiki.yml`](../../.github/workflows/publish-wiki.yml)
 - [`../../api/host.json`](../../api/host.json)
 - [Authentication](authentication.md)
 - [Security](security.md)

@@ -16,7 +16,7 @@ Open **Job Card reviews** and select the required stage:
 
 | Stage | Meaning |
 | --- | --- |
-| **Open jobs** | Numbered Jobs sent to technicians and still awaiting a Job Card. |
+| **Open jobs** | Numbered Jobs sent to technicians and still awaiting a Job Card. GreenTree Closed or Finalised Jobs are excluded. |
 | **Submitted** | Job Cards received and ready for office processing. |
 | **Needs follow-up** | Cards whose GreenTree entry has started or that need more information. |
 | **Completed** | Cards whose office processing has a final recorded outcome. |
@@ -90,6 +90,24 @@ The older **Retry Job meter update** control belongs to the separately gated ear
 writer. It may still appear for an existing pending/failed early-write approval, but terminal
 all-cards completion no longer depends on that feature being enabled.
 
+## Reconcile operational Job statuses
+
+Use **Reconcile Job statuses** when Job Card evidence is already present but one or more Jobs have
+not moved to Completion Review or Complete. The action checks a bounded group of records with the
+same current technician-roster, evidence and concurrency rules used by normal processing.
+
+The result reports:
+
+- **completed** — Jobs safely moved to Complete;
+- **moved to review** — Jobs safely moved to Completion Review;
+- **failed** — Jobs that still need evidence or individual investigation; and
+- **more remain** — another bounded group is available, so run the action again after reviewing the
+  current result.
+
+Reconciliation does not edit Job Card evidence, invent meter readings or override a conflict. A
+failed Job remains available for investigation. Check **Workflow exceptions** in Service
+Coordination when GreenTree is Closed or Finalised but the operational Job is still incomplete.
+
 ## Technician returns
 
 When available, expand **Technician returns** to see whether each assigned technician's card is:
@@ -115,4 +133,4 @@ Include the Job Number, queue stage, action attempted, exact message and a scree
 
 Back to [Office Admin guide](Office-Admin-Guide) · [Service Operations user guides](Home)
 
-_Last reviewed: 30 November 2026._
+_Last reviewed: 18 December 2026._

@@ -96,6 +96,11 @@ For Job Book corrections, also check the Job Type in **Edit entry**. Service req
 Checkover/A/B/C subtype. WOF and Site Check remain in their specialist workflows; changing Job Type
 does not change operational status, scheduling or Job Card evidence.
 
+If evidence is already present but Jobs have not caught up, select **Reconcile Job statuses** from
+the Job Card reviews header. Read the completed, moved-to-review and failed counts, then investigate
+failures rather than changing Job status manually. Select it again only when the result says more
+records remain or after the missing evidence has been corrected.
+
 See [Office Job Card review](Office-Job-Card-Review) for the complete queue, evidence, follow-up,
 automatic meter processing and completion workflow.
 
@@ -119,4 +124,4 @@ the screenshot into your email.
 
 Back to [Service Operations user guides](Home) · [Auckland Job Book migration](Auckland-Job-Book-Migration) · [Customers, Sites and Contacts](Customers-Sites-and-Contacts) · [Office Job Card review](Office-Job-Card-Review)
 
-_Last reviewed: 2 December 2026._
+_Last reviewed: 18 December 2026._
