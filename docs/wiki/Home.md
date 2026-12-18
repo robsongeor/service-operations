@@ -56,6 +56,10 @@ a separate change is announced.
   the Job Complete.
 - Submitted and completed Job Card readings, plus verified historical GreenTree Job readings,
   contribute to machine hours and average-usage forecasting.
+- Open jobs can be filtered by technician and exported to CSV with GreenTree labour hours and the
+  latest labour date, making missing Job Card follow-up more focused.
+- New and resent technician Job Card links are valid for 14 days. Existing links keep the expiry
+  saved when they were created.
 
 ## Important rules
 

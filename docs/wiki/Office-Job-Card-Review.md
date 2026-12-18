@@ -24,6 +24,27 @@ Open **Job Card reviews** and select the required stage:
 Use search and filters to find a Job Number, Customer, technician, Job type, attention item or office
 administrator. Refresh before acting if another person may be working in the same queue.
 
+## Export a technician's open Jobs
+
+Use **Export CSV** on **Open jobs** when a technician needs a list of the Job Cards still expected
+from them.
+
+1. Select the technician. Add a Job type, Customer or search filter when the list needs to be
+   narrower.
+2. Wait until the complete Open jobs list has loaded. Export stays unavailable while loading is
+   incomplete or the queue has an error, so a partial list is not sent by mistake.
+3. Select **Export CSV** and send the downloaded file to the technician after checking it.
+
+The file follows the current filters and displayed sort order. It includes the Job Number, sent
+date/time, Job type and progress, Equipment details, Customer/Site, work required and technician.
+It also includes the technician's GreenTree labour status, total recorded hours and latest labour
+date. **No labour recorded** means no matching labour has been found for that technician; it does
+not prove that the Job is finished or that another technician has not worked on it.
+
+New and resent Job Card links are valid for **14 days**. An older link keeps the expiry saved when
+it was created. If Open jobs shows **Expired link — resend needed**, use the normal resend workflow;
+opening or exporting the queue does not extend the link or send an email.
+
 ## Review the submitted evidence
 
 Open a card from **Submitted** and check:

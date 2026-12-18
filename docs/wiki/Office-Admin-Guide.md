@@ -78,6 +78,12 @@ Open **Job Card reviews**. The queue is divided into:
 - **Review** — cards being processed or needing follow-up; and
 - **Completed** — office processing history.
 
+On **Open jobs**, filter to a technician and select **Export CSV** to create the list you can send
+them. The export contains the currently filtered and sorted Jobs together with that technician's
+GreenTree labour status, total labour hours and latest labour date. Wait for all Open jobs to load;
+the button stays unavailable when the queue is incomplete or has an error. Newly created or resent
+Job Card links remain valid for 14 days; existing links keep their previously saved expiry.
+
 For a submitted card:
 
 1. Open the submission and check the Job, technician, work details, hours, notes and attachments.

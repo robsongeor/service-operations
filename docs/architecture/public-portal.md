@@ -39,7 +39,10 @@ equivalent local middleware route so the same service implementation is tested l
 ## Security and lifecycle
 
 - Tokens contain 32 random bytes and only their SHA-256 hashes are stored.
-- The default expiry is seven days; generation accepts a bounded 1–720 hour lifetime.
+- Ordinary technician Job Card links default to 14 days (336 hours); generation accepts a bounded
+  1–720 hour lifetime. The change applies when a link is created or replaced and does not rewrite
+  the stored expiry of an existing link. Site Check assignment links use their separate service and
+  retain their own default.
 - Generating a replacement invalidates the previous unused token.
 - Submission rechecks expiry and used state and uses the Azure Table ETag.
 - Replay returns a terminal used-link response.

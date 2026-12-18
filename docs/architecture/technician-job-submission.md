@@ -201,6 +201,14 @@ exhausted. Staff do not need to select Load more, and the former 500-dispatch bo
 to this stage. Refreshes never replace an open review form; full loaded-page/scroll retention remains
 to be improved.
 
+The Open jobs toolbar exports the current filtered and sorted rows as a UTF-8 BOM CSV. The export
+contains Job/sent/progress, Equipment, Customer/Site, work required and technician fields plus the
+matched technician's GreenTree labour state, total hours and latest labour date. Spreadsheet-leading
+formula characters are neutralised. Export is disabled while progressive loading is active, when the
+queue reports incomplete/truncated evidence, after a load error, or when no rows match; this prevents
+an apparently complete partial list from being distributed. No additional Dataverse read, email or
+workflow mutation occurs during export.
+
 The compatible legacy `GET /api/jobcardreviews` protocol accepts `view`, `offset`, and `limit`, returns at most
 100 summaries per request, and exposes `hasMore`/`nextOffset` for visible incremental loading. The
 Open jobs screen consumes those continuations automatically; other stages retain manual continuation.
@@ -235,6 +243,9 @@ assignment submission timestamps also exclude already-returned cards; an earlier
 does not hide a later send cycle. No evidence or operational record is changed by this projection.
 Current lifecycle filtering retains expired unsubmitted links in Open jobs as **Expired link — resend
 needed**. Explicit withdrawal/replacement remains distinct. No email is sent by viewing the queue.
+Ordinary Job Card generation explicitly requests 336 hours (14 days) from the shared service. New
+and replacement/resend links receive that lifetime; previously issued links keep their stored expiry.
+Site Check assignment links are a separate lifecycle and are unchanged.
 
 Dispatch reads follow only same-origin/same-path continuation links and have a finite per-request
 continuation-page bound. The client keeps requesting verified pages until the source is exhausted;
