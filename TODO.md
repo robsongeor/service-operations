@@ -128,8 +128,10 @@ This is remaining work, not a completed-change log. See [current state](CURRENT_
   - [x] Remove ordinary Job status editing and status/completion/meter fields from normal save payloads.
   - [x] Add a separate GreenTree-terminal workflow-exceptions queue and an authenticated bounded
     reviewer reconciliation action with aggregate results.
-  - [ ] Deploy the shared backend/client, run named-record recovery acceptance, then add scheduler
-    durability and aging/failure monitoring before treating recovery as automatic.
+  - [x] Deploy the shared backend/client to V3 Dev (`4c37d36`, run `50226752493`) and verify the
+    release label plus anonymous `401` boundaries.
+  - [ ] Run named-record recovery acceptance, then add scheduler durability and aging/failure
+    monitoring before treating recovery as automatic.
 - [ ] **A06:** connect unified Job worklist state to shared invalidation, then restore/verify V2
   realtime configuration and independent-browser freshness.
 - [ ] **A07, owner-approved:** hide unfinished Customer Info editing until persistent.

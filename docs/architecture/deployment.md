@@ -31,6 +31,16 @@ authoritative shared backend used by V2. Do not call the current yellow-cliff fr
 the host merely because V1 navigation was replaced. A yellow-cliff frontend change is a development
 release; a yellow-cliff API/storage change can still affect V2 Live and requires production controls.
 
+### Operational Job status ownership release evidence (18 December 2026)
+
+V3 commit `4c37d36` deployed successfully to yellow-cliff in GitHub Actions run `50226752493`.
+The release makes operational status workflow-owned in normal Job editors, adds the separate
+GreenTree-terminal workflow-exceptions worklist and adds an authenticated bounded Job Card status
+reconciliation action. Read-only smoke checks found the exact `V3 Dev · 4c37d36` label, returned
+`200` from `/` and `/jobs`, and returned `401` for anonymous Service Coordination context and Job
+Card reconciliation requests. No hosted setting, Dataverse schema, role or assignment was changed.
+Named-user recovery acceptance, scheduling and backlog monitoring remain separate gates.
+
 ### Richard Job Card access release evidence (27 November 2026)
 
 The shared-backend-first release deployed yellow-cliff commit `f422394` in GitHub Actions run

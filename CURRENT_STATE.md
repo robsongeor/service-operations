@@ -3,7 +3,7 @@
 Reviewed 8 December 2026 against V2 Live and the deployed V3 environment.
 This page is a current summary, not a release history or blanket live-cloud certification.
 
-## Operational Job status ownership — local release candidate, 18 December 2026
+## Operational Job status ownership — V3 Dev deployed, 18 December 2026
 
 The normal Job editor and Service Coordination table now show operational status as read-only.
 Ordinary Job detail saves omit status, completion date and hour-meter evidence, so an old open drawer
@@ -15,10 +15,11 @@ one explicit completed-creation exception.
 GreenTree Closed/Finalised Jobs remain excluded from the normal operational queue, but a separate
 **Workflow exceptions** view shows coordinator-managed terminal GreenTree Jobs that are not yet
 operationally Complete. Job Card reviewers also have a bounded **Reconcile Job statuses** action that
-reuses the server roster, evidence and concurrency checks and reports aggregate results. Production
-deployment, shared-backend acceptance, scheduler durability and backlog alerting are still open.
-The production build and the focused Job number, registration, technician-submission and API suites
-pass locally.
+reuses the server roster, evidence and concurrency checks and reports aggregate results. Commit
+`4c37d36` deployed successfully to yellow-cliff in GitHub Actions run `50226752493`. Read-only smoke
+checks confirmed the V3 release label, `200` for `/` and `/jobs`, and `401` for anonymous Service
+Coordination and reconciliation requests. Named-user workflow acceptance, scheduler durability and
+backlog alerting remain open. The complete local test suite, production build and scoped lint pass.
 
 ## Technician Job analytics — local release candidate, 11 December 2026
 
