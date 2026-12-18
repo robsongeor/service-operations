@@ -122,6 +122,11 @@ $createdAny = (Add-Choice 'gr_MaintenanceProfile' 'Maintenance Profile' @(
     @{ Label = 'Low Usage'; Value = 122830002 },
     @{ Label = 'Custom'; Value = 122830003 }
 ) 122830001) -or $createdAny
+$createdAny = (Add-Choice 'gr_ServicingStatus' 'Servicing Status' @(
+    @{ Label = 'Not Configured'; Value = 122830000 },
+    @{ Label = 'Active Servicing'; Value = 122830001 },
+    @{ Label = 'Not Active'; Value = 122830002 }
+) 122830000) -or $createdAny
 $createdAny = (Add-Boolean 'gr_CustomAEnabled' 'Custom A Enabled' $true) -or $createdAny
 $createdAny = (Add-Boolean 'gr_CustomBEnabled' 'Custom B Enabled' $false) -or $createdAny
 $createdAny = (Add-Boolean 'gr_CustomCEnabled' 'Custom C Enabled' $true) -or $createdAny
@@ -139,7 +144,8 @@ $query = [Microsoft.Xrm.Sdk.Query.QueryExpression]::new('gr_equipment')
 $query.ColumnSet = [Microsoft.Xrm.Sdk.Query.ColumnSet]::new(
     'gr_equipmentid',
     'gr_serviceprogramme',
-    'gr_maintenanceprofile'
+    'gr_maintenanceprofile',
+    'gr_servicingstatus'
 )
 $query.PageInfo = [Microsoft.Xrm.Sdk.Query.PagingInfo]::new()
 $query.PageInfo.Count = 5000
@@ -154,6 +160,7 @@ do {
 
 $programmeBackfilled = 0
 $profileBackfilled = 0
+$servicingStatusBackfilled = 0
 foreach ($record in $records) {
     $update = [Microsoft.Xrm.Sdk.Entity]::new('gr_equipment', $record.Id)
     if (-not $record.Attributes.ContainsKey('gr_serviceprogramme')) {
@@ -164,6 +171,10 @@ foreach ($record in $records) {
         $update['gr_maintenanceprofile'] = [Microsoft.Xrm.Sdk.OptionSetValue]::new(122830001)
         $profileBackfilled++
     }
+    if (-not $record.Attributes.ContainsKey('gr_servicingstatus')) {
+        $update['gr_servicingstatus'] = [Microsoft.Xrm.Sdk.OptionSetValue]::new(122830000)
+        $servicingStatusBackfilled++
+    }
     if ($update.Attributes.Count -gt 0) { $service.Update($update) }
 }
 
@@ -171,11 +182,13 @@ $expected = @{
     gr_powertype = @('ICE=122830000', 'Electric=122830001', 'Other/Unknown=122830002')
     gr_serviceprogramme = @('ICE Standard=122830000', 'Electric Standard=122830001', 'Custom=122830002')
     gr_maintenanceprofile = @('High Usage=122830000', 'Standard=122830001', 'Low Usage=122830002', 'Custom=122830003')
+    gr_servicingstatus = @('Not Configured=122830000', 'Active Servicing=122830001', 'Not Active=122830002')
 }
 foreach ($logicalName in @(
     'gr_powertype',
     'gr_serviceprogramme',
     'gr_maintenanceprofile',
+    'gr_servicingstatus',
     'gr_customaenabled',
     'gr_custombenabled',
     'gr_customcenabled',
@@ -201,4 +214,5 @@ Write-Output 'Maintenance programme Dataverse setup complete.'
 Write-Output "Equipment records inspected: $($records.Count)"
 Write-Output "Service Programme values backfilled to ICE Standard: $programmeBackfilled"
 Write-Output "Maintenance Profile values backfilled to Standard: $profileBackfilled"
+Write-Output "Servicing Status values backfilled to Not Configured: $servicingStatusBackfilled"
 Write-Output 'Power Type values were intentionally not inferred or backfilled.'

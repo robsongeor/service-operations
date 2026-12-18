@@ -34,6 +34,14 @@ const serviceCoordinationService = require('./api/services/serviceCoordinationSe
   handleServiceCoordination: (request: LocalFunctionRequest) => Promise<LocalFunctionResponse>
   jsonResponse: (status: number, body: object, headers?: Record<string, string>) => LocalFunctionResponse
 }
+const workshopAssistantService = require('./api/services/workshopAssistantService') as {
+  handleWorkshopAssistant: (request: LocalFunctionRequest) => Promise<LocalFunctionResponse>
+  jsonResponse: (status: number, body: object, headers?: Record<string, string>) => LocalFunctionResponse
+}
+const greenTreeEquipmentHistoryService = require('./api/services/greenTreeEquipmentHistoryService') as {
+  handleGreenTreeEquipmentHistory: (request: LocalFunctionRequest) => Promise<LocalFunctionResponse>
+  jsonResponse: (status: number, body: object, headers?: Record<string, string>) => LocalFunctionResponse
+}
 type GreenTreeJobChangesEndpoint = (
   context: { res?: LocalFunctionResponse },
   request: LocalFunctionRequest,
@@ -43,7 +51,6 @@ type GreenTreeJobChangesModule = GreenTreeJobChangesEndpoint & {
 }
 
 const LIFTTRUCKS_API_ORIGIN = 'https://webview.liftrucks.co.nz'
-const LIFTTRUCKS_API_KEY = '500256'
 const LIFTTRUCKS_TIMEOUT_MS = 15_000
 
 function sendJson(response: ServerResponse, statusCode: number, body: object) {
@@ -517,7 +524,8 @@ function liftTrucksProxy(env: Record<string, string | undefined>): Plugin {
 
     const username = env.LIFTTRUCKS_API_USERNAME
     const password = env.LIFTTRUCKS_API_PASSWORD
-    if (!username || !password) {
+    const apiKey = env.LIFTTRUCKS_API_KEY
+    if (!username || !password || !apiKey) {
       response.setHeader('X-Job-Lookup-Source', 'internal-proxy')
       sendJson(response, 500, {
         error: 'Lift Trucks API credentials are not configured on the server.',
@@ -529,10 +537,13 @@ function liftTrucksProxy(env: Record<string, string | undefined>): Plugin {
     const timeout = setTimeout(() => controller.abort(), LIFTTRUCKS_TIMEOUT_MS)
 
     try {
-      const upstreamUrl = new URL(`/api/01/JCJob/${encodeURIComponent(jobNumber)}`, LIFTTRUCKS_API_ORIGIN)
+      const upstreamUrl = new URL(
+        `/api/01/JCJob/${encodeURIComponent(jobNumber)}`,
+        env.LIFTTRUCKS_API_ORIGIN || LIFTTRUCKS_API_ORIGIN,
+      )
       upstreamUrl.searchParams.set('page', '1')
       upstreamUrl.searchParams.set('pageSize', '50')
-      upstreamUrl.searchParams.set('ApiKey', LIFTTRUCKS_API_KEY)
+      upstreamUrl.searchParams.set('ApiKey', apiKey)
 
       const upstreamResponse = await fetch(upstreamUrl, {
         headers: {
@@ -650,6 +661,76 @@ function serviceCoordinationProxy(env: Record<string, string | undefined>): Plug
   }
 }
 
+function workshopAssistantProxy(env: Record<string, string | undefined>): Plugin {
+  for (const name of [
+    'WORKSHOP_ASSISTANT_BACKEND_ENABLED',
+    'AZURE_OPENAI_ENDPOINT',
+    'AZURE_OPENAI_API_KEY',
+    'AZURE_OPENAI_REALTIME_DEPLOYMENT',
+    'AZURE_OPENAI_REALTIME_VOICE',
+    'AZURE_OPENAI_TRANSCRIPTION_DEPLOYMENT',
+  ]) {
+    if (env[name]) process.env[name] ||= env[name]
+  }
+  process.env.DATAVERSE_URL ||= env.DATAVERSE_URL || env.VITE_DATAVERSE_URL
+  const installMiddleware = (middlewares: { use: (handler: (request: IncomingMessage, response: ServerResponse, next: () => void) => void) => void }) => {
+    middlewares.use((request, response, next) => {
+      if (!request.url) return next()
+      const requestUrl = new URL(request.url, 'http://localhost')
+      if (requestUrl.pathname !== '/api/workshopassistant') return next()
+      void (async () => {
+        const parsed = await readLimitedJsonBody(request, 4096)
+        if (parsed.tooLarge) return sendFunctionResponse(response, workshopAssistantService.jsonResponse(413, { error: 'The request is too large.' }))
+        if (parsed.body === null) return sendFunctionResponse(response, workshopAssistantService.jsonResponse(400, { error: 'The request body is invalid.' }))
+        const result = await workshopAssistantService.handleWorkshopAssistant({
+          method: request.method,
+          headers: request.headers,
+          query: Object.fromEntries(requestUrl.searchParams),
+          body: parsed.body,
+        })
+        sendFunctionResponse(response, result)
+      })().catch(() => sendFunctionResponse(response, workshopAssistantService.jsonResponse(503, { error: 'The Workshop Assistant is temporarily unavailable.' })))
+    })
+  }
+  return {
+    name: 'workshop-assistant-api-proxy',
+    configureServer(server) { installMiddleware(server.middlewares) },
+    configurePreviewServer(server) { installMiddleware(server.middlewares) },
+  }
+}
+
+function greenTreeEquipmentHistoryProxy(env: Record<string, string | undefined>): Plugin {
+  for (const name of [
+    'LIFTTRUCKS_API_ORIGIN',
+    'LIFTTRUCKS_API_USERNAME',
+    'LIFTTRUCKS_API_PASSWORD',
+    'LIFTTRUCKS_API_KEY',
+  ]) {
+    if (env[name]) process.env[name] ||= env[name]
+  }
+  process.env.DATAVERSE_URL ||= env.DATAVERSE_URL || env.VITE_DATAVERSE_URL
+  const installMiddleware = (middlewares: { use: (handler: (request: IncomingMessage, response: ServerResponse, next: () => void) => void) => void }) => {
+    middlewares.use((request, response, next) => {
+      if (!request.url) return next()
+      const requestUrl = new URL(request.url, 'http://localhost')
+      if (requestUrl.pathname !== '/api/greentreeequipmenthistory') return next()
+      void greenTreeEquipmentHistoryService.handleGreenTreeEquipmentHistory({
+        method: request.method,
+        headers: request.headers,
+        query: Object.fromEntries(requestUrl.searchParams),
+        body: {},
+      }).then((result) => sendFunctionResponse(response, result)).catch(() => {
+        sendFunctionResponse(response, greenTreeEquipmentHistoryService.jsonResponse(503, { error: 'The GreenTree Equipment history is temporarily unavailable.' }))
+      })
+    })
+  }
+  return {
+    name: 'greentree-equipment-history-api-proxy',
+    configureServer(server) { installMiddleware(server.middlewares) },
+    configurePreviewServer(server) { installMiddleware(server.middlewares) },
+  }
+}
+
 function greenTreeJobChangesProxy(env: Record<string, string | undefined>): Plugin {
   for (const name of [
     'DATAVERSE_URL',
@@ -673,6 +754,7 @@ function greenTreeJobChangesProxy(env: Record<string, string | undefined>): Plug
   const localEndpointDependencies = [
     require.resolve('./api/services/greenTreeJobs'),
     require.resolve('./api/services/greenTreeJobReconciliation'),
+    require.resolve('./api/services/greenTreeStatusPolling'),
     require.resolve('./api/services/greenTreeSyncCheckpoint'),
   ]
   const loadEndpoint = () => {
@@ -736,8 +818,10 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       liftTrucksProxy(env),
+      greenTreeEquipmentHistoryProxy(env),
       greenTreeJobChangesProxy(env),
       serviceCoordinationProxy(env),
+      workshopAssistantProxy(env),
       jobSubmissionProxy(env),
       siteCheckAssignmentProxy(env),
       chargeableInvoicePreviewProxy(env),

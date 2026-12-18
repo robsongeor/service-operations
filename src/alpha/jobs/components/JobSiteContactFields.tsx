@@ -82,7 +82,7 @@ export default function JobSiteContactFields({
             </small>
         </label>}
 
-        {contactVisible && <label className="job-edit-field job-edit-field-wide"><span>Contact</span>
+        {contactVisible && <><label className="job-edit-field job-edit-field-wide"><span>Contact</span>
             <select value={contactId} disabled={!siteId || Boolean(contactDisabledReason)} onChange={(event) => {
                 if (event.target.value === '__new__') onAddContact?.()
                 else onContactChange(event.target.value)
@@ -94,6 +94,6 @@ export default function JobSiteContactFields({
             {siteId && contactLoadStatus === 'loading' && <small role="status">Loading Contacts for this Site…</small>}
             {siteId && contactLoadStatus === 'error' && <small className="job-edit-field-error" role="alert">Site Contacts are temporarily unavailable. {contactLoadError} {onRetryContacts && <button type="button" onClick={onRetryContacts}>Try again</button>}</small>}
             {contactDisabledReason && <small>{contactDisabledReason}</small>}
-        </label>}
+        </label></>}
     </>
 }

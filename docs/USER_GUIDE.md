@@ -4,7 +4,7 @@ Service Operations is the day-to-day workspace for forklift and materials-handli
 
 This guide is written for people who do not work with computer systems every day. It explains every area of the app, what it is for, and the normal steps to use it.
 
-## Current rollout cautions — 10 October 2026
+## Current rollout cautions — 18 December 2026
 
 Available screens depend on your role and deployed feature switches. This guide describes
 workflows, not a guarantee that every feature is enabled or signed off for your account.
@@ -13,8 +13,9 @@ workflows, not a guarantee that every feature is enabled or signed off for your 
   browser-only. They are scheduled to be hidden until proper saving exists.
 - If a mechanic or Equipment save is rejected, report it; do not repeatedly create replacement
   records. A known client/server permission mismatch is under review.
-- A GreenTree-driven Complete badge does not yet guarantee maintenance/WOF evidence was recorded.
-  The agreed correction is Completion Review until required evidence is present.
+- Operational Job status is workflow-controlled and read-only in ordinary editing. GreenTree Closed
+  or Finalised is not the same as operationally Complete; use Workflow exceptions and Job Card
+  reconciliation when the two systems do not agree.
 
 The technical [release checklist](../RELEASE_READINESS.md) tracks these blockers.
 
@@ -27,16 +28,18 @@ The technical [release checklist](../RELEASE_READINESS.md) tracks these blockers
 5. [Staff](#staff)
 6. [Equipment](#equipment)
 7. [Equipment Map](#equipment-map)
-8. [WOF / REGO](#wof--rego)
-9. [Jobs](#jobs)
-10. [Scheduling](#scheduling)
-11. [Site Checks](#site-checks)
-12. [Quotes and Pricing](#quotes-and-pricing)
-13. [Chargeable Invoices](#chargeable-invoices)
-14. [Technician job-card link](#technician-job-card-link)
-15. [Detailed screen reference](#detailed-screen-reference)
-16. [Common end-to-end tasks](#common-end-to-end-tasks)
-17. [Help and troubleshooting](#help-and-troubleshooting)
+8. [WOF](#wof)
+9. [Servicing](#servicing)
+10. [Jobs](#jobs)
+11. [Scheduling](#scheduling)
+12. [Site Checks](#site-checks)
+13. [Quotes and Pricing](#quotes-and-pricing)
+14. [Chargeable Invoices](#chargeable-invoices)
+15. [Private Analytics](#private-analytics)
+16. [Technician job-card link](#technician-job-card-link)
+17. [Detailed screen reference](#detailed-screen-reference)
+18. [Common end-to-end tasks](#common-end-to-end-tasks)
+19. [Help and troubleshooting](#help-and-troubleshooting)
 
 ## Getting started
 
@@ -92,13 +95,17 @@ Open **Customers** to work from the customer view. This is the best place to see
 1. Open **Customers**.
 2. Start typing the customer name in the search box.
 3. Select the customer from the results.
-4. Use the page tabs to move between its sites, contacts, jobs, quotes and information.
+4. Use the page tabs to move between its sites, servicing equipment, contacts, jobs, quotes and information.
 
 The app normally remembers the customer you were last viewing during your signed-in session.
 
 ### Customer details and contacts
 
-Use the customer information area to review and edit accounts details, purchase-order requirements and long-term notes. These fields are saved to Dataverse. Purchase-order recipient settings have their own saved workflow. The Contacts tab shows customer-wide contacts and contacts linked to a particular site.
+Use the customer information area to review accounts details, purchase-order requirements and
+long-term notes. Do not assume an unfinished free-text Customer Info editor has saved a change; use
+only fields with an explicit working save action, and report required corrections when the role or
+field is read-only. Purchase-order recipient settings have their own saved workflow. The Contacts
+tab shows customer-wide contacts and contacts linked to a particular site.
 
 Purchase-order contacts can be set at customer level or overridden for an individual site. Use a site-specific override only when that site has different people who should receive PO requests.
 
@@ -129,6 +136,19 @@ Open the settings button beside a site to manage:
 - Site Check schedule and equipment scope.
 
 When you set a default maintenance profile, new equipment at the site can inherit it. Applying a new default to existing equipment should be done carefully, as it changes several machine records.
+
+### Add customer equipment to servicing
+
+1. Open the Customer and select **Servicing**.
+2. Search or filter by Site, ownership and current Servicing Status.
+3. Select individual machines or **Select all filtered**.
+4. Select **Add to servicing** and confirm once.
+
+The table shows ownership, last known hour meter, next service and maintenance status before you
+activate the machines. Missing history does not block activation. An active machine that cannot yet
+be scheduled shows **Schedule unavailable**, **Needs setup** and an amber warning with the missing
+information. Use **Mark not active** for machines Liftrucks does not service, or **Return to not
+configured** when the decision still needs review. These actions change only Servicing Status.
 
 ## Staff
 
@@ -182,15 +202,15 @@ Open **Equipment Map** to see equipment locations visually.
 
 Use it to quickly understand where machines are recorded, identify records without a usable location, and open a machine record for correction. Mapping is an aid to finding equipment; the customer, site and equipment record remains the official information to update.
 
-## WOF / REGO
+## WOF
 
-Open **WOF / REGO** to manage road-compliance work.
+Open **WOF** to manage road-compliance work.
 
 The table brings together equipment, registration number, customer, site, WOF expiry, workflow state and any related job. Use the tabs to focus on records that are due soon, overdue, already scheduled or otherwise need attention. Use search for fleet number, serial number, REGO, customer or job.
 
 ### Normal WOF workflow
 
-1. Find the machine in **WOF / REGO**.
+1. Find the machine in **WOF**.
 2. Open its equipment record or create/open the related WOF job.
 3. Arrange and carry out the inspection.
 4. When complete, update the inspection and new WOF expiry date.
@@ -200,21 +220,98 @@ Use the page **Settings** button to choose how many days before expiry count as 
 dialog can copy all Due Soon and Expired WOFs as a formatted table for an email. The copied list is
 not limited by the active tab or search and includes any linked Job Number.
 
+## REGO
+
+Open **REGO** to manage registration renewals separately from WOF work. The register includes only
+Road Registered Equipment and groups it into Action Required, Due Soon, Expired, Missing Expiry,
+Current and All. Search by Equipment identity, registration number, expiry, Customer or Site.
+
+Select **Record renewal** for an expired, due-soon or missing record. Confirm the registration
+number and enter the new expiry date. The new date must be later than the saved expiry. Saving uses
+the Equipment record's current version, so a concurrent edit is rejected and must be reviewed after
+reloading rather than silently overwritten.
+
+Use **Settings** to change the due-soon window. **Copy Action Required REGOs** copies every expired,
+due-soon and missing-expiry row into an email-ready table regardless of the active tab or search. It
+does not send an email or change Dataverse.
+
+## Servicing
+
+Open **Servicing** to see upcoming maintenance across Equipment. The register has Active Servicing,
+Due Soon, Overdue, In Progress, Setup Required, Not Active and Not Configured views. Use **Setup
+Required** to work through active machines whose maintenance programme or service plans are not yet
+complete. Search by fleet or serial number, make/model, customer, site or active Job number.
+
+Each row combines the latest trusted dated Job reading with the Equipment service programme and
+completed A/B/C Service Jobs. Trusted readings include completed Job Card evidence and verified
+historical GreenTree Job-story readings; the Equipment meter is a fallback when no newer Job-backed
+reading exists. **Open Job** continues existing work. **Create A/B/C Service Job**
+opens the normal Job drawer with Equipment, Job Type and Service Type already selected; check the
+description, technician and schedule before saving. If more than one service level is Due or
+Overdue, this action selects the largest service that is due: C before B before A. Select the
+Equipment name, or **Configure** when
+the service programme or plan is missing, to open the full Equipment panel over the Servicing page.
+It opens directly on Maintenance; Details and Job History remain available without leaving the
+register or clearing the current view. Creating a Job does not rewrite maintenance history or plan
+baselines.
+
+The **Status** column separates the two service limits. **Hours** and **Date** are green while
+current, yellow within 50 hours or 30 days, and red when due or overdue. A grey indicator means that
+limit is unavailable. The limits are evaluated independently, so a machine can correctly show
+green Hours and red Date.
+
+Use the header switch to open the **52-week planner**. It uses the same rolling planner as WOF,
+opens on the current week and groups each Active Servicing machine's next forecast-adjusted Service
+date by region. The chart highlights quiet, balanced, busy and overloaded weeks; select a week to
+see the Equipment, customer, Site, A/B/C level, due hours, remaining hours and any operational
+deferral. This is a read-only capacity view. It does not move due dates or create speculative repeat
+Services after the machine's currently calculated next visit.
+
+### Create several Service Jobs
+
+1. Select the ready machines in the Servicing table, or use **Select all shown ready machines**.
+2. Check the displayed zone. It comes from your configured Service Coordination home branch; it is
+   Auckland for George and is not guessed from the Site address.
+3. Select **Create Service Jobs**, review the confirmation and create the batch.
+
+The app creates all selected Jobs together as unnumbered Staging Service Jobs. Only Due Soon, Due
+or Overdue rows are eligible. They appear under
+**Service coordination → Service** in the displayed zone and retain each machine's recommended
+A/B/C level. A machine cannot be selected if it already has an active Service Job, needs maintenance
+setup or has no Site. If any Job fails, none of the batch is created.
+
+Use **Allocate** beside an unnumbered Job in Service Coordination when it needs a permanent Job
+Number. The allocation form shows four regional buttons for Auckland, Waikato, Hastings and
+Christchurch, with the Job's matching operating region selected by default. Allocation remains a
+separate confirmation and does not happen during bulk creation.
+
 ## Jobs
 
-Open **Jobs** to create, allocate, track and complete work. This is the main operational work list.
+**Job Book** is the complete numbered register. **Service coordination** is the smaller shared
+worklist of Jobs that Full Access or Service Coordinator users have chosen to manage. Creating a
+Job in Job Book starts it unmanaged; creating directly in Service coordination starts it managed.
+GreenTree Closed or Finalised Jobs are excluded from Service coordination but remain historical
+records in Job Book/Dataverse.
 
 ### The Jobs list
 
-The page has job-type tabs, status filters, search, sorting and settings. Use them to narrow the work list:
+Service coordination has job-type tabs, status filters, search, sorting and settings. Use them to
+narrow the managed worklist:
 
-- Use the job-type tabs to focus on operational work, a particular job type, unnumbered jobs, or all jobs.
+- Use the job-type tabs to focus on managed operational work, a particular supported job type,
+  unnumbered managed Jobs, or all managed Jobs. Site Check work stays in the dedicated Site Checks workflow.
 - Use status filters to show only the job statuses you need.
 - Use search to find a job number, customer, site, equipment or description.
 - Select a column heading to sort the list.
-- Use Settings to choose which scheduled jobs appear and save your preferred default view.
+- Use **Home branch**, **All branches** or **My watchlist** to choose shared branch work,
+  cross-branch work or your private watched subset. Home branch is a default, not a visibility rule.
+- Use **Workflow exceptions** to find managed Jobs that GreenTree says are Closed or Finalised but
+  whose operational workflow is not Complete. These Jobs are deliberately excluded from the normal
+  worklist.
+- Use Settings to choose which scheduled Jobs appear and save your preferred default view.
 
-Some job-book controls allow selected job rows to be copied for a spreadsheet and job numbers to be assigned back in the same order. Use these only when you are confident the selected order is correct.
+The old spreadsheet copy/paste allocation workflow is not the current Service coordination process.
+Permanent numbers come from the selected regional Job Book/guarded allocator.
 
 ### Create a job
 
@@ -226,7 +323,19 @@ Some job-book controls allow selected job rows to be copied for a spreadsheet an
 6. Add the technician, date and schedule information when known.
 7. Save the job.
 
-You can also create jobs from Customer and Equipment pages. Those entry points pre-fill the related information for you.
+The new Service coordination Job is managed by default and uses your home branch as its default.
+You can also create Jobs from Customer and Equipment pages. Those entry points pre-fill related
+information. For regional work, the safer process is to create it in the correct regional Job Book,
+then use **Add to Service Coordination** if a coordinator wants to track it.
+
+### Add or remove managed work
+
+- In Job Book, a Full Access or Service Coordinator user can select **Add to Service Coordination**
+  for a numbered, eligible Job.
+- In Service coordination, the same roles can select **Stop managing**. This removes only managed
+  membership; it does not delete the Job, number, assignment, schedule or history.
+- Office Admin and Job Book Admin users cannot change managed membership.
+- **Watch** is personal and only applies to managed work. Unwatching does not unmanage the Job.
 
 ### Edit a job
 
@@ -240,19 +349,30 @@ Common actions include:
 - Add office notes and flag work that needs office attention.
 - Prepare an email to a technician.
 - Open or create a linked quote.
-- Update the job-card status.
+- Review Job Card history and open the office review queue where permitted.
 
 Always save your changes before closing the panel.
 
 ### Complete a job
 
-1. Open the job.
-2. Change the operational status to **Complete**.
-3. Follow the completion prompts.
-4. Enter the meter reading shown on the machine when requested.
-5. Confirm completion.
+Operational status is read-only in normal Job editing. The ordinary technician Job Card workflow
+moves it forward:
 
-The app checks the job type and equipment before completion. For example, equipment-linked work requires a whole-number hour-meter reading that is not lower than the stored reading. Service jobs can also update maintenance history and service plans. WOF jobs collect the new expiry alongside the completion information.
+1. Confirmed dispatch moves a Staging Job to **With Technician**.
+2. All current required technician returns move it to **Completion Review**. For an A/B/C Service,
+   one valid consistent dated reading also becomes a provisional service completion and recalculates
+   servicing immediately; screens label it **Awaiting office review**.
+3. Office staff process every current required Job Card after entering the work in GreenTree.
+4. The final processed required card completes the Job only when its Equipment and dated meter
+   evidence pass the completion checks.
+
+The submitted reading is saved provisionally to the Job and can update the Equipment's Last Known
+Hour Meter when the machine does not already have newer dated evidence. It does not complete the Job
+or invent a completion date. Final office processing confirms the evidence and marks the Job
+Complete. A/B/C Service evidence becomes maintenance history without rewriting service-plan
+baselines. Conflicting or missing evidence still moves the Job to Completion Review but does not
+change servicing. Use **Reconcile Job statuses** in Job Card reviews when valid evidence is already
+present but a safe status transition did not finish.
 
 ## Scheduling
 
@@ -333,6 +453,11 @@ Open an existing quote to update its details, lines or status. Delete a quote on
 
 Open **Pricing** to maintain the standard items used in quotes. Add or edit items, descriptions and prices so quote writers can select consistent information.
 
+Open **Servicing pricing** to build packaged services for groups of machines that use the same
+parts, fluids, consumables and labour. This is a separate setup screen; it does not create a customer
+quote by itself. Until the manager-only access boundary is deployed, this screen is a controlled
+pilot: only specifically authorised managers should create, edit or delete a family.
+
 Price changes affect future use of that item. Check the amount and description carefully before saving.
 
 ## Chargeable Invoices
@@ -367,6 +492,18 @@ Use the available actions to:
 
 Permanent delete is intentionally difficult: it requires the invoice number to be typed and confirmed. Use it only for a record that must be completely removed under your approved process.
 
+## Private Analytics
+
+The **Analytics** screen is currently visible only to George Robson's Full Access account. This is
+an intentional owner-only boundary; other Full Access and Service Coordinator accounts do not see
+it.
+
+The Job Book view summarises Job creation over a selected date range and regional books. **By
+technician** uses positive GreenTree Timesheet labour from 20 October 2026 onward to show distinct
+Jobs worked, Job-days, averages per active day/week, posted hours and day/week/month trends.
+Repeated lines do not inflate distinct Job counts, and a multi-technician Job counts once for each
+technician who posted labour. Analytics is read-only and does not infer Job or Job Card completion.
+
 ## Technician job-card link
 
 Technicians can receive a secure job-card link from a job. They do not need the full office application to use it.
@@ -374,6 +511,17 @@ Technicians can receive a secure job-card link from a job. They do not need the 
 The technician opens the link, checks the job details, completes the required job-card information and submits it. Office staff then open the job's **Job Card** section to review the submission.
 
 Only send the link to the intended technician. If a link must no longer be used, generate a new one from the job; this replaces the old link.
+
+For a classified A/B/C Service, the latest valid consistent dated hour reading becomes provisional
+service history as soon as all current required technician cards are submitted. If the machine does
+not already have a newer dated reading, its **Last Known Hour Meter** is updated at the same time.
+Servicing displays **Awaiting office review** until office staff finish processing every required
+card. Final processing marks the linked Job Complete. Conflicting readings on the same latest date
+or a changed Equipment link stay in Completion Review instead of overwriting servicing data.
+
+For Service Jobs, select Checkover, A, B or C before dispatch. Finishing the final Job Card completes
+the classified Service Job, so A/B/C work appears automatically in servicing history and recalculates
+the maintenance recommendation. Checkover records hours but does not count as an A/B/C completion.
 
 ## Detailed screen reference
 
@@ -386,6 +534,7 @@ This section is the detailed reference for the controls people see in the app. I
 | Customer search | A customer search field and result list. | Type a customer name. Select a result to make it the current customer. |
 | Customer header | The selected customer's name and actions. | Use it to edit customer information or create a new customer where your access allows it. |
 | Sites tab | One section for each customer site. | This is the main working view: open equipment, create jobs, use site settings, transfer equipment or open Site Check details. |
+| Servicing tab | All Equipment currently assigned to the Customer, with ownership, hours, next service and maintenance status. | Filter and select machines, then confirm Add to servicing, Mark not active or Return to not configured. Sort the combined schedule column independently by **Hours remaining** or **Due date**; the active sort is bold and a second click reverses it. **Export filtered CSV** downloads the rows currently shown, in their displayed sort order, with fleet and serial numbers, make/model, last known meter and reading date, next service, due hours/date and hours remaining. Amber warnings identify missing scheduling evidence without blocking activation. Missing meters show Hours unavailable rather than counting from zero; a saved meter below completed-service evidence is flagged and the completed reading is used as the hours-remaining calculation floor. |
 | Contacts tab | Contacts and the sites they belong to. | Check phone and email details before dispatching work or preparing PO correspondence. |
 | Open Jobs tab | Jobs belonging to the customer. | Open a job to update it; the drawer now opens with refreshed job, site, and equipment data. |
 | Quotes tab | Quotes related to the customer. | Open an existing quote or create a new quote for this customer's work. |
@@ -453,11 +602,19 @@ The Details tab is the machine's core record. It can include its fleet number, s
 
 Use the Customer and Site selectors together. Equipment belongs at a site, and its customer relationship is normally determined through that site. If the machine has moved, use the transfer option from the correct customer site or update the location carefully; do not create another equipment record for the same physical machine.
 
-Road-compliance fields are for machinery that needs them. Keep registration number and WOF expiry current, because WOF / REGO uses these values to identify work that is due.
+Road-compliance fields are for machinery that needs them. Keep registration number and WOF expiry current, because WOF uses these values to identify work that is due.
 
 #### Equipment panel: Maintenance tab
 
-The Maintenance tab is for service planning. It can show the current hour meter, recorded date, power type, service programme, maintenance profile, service-plan status and next-service information.
+The Maintenance tab is for service planning. It can show the Servicing Status, current hour meter, recorded date, power type, service programme, maintenance profile, service-plan status and next-service information.
+
+Set **Servicing Status** before relying on the Servicing register:
+
+- **Not configured** — the starting state for every machine; keep it in the review queue.
+- **Active servicing** — include the machine in active, due-soon, overdue and in-progress servicing views.
+- **Not active** — retain its plans and history but exclude it from due-service tracking.
+
+Service history or existing plans never activate servicing automatically.
 
 Use it when:
 
@@ -466,7 +623,25 @@ Use it when:
 - Correcting maintenance configuration after an approved review.
 - Recording or reviewing a maintenance-history update.
 
+The historical baseline dialog keeps each service level independent. Enter the actual completion
+date and hours for A, B and C where known; saving one level does not copy another level's date or
+hours into it. The maintenance forecast still understands that a B Service satisfies A and B, and a
+C Service satisfies A, B and C.
+
 The settings work together. For example, power type and service programme decide which service-plan levels are relevant. If a completion form says maintenance setup is required, complete that setup before trying again.
+
+Standard maintenance intervals are:
+
+| Programme | A Service | B Service | C Service |
+| --- | --- | --- | --- |
+| ICE Standard | 250 hours or 6 months | 1,000 hours or 2 years | 2,000 hours or 4 years |
+| Electric Standard | 500 hours or 6 months | Not used | 3,000 hours or 3 years |
+
+The **High Usage** profile halves only the calendar timeframe. **Low Usage** doubles only the
+calendar timeframe. Hour thresholds stay the same, so whichever applicable hour or calendar limit
+is reached first makes the service due; a low-usage forecast cannot extend a service past its selected
+calendar profile. Choose **Custom** only when an approved machine-specific
+calendar interval is required.
 
 #### Equipment panel: History tab
 
@@ -498,9 +673,9 @@ The map is a read-and-investigate tool for current equipment location.
 
 If a machine does not appear where expected, check its customer, site and address in the Equipment or Customer screen. The map cannot repair missing address data itself.
 
-### WOF / REGO screen: detailed use
+### WOF screen: detailed use
 
-WOF / REGO is a work queue, not just a list of dates. It shows what is due and links the compliance record to the work needed to resolve it.
+WOF is a work queue, not just a list of dates. It shows what is due and links the compliance record to the work needed to resolve it.
 
 | Column or control | Meaning |
 | --- | --- |
@@ -516,6 +691,22 @@ WOF / REGO is a work queue, not just a list of dates. It shows what is due and l
 | Settings | Change the due-soon day threshold or copy all Due Soon and Expired WOFs as an email-ready table. |
 
 When the inspection is complete, use the WOF action to update both the inspection history and current expiry. Do not only edit a date on an unrelated job, because the WOF queue needs the compliance update to be recorded through its proper workflow.
+
+### REGO screen: detailed use
+
+REGO is a focused expiry and renewal register; it does not create a Job or WOF Inspection.
+
+| Column or control | Meaning |
+| --- | --- |
+| Equipment | Fleet/serial, make and model. |
+| REGO | Current registration number. |
+| Customer and Site | Current location from the Equipment relationship. |
+| REGO Expiry | Date used to classify Current, Due Soon, Expired or Expiry Not Recorded. |
+| Status | Current renewal condition. |
+| Record renewal / Update REGO | Opens the guarded registration-number and new-expiry form. |
+| Tabs | Focus the register by renewal condition. |
+| Search | Search Equipment, REGO, expiry, Customer or Site. |
+| Settings | Change the due-soon threshold or copy the complete action list for email. |
 
 ### Jobs screen: detailed use
 
@@ -533,10 +724,10 @@ The standard table presents the important at-a-glance information:
 | Description | What needs to be done. |
 | Contact | Site contact information, if entered. |
 | Mechanic | Primary assigned technician. |
-| Status | The operational position of the work. Some status changes can be made directly in the table. |
+| Status | The workflow-controlled operational position of the work. It is read-only in the ordinary table and Job editor. |
 | Order | Purchase order/order number. |
 | Latest update | The newest office note. |
-| Actions | Select/copy job-book information and prepare a technician email where available. |
+| Actions | Open/edit the Job, work with Job Cards or email where permitted, and use coordinator-only managed-membership actions where eligible. |
 
 Use the filter **Needs Attention** when you are working through office follow-ups. Use **No Attention Required** when you need to focus on normal work without those flags.
 
@@ -568,30 +759,28 @@ A job can have schedule options that describe how it fits into the work plan:
 
 Mark an option confirmed only when the appointment is actually confirmed. This lets the weekly Scheduling board distinguish firm bookings from possible times.
 
-#### Job book copy/paste
+#### Job Book and managed membership
 
-The Jobs table supports a controlled spreadsheet handoff.
-
-1. Filter and sort the list into the order you want.
-2. Select the job rows you need, or use the row copy control for a single row.
-3. Copy the job-book information into the external spreadsheet.
-4. To allocate returned job numbers, make sure one numeric job number is present per selected row, in the same visible order.
-5. Use the paste/allocate action and carefully check the confirmation.
-
-Do not change the sort/filter or selection between copying rows and allocating numbers, because the order is important.
+Use Job Book for the complete numbered register and Service coordination for the subset a
+coordinator actively manages. Do not paste numbers back from a spreadsheet. Add an existing numbered
+Job to Service coordination with the guarded membership action, or stop managing it later without
+removing its permanent history.
 
 #### Completing work: what the prompts change
 
-Completion is more than a label change. The app shows a confirmation because it can update related records.
+Completion is more than a label change. The final required office-processed Job Card can update
+related records through the protected completion workflow.
 
 | Job type | Completion can update |
 | --- | --- |
 | Standard equipment job | Job completion date, job hour meter, equipment's current hour meter and job status. |
-| Service job | The standard changes plus service history, maintenance schedule and next-service timing. |
+| Service job | The standard Job completion fields; its saved A/B/C classification, completion date and hours become maintenance history used by the Servicing register. |
 | WOF job | Job completion date, WOF inspection history, equipment current WOF expiry, current hour meter and job status. |
 | Site Check job | Operational job progress, which contributes to the Site Check occurrence's progress. |
 
-If the completion prompt says the meter is invalid, read the message and use the actual machine reading. If it says maintenance setup is missing, configure the power type, service programme, maintenance profile and required service levels in the completion panel, save that setup, then finish the job.
+If completion reports invalid or conflicting meter evidence, check the submitted reading, its date
+and the linked Equipment. Do not manually override Job status. Configure power type, service
+programme and maintenance profile from Equipment before relying on due-date projections.
 
 ### Scheduling screen: detailed use
 
@@ -681,6 +870,12 @@ Each line has a catalogue item (optional), description, category, quantity, unit
 
 Use **+ Add line** for another item. Use the remove action on a line only after checking it is not required. The totals area calculates subtotal, GST and total. Adjust the GST rate only when appropriate for the quote.
 
+Use **+ Add packaged service** when the quote is for a configured servicing package. Select the
+service family and level, check the applicable models, coverage, exclusions and package price, then
+select **Add package to quote**. The editor adds one Service line with quantity 1. You can adjust its
+wording or price for this customer without changing the master service family. Parts, labour hours,
+component prices and package discounts are not copied into the customer-facing quote.
+
 The Notes area is for customer-facing or internal quote notes. Keep notes clear because they can be included in output documents.
 
 #### Quote editor: output actions
@@ -710,6 +905,46 @@ The Pricing screen is the catalogue behind quote lines. It makes repeated quote 
 | Charge GST | Decides the default GST setting when the item is selected. |
 
 Changing a pricing item does not silently change already saved quote lines. Review standard price changes before saving so future quotes are correct.
+
+Use the **Category** filter to work with one group at a time. Catalogue choices in Quotes and
+Servicing pricing are grouped under the same headings, including Labour, Parts, Fluids,
+Consumables, Service, Travel and Other.
+
+### Servicing pricing screen: detailed use
+
+The Servicing pricing screen turns catalogue items into reusable service packages. The family list
+on the left lets you move between equipment groups such as `Komatsu FG18–30`, `Bendi B315–320`, or
+an electric counterbalance range. It is currently a controlled named-manager pilot, even though the
+navigation may also be visible to Service Coordinators.
+
+1. Select **New family**, enter the family name, and add every model or equipment group it covers.
+2. Add the service levels that apply to that family. Names are flexible: use A, B and C, Checkover,
+   500h and 2000h, or another service used by the business.
+3. When a larger service includes smaller services, select those levels under **Includes other
+   levels**. For example, C can inherit A and B without inheriting Checkover.
+4. Add catalogue items for the selected level and set the required quantity and service-specific
+   description. The category, unit, GST setting and current unit price come from Pricing.
+   For a part that is not listed separately, select **+ Add custom part** (or **Parts — enter
+   description** in the catalogue list), type the actual part name in Description, then enter its
+   count in Quantity and its ex-GST price for each item in Unit price. Custom-part prices belong to
+   that service level; they do not change the shared Pricing catalogue.
+5. Enter customer-facing coverage and exclusions. Do not put internal labour-hour explanations in
+   this wording.
+6. Choose the package-price method: calculated catalogue total, fixed package price, or a percentage
+   discount from the calculated total.
+7. Check the quotation-line preview, then select **Save family**.
+
+Inherited items are shown but locked in the receiving level. Edit them in the level where they were
+originally added. The screen prevents circular inheritance. Updating a Pricing catalogue price
+updates the current package calculation; it does not change a service package already copied into a
+saved customer quote. Deleting a family also leaves existing Quote snapshots unchanged.
+
+In the current deployed pilot, only one person should edit a family at a time. A pending V3 update
+will detect a stale family save and warn before discarding an edited draft; use those safeguards once
+that update is released. Keep package components under one GST treatment. The pending update rejects
+mixed taxable and non-taxable components because one customer-facing Quote line cannot represent
+both treatments safely. Fixed prices and percentage discounts must be entered explicitly and
+reviewed before saving.
 
 ### Chargeable Invoices screen: detailed use
 
@@ -771,7 +1006,7 @@ Select **Submit Job Card** when all information is complete. A confirmation page
 3. Add the equipment against the correct site.
 4. Create the job from the site or equipment record.
 5. Assign the technician and schedule it.
-6. Complete the job after the work is done.
+6. Send and process the required Job Card after the work is done.
 
 ### Breakdowns and urgent work
 
@@ -780,19 +1015,19 @@ Select **Submit Job Card** when all information is complete. A confirmation page
 3. Assign a technician and set the date or time requirement.
 4. Use **Scheduling** to see the work in the weekly plan.
 5. Track office updates and job-card information on the job.
-6. Complete the job with the correct hour-meter reading if required.
+6. Process the required Job Card with the correct dated hour-meter reading if required.
 
 ### Regular service work
 
 1. Open the equipment and check its maintenance details.
 2. Create or open the service job.
 3. Assign and schedule the work.
-4. On completion, enter the actual hour-meter reading.
-5. Follow the service completion prompts so maintenance history and plans stay accurate.
+4. Ensure the technician submits the actual dated hour-meter reading.
+5. Process every required Job Card so the classified Service Job can complete and feed maintenance history.
 
 ### A WOF is close to expiry
 
-1. Find the machine in **WOF / REGO**.
+1. Find the machine in **WOF**.
 2. Create or open the WOF job.
 3. Schedule the inspection.
 4. Record the inspection result and new expiry date.

@@ -13,6 +13,8 @@ export const SERVICE_COORDINATOR_NAVIGATION_PATHS = [
     '/customers',
     '/equipment',
     '/wof',
+    '/rego',
+    '/servicing',
     '/jobs',
     '/job-card-reviews',
     '/job-book',
@@ -38,6 +40,7 @@ export type ApplicationAccess = {
     canReviewJobCards: boolean
     canViewQuotes: boolean
     canEditQuotes: boolean
+    canManageServicePricing: boolean
     canViewEquipment: boolean
     canEditEquipment: boolean
     canMoveEquipment: boolean
@@ -86,9 +89,12 @@ function accessForMode(mode: ApplicationAccessMode, isSimulated = false, quoteCr
         canEmailAssignedTechnician: coordinator || office,
         canReviewJobCards: coordinator || office,
         canViewQuotes: coordinator || office,
-        // Quote Creator is additive: it enables quote authoring for an already
-        // admitted account, but cannot admit a user or broaden other capabilities.
+        // Quote Creator is an additive claim. It grants quote authoring only when the
+        // account also has an admitted management role; it never admits an account alone.
         canEditQuotes: mode !== 'denied' && (coordinator || quoteCreator),
+        // Service package definitions control future customer pricing and remain a
+        // Full Access administration workflow. Quote users may still consume saved packages.
+        canManageServicePricing: mode === 'full',
         canViewEquipment: coordinator || admin,
         canEditEquipment: coordinator,
         canEditEquipmentDetails: coordinator || admin,

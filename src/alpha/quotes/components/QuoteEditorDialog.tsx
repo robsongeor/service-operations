@@ -30,6 +30,8 @@ import { usePurchaseOrderRecipients } from '../../customers/usePurchaseOrderReci
 import { customerEmailCcRecipients } from '../../mechanics/staffDirectory'
 import invoiceTemplateUrl from '../../../../api/assets/chargeable-invoice-approval-template.png?url'
 import invoiceLogoUrl from '../../../../api/assets/liftrucks-invoice-logo.jpg?url'
+import type { ServiceFamily } from '../../service-pricing/types/servicePricing.types'
+import { buildQuoteServicePackage } from '../utils/quoteServicePackage'
 
 type EditableLine = QuoteLineInput & { key: string }
 
@@ -57,6 +59,11 @@ type QuoteEditorDialogProps = {
     customers: Customer[]
     equipment: Equipment[]
     pricingItems: PricingItem[]
+    servicePricingItems?: PricingItem[]
+    serviceFamilies?: ServiceFamily[]
+    serviceFamiliesLoading?: boolean
+    serviceFamiliesError?: string
+    onRetryServiceFamilies?: () => void
     staff: Mechanic[]
     staffLoading?: boolean
     staffError?: string
@@ -152,6 +159,11 @@ export default function QuoteEditorDialog({
     customers,
     equipment,
     pricingItems,
+    servicePricingItems = pricingItems,
+    serviceFamilies = [],
+    serviceFamiliesLoading = false,
+    serviceFamiliesError = '',
+    onRetryServiceFamilies,
     staff,
     staffLoading = false,
     staffError = '',
@@ -215,6 +227,10 @@ export default function QuoteEditorDialog({
     const [jobSearchState, setJobSearchState] = useState<'idle' | 'loading' | 'error'>('idle')
     const [customerSearchState, setCustomerSearchState] = useState<'idle' | 'loading' | 'error'>('idle')
     const [equipmentSearchState, setEquipmentSearchState] = useState<'idle' | 'loading' | 'error'>('idle')
+    const [servicePackageOpen, setServicePackageOpen] = useState(false)
+    const [selectedServiceFamilyId, setSelectedServiceFamilyId] = useState('')
+    const [selectedServiceLevelId, setSelectedServiceLevelId] = useState('')
+    const [servicePackageError, setServicePackageError] = useState('')
     const { recipients: poRecipients, isLoading: poRecipientsLoading, error: poRecipientsError } = usePurchaseOrderRecipients(quote ? customerId : undefined)
 
     const selectedJob = availableJobs.find((job) => job.gr_jobid === jobId)
@@ -224,6 +240,17 @@ export default function QuoteEditorDialog({
         ?? selectedJob?.gr_Equipment
     const protectedTitle = buildProtectedQuoteTitle(selectedJob, selectedEquipment)
     const name = buildQuoteTitle(protectedTitle, titleAddition)
+    const selectedServiceFamily = serviceFamilies.find((family) => family.gr_servicefamilyid === selectedServiceFamilyId)
+    const selectedServiceLevel = selectedServiceFamily?.levels.find((level) => level.gr_servicelevelid === selectedServiceLevelId)
+
+    const servicePackagePreview = useMemo(() => {
+        if (!selectedServiceFamily || !selectedServiceLevel) return null
+        try {
+            return buildQuoteServicePackage(selectedServiceFamily, selectedServiceLevel.gr_servicelevelid, servicePricingItems, lines.length)
+        } catch {
+            return null
+        }
+    }, [lines.length, selectedServiceFamily, selectedServiceLevel, servicePricingItems])
 
     const jobOptions = useMemo<SearchableSelectOption[]>(() => availableJobs.map((job) => ({
         value: job.gr_jobid,
@@ -352,6 +379,39 @@ export default function QuoteEditorDialog({
 
     const updateLine = (key: string, changes: Partial<EditableLine>) => {
         setLines((current) => current.map((line) => line.key === key ? { ...line, ...changes } : line))
+    }
+
+    const openServicePackagePicker = () => {
+        const family = serviceFamilies[0]
+        setSelectedServiceFamilyId(family?.gr_servicefamilyid ?? '')
+        setSelectedServiceLevelId(family?.levels[0]?.gr_servicelevelid ?? '')
+        setServicePackageError('')
+        setServicePackageOpen(true)
+    }
+
+    const addServicePackage = () => {
+        if (!selectedServiceFamily || !selectedServiceLevel) {
+            setServicePackageError('Select a service family and level.')
+            return
+        }
+        try {
+            const replaceBlank = lines.length === 1
+                && !lines[0].pricingItemId
+                && !lines[0].description.trim()
+                && lines[0].unitPrice === 0
+            const snapshot = buildQuoteServicePackage(
+                selectedServiceFamily,
+                selectedServiceLevel.gr_servicelevelid,
+                servicePricingItems,
+                replaceBlank ? 0 : lines.length,
+            )
+            const editable = { ...snapshot.line, key: crypto.randomUUID() }
+            setLines((current) => replaceBlank ? [editable] : [...current, editable])
+            setServicePackageError('')
+            setServicePackageOpen(false)
+        } catch (packageError) {
+            setServicePackageError(packageError instanceof Error ? packageError.message : 'The service package could not be added.')
+        }
     }
 
     const copyableLines = lines.flatMap((line, index) => isCopyableQuoteLine(line) ? [{
@@ -688,8 +748,39 @@ export default function QuoteEditorDialog({
                             <h3>Quote lines</h3>
                             <p>Catalogue prices are copied here and can be changed for this quote.</p>
                         </div>
-                        <button type="button" onClick={() => setLines((current) => [...current, newLine(current.length)])}>+ Add line</button>
+                        <div className="quote-lines-actions">
+                            <button type="button" className="quote-service-package-button" onClick={openServicePackagePicker}>+ Add packaged service</button>
+                            <button type="button" onClick={() => setLines((current) => [...current, newLine(current.length)])}>+ Add line</button>
+                        </div>
                     </div>
+
+                    {servicePackageOpen && <section className="quote-service-package-picker" aria-labelledby="quote-service-package-title">
+                        <div className="quote-service-package-heading">
+                            <div><span>Servicing pricing</span><h3 id="quote-service-package-title">Add a packaged service</h3><p>The quote receives one editable customer-facing line. Internal parts and labour remain hidden.</p></div>
+                            <button type="button" aria-label="Close packaged service picker" onClick={() => setServicePackageOpen(false)}>×</button>
+                        </div>
+                        {serviceFamiliesLoading ? <div className="quote-service-package-state">Loading service families…</div>
+                            : serviceFamiliesError ? <div className="quote-service-package-state error"><span>Service families could not be loaded.</span><small>{serviceFamiliesError}</small>{onRetryServiceFamilies && <button type="button" onClick={onRetryServiceFamilies}>Try again</button>}</div>
+                            : serviceFamilies.length === 0 ? <div className="quote-service-package-state"><strong>No service families yet</strong><span>Create and save a family in Servicing pricing first.</span></div>
+                            : <>
+                                <div className="quote-service-package-fields">
+                                    <label><span>Service family</span><select value={selectedServiceFamilyId} onChange={(event) => {
+                                        const family = serviceFamilies.find((candidate) => candidate.gr_servicefamilyid === event.target.value)
+                                        setSelectedServiceFamilyId(event.target.value)
+                                        setSelectedServiceLevelId(family?.levels[0]?.gr_servicelevelid ?? '')
+                                        setServicePackageError('')
+                                    }}>{serviceFamilies.map((family) => <option key={family.gr_servicefamilyid} value={family.gr_servicefamilyid}>{family.gr_name}</option>)}</select></label>
+                                    <label><span>Service level</span><select value={selectedServiceLevelId} onChange={(event) => { setSelectedServiceLevelId(event.target.value); setServicePackageError('') }}><option value="">Select level</option>{selectedServiceFamily?.levels.map((level) => <option key={level.gr_servicelevelid} value={level.gr_servicelevelid}>{level.gr_name}</option>)}</select></label>
+                                </div>
+                                {selectedServiceFamily && <div className="quote-service-package-models"><span>Applies to</span>{selectedServiceFamily.models.map((model) => <small key={model.gr_servicefamilymodelid}>{model.gr_name}</small>)}</div>}
+                                {selectedServiceLevel && <div className="quote-service-package-preview">
+                                    <div><span>Customer-facing line</span><strong>{servicePackagePreview?.title ?? `${selectedServiceFamily?.gr_name} — ${selectedServiceLevel.gr_name}`}</strong><p>{selectedServiceLevel.gr_customercoverage || 'No customer coverage wording entered.'}</p>{selectedServiceLevel.gr_customerexclusions && <small>Excludes: {selectedServiceLevel.gr_customerexclusions}</small>}</div>
+                                    <div className="quote-service-package-price"><span>Package price ex GST</span><strong>{servicePackagePreview ? money.format(servicePackagePreview.packagePrice) : 'Unavailable'}</strong></div>
+                                </div>}
+                                {servicePackageError && <p className="quote-service-package-error" role="alert">{servicePackageError}</p>}
+                                <div className="quote-service-package-footer"><button type="button" onClick={() => setServicePackageOpen(false)}>Cancel</button><button type="button" className="quote-primary-button" disabled={!selectedServiceLevel || !servicePackagePreview} onClick={addServicePackage}>Add package to quote</button></div>
+                            </>}
+                    </section>}
 
                     <div className="quote-lines-scroll">
                     <div className="quote-lines">
@@ -712,11 +803,12 @@ export default function QuoteEditorDialog({
                                         <span className="sr-only">Catalogue item</span>
                                         <select value={line.pricingItemId ?? ''} onChange={(event) => selectPricingItem(line.key, event.target.value)}>
                                             <option value="">Custom line</option>
-                                            {pricingItems.map((item) => (
-                                                <option key={item.gr_pricingitemid} value={item.gr_pricingitemid}>
-                                                    {item.gr_name} — {money.format(item.gr_unitprice)}/{item.gr_unitlabel}
-                                                </option>
-                                            ))}
+                                            {Object.entries(PRICING_CATEGORY_LABELS).map(([category, label]) => {
+                                                const categoryItems = pricingItems.filter((item) => item.gr_category === Number(category))
+                                                return categoryItems.length > 0 && <optgroup key={category} label={label}>
+                                                    {categoryItems.map((item) => <option key={item.gr_pricingitemid} value={item.gr_pricingitemid}>{item.gr_name} — {money.format(item.gr_unitprice)}/{item.gr_unitlabel}</option>)}
+                                                </optgroup>
+                                            })}
                                         </select>
                                     </label>
                                     <label className="quote-line-description">

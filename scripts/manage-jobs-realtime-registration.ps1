@@ -33,7 +33,7 @@ $jobFilteringAttributes = @(
 ) -join ','
 $staffFilteringAttributes = @(
     'gr_name', 'gr_phone', 'gr_email', 'gr_camnumber', 'gr_rego', 'gr_region',
-    'gr_department', 'gr_jobassignmentenabled', 'gr_customeremailccenabled',
+    'gr_department', 'gr_jobassignmentenabled', 'gr_customeremailccenabled', 'gr_surname', 'gr_greentreeemployeecode',
     'statecode', 'statuscode'
 ) -join ','
 $jobBookFilteringAttributes = @(

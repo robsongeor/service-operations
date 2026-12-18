@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMsal } from '@azure/msal-react'
 import { useActiveMsalAccount } from '../../auth/useActiveMsalAccount'
 import { acquireDataverseAccessToken } from '../../auth/dataverseAuthentication'
-import { fetchJobCardPhoto, fetchJobCardPhotoBlob, fetchJobCardReview, fetchJobCardReviews, JobCardReviewApiError, retryJobCardNotification, updateJobCardOfficeReview } from './jobCardReviewApi'
-import type { JobCardOfficeAction, JobCardReview, JobCardReviewQueueView, JobCardQueueItem, JobCardMeterApprovalInput } from './jobCardReview.types'
+import { fetchAllOpenJobCardReviews, fetchJobCardPhoto, fetchJobCardPhotoBlob, fetchJobCardReview, fetchJobCardReviews, JobCardReviewApiError, reconcileJobCardOperationalStatuses, retryJobCardNotification, updateJobCardOfficeReview } from './jobCardReviewApi'
+import type { JobCardOfficeAction, JobCardReview, JobCardReviewQueueView, JobCardQueueItem } from './jobCardReview.types'
 import { queueItemId } from './jobCardReviewQueueModel'
 import { createJobCardReviewPdf, downloadJobCardReviewPdf, jobCardPdfFilename } from './jobCardReviewPdf'
 import { fetchJobCardContact, type JobCardContact } from './jobCardOfficeContextApi'
@@ -26,6 +26,8 @@ export function useJobCardReviews(reviewId?: string, queueView: JobCardReviewQue
     const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({})
     const [error, setError] = useState('')
     const [busy, setBusy] = useState(true)
+    const [reconcilingStatuses, setReconcilingStatuses] = useState(false)
+    const [reconciliationFeedback, setReconciliationFeedback] = useState('')
     const [revision, setRevision] = useState(0)
     const [conflict, setConflict] = useState(false)
     const [pdfBusy, setPdfBusy] = useState(false)
@@ -49,9 +51,15 @@ export function useJobCardReviews(reviewId?: string, queueView: JobCardReviewQue
         let current = true
         generation.current += 1
         void accessToken().then(async (token) => {
+            if (current) setBusy(true)
             if (reviewId) {
                 const value = await fetchJobCardReview(token, reviewId)
                 if (current) { setReview(value); setConflict(false) }
+            } else if (queueView === 'open') {
+                const value = await fetchAllOpenJobCardReviews(token, (page) => {
+                    if (current) { setItems(page.items); setTruncated(Boolean(page.truncated || page.hasMore)); setNextOffset(page.nextOffset); setNextCursor(page.nextCursor) }
+                })
+                if (current) { setItems(value.items); setTruncated(Boolean(value.truncated || value.hasMore)); setNextOffset(value.nextOffset); setNextCursor(value.nextCursor) }
             } else {
                 const value = await fetchJobCardReviews(token, queueView, 0, 100, undefined, jobNumber)
                 if (current) { setItems(value.items); setTruncated(Boolean(value.truncated || value.hasMore)); setNextOffset(value.nextOffset); setNextCursor(value.nextCursor) }
@@ -81,7 +89,21 @@ export function useJobCardReviews(reviewId?: string, queueView: JobCardReviewQue
     }, [accessToken, jobId, revision])
 
     const refresh = () => { setBusy(true); setError(''); setRevision((value) => value + 1) }
-    const transition = async (action: JobCardOfficeAction | 'retryMeterSync', values: { note?: string; greentreeReference?: string; meterApproval?: JobCardMeterApprovalInput } = {}) => {
+    const reconcileStatuses = async () => {
+        if (reviewId || reconcilingStatuses) return
+        setReconcilingStatuses(true)
+        setReconciliationFeedback('')
+        try {
+            const result = await reconcileJobCardOperationalStatuses(await accessToken())
+            setReconciliationFeedback(`${result.completed} completed · ${result.movedToCompletionReview} moved to review · ${result.failed} failed${result.truncated ? ' · more remain' : ''}`)
+            refresh()
+        } catch (reason) {
+            setReconciliationFeedback(reason instanceof Error ? reason.message : 'Operational statuses could not be reconciled.')
+        } finally {
+            setReconcilingStatuses(false)
+        }
+    }
+    const transition = async (action: JobCardOfficeAction | 'retryMeterSync', values: { note?: string; greentreeReference?: string } = {}) => {
         if (JOB_CARD_READ_ONLY) { setError(JOB_CARD_READ_ONLY_MESSAGE); return }
         if (!reviewId || !review) return
         if (['resumeReview', 'recordCorrection'].includes(action) && review.officeRecoveryAvailable !== true) throw new Error('This action requires the updated Job Card backend.')
@@ -89,7 +111,11 @@ export function useJobCardReviews(reviewId?: string, queueView: JobCardReviewQue
         setBusy(true)
         setError('')
         setConflict(false)
-        try { setReview(await updateJobCardOfficeReview(await accessToken(), reviewId, { action, etag: review.etag, ...values })) }
+        try {
+            const updated = await updateJobCardOfficeReview(await accessToken(), reviewId, { action, etag: review.etag, ...values })
+            setReview(updated)
+            if (updated.operationalStatusWarning) setError(updated.operationalStatusWarning)
+        }
         catch (reason) {
             setConflict(reason instanceof JobCardReviewApiError && reason.status === 409)
             setError(reason instanceof Error ? reason.message : 'The review could not be updated.')
@@ -98,7 +124,7 @@ export function useJobCardReviews(reviewId?: string, queueView: JobCardReviewQue
         finally { setBusy(false) }
     }
     const loadMore = async () => {
-        if (reviewId || (nextOffset == null && !nextCursor) || busy) return
+        if (reviewId || queueView === 'open' || (nextOffset == null && !nextCursor) || busy) return
         const currentGeneration = generation.current
         setBusy(true); setError('')
         try {
@@ -163,5 +189,5 @@ export function useJobCardReviews(reviewId?: string, queueView: JobCardReviewQue
             return false
         } finally { photoDownload.current = null; if (mounted.current) setPhotoSaving(false) }
     }
-    return { items, truncated, canLoadMore: nextOffset != null || Boolean(nextCursor), review, photoUrls, photoLoading, error, busy, conflict, refresh, transition, loadMore, loadPhoto, loadReturns, technicianReturns, returnsError, returnsBusy, retryNotification, pdfBusy, downloadPdf, contact, photoSaving, photoProgress, photoFeedback, downloadPhotos, readOnly: JOB_CARD_READ_ONLY }
+    return { items, truncated, canLoadMore: nextOffset != null || Boolean(nextCursor), review, photoUrls, photoLoading, error, busy, conflict, refresh, transition, loadMore, loadPhoto, loadReturns, technicianReturns, returnsError, returnsBusy, retryNotification, pdfBusy, downloadPdf, contact, photoSaving, photoProgress, photoFeedback, downloadPhotos, reconcileStatuses, reconcilingStatuses, reconciliationFeedback, readOnly: JOB_CARD_READ_ONLY }
 }

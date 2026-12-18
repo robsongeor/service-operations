@@ -1,6 +1,8 @@
 export type Mechanic = {
     gr_mechanicid: string
     gr_name: string
+    gr_surname?: string | null
+    gr_greentreeemployeecode?: string | null
     gr_email: string
     gr_phone: string
     gr_camnumber?: string | null

@@ -1,0 +1,384 @@
+Job Number,Job ID,Equipment Fleet,Completed Date,Current Hours,SMR Reading,Classification,GreenTree Field,SMR Text,Eligibility,Reason
+132308,0747236c-169d-f111-b8dc-6045bde57026,CompositeDevelopment,2024-11-18,,,decimal-smr,JCJobCard,SMR 809.4 Hours,blocked,GreenTree story classification: decimal-smr.
+143530,ec6c9023-428a-f111-ab10-0022489917ff,ServiceFoods05,2026-09-15,,13375,exact-smr,JCJobCard,SMR 13375 Hours,blocked,Job is not Complete.
+143750,e26f8fdf-0c84-f111-ab0e-7c1e52627ad8,TileWarehouse08,2026-08-13,,1369,exact-smr,JCJobCard,SMR 1369 Hours,blocked,Job is not Complete.
+145230,9d613ba7-c683-f111-ab0f-0022489917ff,FirstExport,2026-08-10,,13360,exact-smr,JCJobCard,SMR 13360 Hours,blocked,Job is not Complete.
+145267,ffa352ed-c783-f111-ab0f-0022489917ff,Magnus,2026-08-14,,13545,exact-smr,JCJobCard,SMR 13545 Hours,blocked,Job is not Complete.
+145335,daa8d1e1-7985-f111-ab0f-0022489917ff,Cam65,2026-09-25,,,no-smr,,,blocked,Job is not Complete.
+145404,38443c18-0f87-f111-ab10-0022489917ff,Cardinal05,2026-08-10,,10286,exact-smr,JCJobCard,SMR 10286 Hours,blocked,Job is not Complete.
+145460,1e3e998e-fa89-f111-ab10-0022489917ff,Cam67,2026-07-29,,,no-smr,,,blocked,Job is not Complete.
+145545,c1d20965-bc8b-f111-ab10-0022489917ff,PlatinumHardware,2026-09-22,,5288,exact-smr,JCJobCard,SMR 5288 Hours,blocked,Job is not Complete.
+145585,bf59efa0-9c8c-f111-8076-70a8a55642a3,FN2018,2026-11-05,,3411,exact-smr,JCJobCard,SMR 3411 Hours,blocked,Job is not Complete.
+145723,e0029940-79aa-f111-aaac-6045bde57026,VisyHamVFL01322,2026-08-31,,3206,exact-smr,JCJobCard,SMR 3206 Hours,blocked,Job is not Complete.
+145741,4ab01b06-7aaa-f111-aaac-6045bde57026,VisyHamVFL01322,2026-08-31,,3714,exact-smr,JCJobCard,SMR 3714 Hours,blocked,Job is not Complete.
+145753,ab76b490-79aa-f111-aaac-6045bde57026,VisyHamVFL01329,2026-08-31,,5404,exact-smr,JCJobCard,SMR 5404  Hours,blocked,Job is not Complete.
+145768,ff96ca2c-4691-f111-8076-6045bde57026,Opzee 38,2026-09-02,,7707,exact-smr,JCJobCard,SMR 7707 Hours,blocked,Job is not Complete.
+145774,d87905df-9a85-f111-ab0e-6045bdc3dedb,Novii,2026-08-21,,1760,exact-smr,JCJobCard,SMR 1760 Hours,blocked,Job is not Complete.
+145824,052501f3-f794-f111-8075-6045bde57026,ITUS,2026-08-26,,,no-smr,,,blocked,Job is not Complete.
+145825,19f62d41-fc94-f111-8075-6045bde57026,FN1948,2026-10-27,,2670,exact-smr,JCJobCard,SMR 2670 Hours,blocked,Job is not Complete.
+145826,67ff672a-fc94-f111-8075-6045bde57026,FN2446,2026-08-25,,508,exact-smr,JCJobCard,SMR 508 hrs,blocked,Job is not Complete.
+145833,cd10036c-0195-f111-8075-6045bde57026,FN2461,2026-09-07,,1170,exact-smr,JCJobCard,SMR 1170 Hours,blocked,Job is not Complete.
+145837,97404c2a-3591-f111-8076-6045bde57026,FrescoShades,2026-09-07,,9536,exact-smr,JCJobCard,SMR 9536 Hours,blocked,Job is not Complete.
+145850,8abfcd1b-3895-f111-8075-6045bde57026,FN2365,2026-10-27,,3990,exact-smr,JCJobCard,SMR 3990 Hours,blocked,Job is not Complete.
+145851,ee2e9f00-3895-f111-8075-6045bde57026,FN2371,2026-09-18,,3160,exact-smr,JCJobCard,SMR 3160 Hrs,blocked,Job is not Complete.
+145852,d31eb1f6-3795-f111-8075-6045bde57026,FN2372,2026-09-18,,3285,exact-smr,JCJobCard,SMR 3285 Hrs,blocked,Job is not Complete.
+145854,302f07e2-3795-f111-8075-6045bde57026,FN2366,2026-10-07,,3735,exact-smr,JCJobCard,SMR 3735 Hours,blocked,Job is not Complete.
+145855,ab7d6cdb-3795-f111-8075-6045bde57026,FN2364,2026-09-18,,3906,exact-smr,JCJobCard,SMr 3906 Hrs,blocked,Job is not Complete.
+145856,d356bad3-3795-f111-8075-6045bde57026,FN2363,2026-09-18,,3618,exact-smr,JCJobCard,SMR 3618 Hours,blocked,Job is not Complete.
+145857,3524d6c9-3795-f111-8075-6045bde57026,FN2357,2026-09-18,,3211,exact-smr,JCJobCard,SMR 3211 Hours,blocked,Job is not Complete.
+145858,989cddc3-3795-f111-8075-6045bde57026,FN2344,2026-09-22,,4230,exact-smr,JCJobCard,SMR 4230 Hours,blocked,Job is not Complete.
+145859,6c0b86b5-3795-f111-8075-6045bde57026,FN2343,2026-09-21,,3735,exact-smr,JCJobCard,SMR 3735 Hours,blocked,Job is not Complete.
+145861,b4888fa2-3795-f111-8075-6045bde57026,FN2341,2026-09-18,,3921,exact-smr,JCJobCard,SMR 3921 Hours,blocked,Job is not Complete.
+145871,ef3d2060-bd95-f111-8075-6045bde57026,FN1954,2026-08-14,,2514,exact-smr,JCJobCard,SMR 2514 Hrs,blocked,Job is not Complete.
+145878,fbcbc909-c395-f111-8075-6045bde57026,VisyGlobalLogi#08,2026-09-30,,4750,exact-smr,JCJobCard,SMR 4750 Hours,blocked,Job is not Complete.
+145885,4b56a54f-d395-f111-8075-6045bde57026,BabyFactory,2026-08-21,,761,exact-smr,JCJobCard,SMR 761 Hours,blocked,Job is not Complete.
+145938,e3a8c57a-b996-f111-8075-6045bde57026,FN0861,,,,no-smr,,,blocked,Job is not Complete.
+145944,0504bd0b-7690-f111-8076-6045bde57026,FN2362,2026-09-07,,533,exact-smr,JCJobCard,SMR 533 Hours,blocked,Job is not Complete.
+145945,360a1dfe-7590-f111-8076-6045bde57026,FN1981,2026-09-07,,1292,exact-smr,JCJobCard,SMR 1292 Hrs,blocked,Job is not Complete.
+145946,7064eaed-7590-f111-8076-6045bde57026,FN1888,2026-09-07,,2279,exact-smr,JCJobCard,SMR 2279 Hrs,blocked,Job is not Complete.
+145947,c1683b62-8785-f111-ab0f-0022489917ff,MetalcraftPanels1,2026-09-01,,4049,exact-smr,JCJobCard,SMR 4049 Hours,blocked,Job is not Complete.
+145948,33513f4a-8785-f111-ab0f-0022489917ff,MetalcraftPanels,2026-09-01,,3137,exact-smr,JCJobCard,SMR 3137 Hours,blocked,Job is not Complete.
+145965,36e181a1-8897-f111-8075-6045bde57026,FN2123,2026-09-08,,7080,exact-smr,JCJobCard,SMR 7080 Hours,blocked,Job is not Complete.
+145966,cc436c6e-8897-f111-8075-6045bde57026,FN2067,2026-09-09,,4925,exact-smr,JCJobCard,SMR 4925 Hours,blocked,Job is not Complete.
+145970,8f17707a-f395-f111-8075-6045bde57026,ACM,2026-09-01,,1465,exact-smr,JCJobCard,SMR 1465 Hours,blocked,Job is not Complete.
+145990,342f7fff-c499-f111-b8db-6045bde57026,Superfreight03,2026-08-21,,13560,exact-smr,JCJobCard,SMR 13560 Hours,blocked,Job is not Complete.
+146003,e00e5f68-099a-f111-b8db-6045bde57026,FN1576,2026-09-25,,8508,exact-smr,JCJobCard,SMR 8508 Hours,blocked,Job is not Complete.
+146037,4cbcf6c2-849a-f111-b8db-6045bde57026,Savebarn Unicarrier,2026-09-04,,7475,exact-smr,JCJobCard,SMR 7475 Hours,blocked,Job is not Complete.
+146042,c54aa60b-bd99-f111-b8db-6045bde57026,Superfreight11,2026-08-21,,9656,exact-smr,JCJobCard,SMR 9656 Hours,blocked,Job is not Complete.
+146047,bb3380cf-de9a-f111-b8db-6045bde57026,,2026-09-14,,2537,exact-smr,JCJobCard,SMR 2537 Hours,blocked,Job is not Complete.
+146048,c321a6ad-de9a-f111-b8db-6045bde57026,,2026-09-14,,5083,exact-smr,JCJobCard,SMR 5083 Hours,blocked,Job is not Complete.
+146053,1c2d9de5-dc95-f111-8075-6045bde57026,FN2567,2026-10-12,,250,exact-smr,JCJobCard,SMR 250 Hrs,blocked,Job is not Complete.
+146054,b7352291-e691-f111-8075-6045bde57026,FN2486,2026-09-07,,2553,exact-smr,JCJobCard,SMR 2553 Hrs,blocked,Job is not Complete.
+146056,1287cf3d-509b-f111-b8db-6045bde57026,FN1577,2026-09-07,,,no-smr,,,blocked,Job is not Complete.
+146058,db8c6fec-549b-f111-b8db-6045bde57026,FN2454,2026-09-01,,4320,exact-smr,JCJobCard,SMR 4320 Hrs,blocked,Job is not Complete.
+146059,39f58fc4-549b-f111-b8db-6045bde57026,FN1920,2026-09-07,,8665,exact-smr,JCJobCard,SMR 8665 Hours,blocked,Job is not Complete.
+146060,75a8cfc2-539b-f111-b8db-6045bde57026,FN2052,2026-09-07,,4605,exact-smr,JCJobCard,SMR 4605 Hours,blocked,Job is not Complete.
+146061,76385f81-539b-f111-b8db-6045bde57026,FN2527,2026-09-07,,568,exact-smr,JCJobCard,SMR 568 Hours,blocked,Job is not Complete.
+146062,fa306176-539b-f111-b8db-6045bde57026,FN2526,2026-09-01,,541,exact-smr,JCJobCard,SMR 541 Hours,blocked,Job is not Complete.
+146063,6286ae69-539b-f111-b8db-6045bde57026,FN2339,2026-09-03,,2767,exact-smr,JCJobCard,SMR 2767 Hours,blocked,Job is not Complete.
+146066,09da28bb-5f9b-f111-b8db-6045bde57026,FN1496,2026-09-08,,3869,exact-smr,JCJobCard,SMR 3869 Hrs,blocked,Job is not Complete.
+146067,62b61bb4-5f9b-f111-b8db-6045bde57026,FN1365,2026-09-08,,3869,exact-smr,JCJobCard,SMR 3869 Hours,blocked,Job is not Complete.
+146068,8886aca9-5f9b-f111-b8db-6045bde57026,FN1285,2026-09-08,,5112,exact-smr,JCJobCard,SMR 5112 Hours,blocked,Job is not Complete.
+146083,ee3325ae-769b-f111-b8db-6045bde57026,Cam88,2026-09-01,,,no-smr,,,blocked,Job is not Complete.
+146084,f8419ad0-a09a-f111-b8db-6045bde57026,FN1635,2026-09-07,,3857,exact-smr,JCJobCard,SMR 3857 Hours,blocked,Job is not Complete.
+146085,2b73fc2c-7d9b-f111-b8db-6045bde57026,FN2553,2026-09-07,,1606,exact-smr,JCJobCard,SMR 1606 Hrs,blocked,Job is not Complete.
+146086,399828d5-7c9b-f111-b8db-6045bde57026,FN2500,2026-09-07,,5721,exact-smr,JCJobCard,SMr 5721 Hrs,blocked,Job is not Complete.
+146087,00a27db9-7c9b-f111-b8db-6045bde57026,FN2499,2026-09-07,,5678,exact-smr,JCJobCard,SMR 5678 Hrs,blocked,Job is not Complete.
+146130,3aab25ed-e49c-f111-b8dc-6045bde57026,FN2190,2026-09-04,,3030,exact-smr,JCJobCard,SMR 3030 Hrs,blocked,Job is not Complete.
+146131,0ac6b5ca-e49c-f111-b8dc-6045bde57026,FN2188,2026-08-26,,2500,exact-smr,JCJobCard,SMR 2500 hrs,blocked,Job is not Complete.
+146140,6a6cfc77-129d-f111-b8dc-6045bde57026,TatesNZ3,2026-09-04,,5176,exact-smr,JCJobCard,SMR 5176 Hours,blocked,Job is not Complete.
+146141,c82ab862-129d-f111-b8dc-6045bde57026,TatesNZ2,2026-09-29,,4243,exact-smr,JCJobCard,SMR 4243 Hours,blocked,Job is not Complete.
+146142,08a97080-0a9d-f111-b8dc-6045bde57026,TatesNZ1,2026-09-04,,5333,exact-smr,JCJobCard,SMR 5333 Hours,blocked,Job is not Complete.
+146167,9cc072b6-469f-f111-b8dc-6045bde57026,FN2254,2026-09-07,,1155,exact-smr,JCJobCard,SMR 1155 Hrs,blocked,Job is not Complete.
+146168,987ffba1-469f-f111-b8dc-6045bde57026,FN2407,2026-09-07,,1773,exact-smr,JCJobCard,SMR 1773 Hrs,blocked,Job is not Complete.
+146178,41ce2f7a-669f-f111-b8dc-6045bde57026,TileWarehouse,2026-10-19,,11073,exact-smr,JCJobCard,SMR 11073 Hours,blocked,Job is not Complete.
+146182,5e87b180-6e9f-f111-b8dc-6045bde57026,FN2387,2026-09-03,,4249,exact-smr,JCJobCard,SMR 4249 Hours,blocked,Job is not Complete.
+146185,3105eace-459f-f111-b8dc-6045bde57026,FN2017,2026-09-07,,3146,exact-smr,JCJobCard,SMR 3146 Hrs,blocked,Job is not Complete.
+146203,b59176b8-0da0-f111-b8dc-6045bde57026,PacificLam,2026-11-13,,14460,exact-smr,JCJobCard,SMR 14460 Hours,blocked,Job is not Complete.
+146208,231ed6f5-749f-f111-b8dc-6045bde57026,Monarch2,2026-09-10,,,decimal-smr,JCJobCard,SMR 10099.6 Hours,blocked,Job is not Complete.
+146209,312a1cd3-749f-f111-b8dc-6045bde57026,Monarch,2026-09-17,,13800,exact-smr,JCJobCard,SMR 13800 Hours,blocked,Job is not Complete.
+146229,334fc3ba-33a0-f111-b8dc-6045bde57026,FN2169,2026-09-21,,2283,exact-smr,JCJobCard,SMR 2283 Hours,blocked,Job is not Complete.
+146232,c4f0dcd3-7e9f-f111-b8dc-6045bde57026,FN2019,2026-09-14,,,no-smr,,,blocked,Job is not Complete.
+146242,e6ca5f8c-c7a0-f111-b8dc-6045bde57026,FN2242,2026-09-03,,2000,exact-smr,JCJobCard,SMR 2000 Hours,blocked,Job is not Complete.
+146260,537cdead-f5a0-f111-b8dc-6045bde57026,FN2330,2026-09-09,,3349,exact-smr,JCJobCard,SMR 3349 Hours,blocked,Job is not Complete.
+146266,bdf784d5-87a1-f111-b8dc-6045bde57026,FN2671,2026-08-31,,120,exact-smr,JCJobCard,SMR 120 Hrs,blocked,Job is not Complete.
+146267,195f88b9-87a1-f111-b8dc-6045bde57026,FN2740,2026-08-31,,728,exact-smr,JCJobCard,SMR 728 Hrs,blocked,Job is not Complete.
+146284,8a45b332-b996-f111-8075-6045bde57026,Cam53,2026-10-23,,,no-smr,,,blocked,Job is not Complete.
+146297,8f38607a-cca1-f111-b8dc-6045bde57026,Autosmart,2026-09-25,,4783,exact-smr,JCJobCard,SMR 4783 Hours,blocked,Job is not Complete.
+146298,2d4112ec-50a2-f111-b8db-6045bde57026,FN2576,2026-08-31,,3820,exact-smr,JCJobCard,SMR 3820 Hrs,blocked,Job is not Complete.
+146299,422a53d8-50a2-f111-b8db-6045bde57026,FN2566,2026-08-31,,2523,exact-smr,JCJobCard,SMR 2523 Hrs,blocked,Job is not Complete.
+146301,73346683-54a2-f111-b8db-6045bde57026,FN2708,2026-10-21,,1335,exact-smr,JCJobCard,SMR 1335 Hours,blocked,Job is not Complete.
+146302,a72f4a73-54a2-f111-b8db-6045bde57026,FN2707,2026-10-21,,716,exact-smr,JCJobCard,SMR 716 Hours,blocked,Job is not Complete.
+146336,16023594-25a0-f111-b8dc-6045bde57026,Masons1,2026-09-10,,139,exact-smr,JCJobCard,SMR 139 Hours,blocked,Job is not Complete.
+146346,b142a7f5-74a5-f111-b8de-6045bde57026,FN2467,,,3439,exact-smr,JCJobCard,SMR 3439 Hours,blocked,Job is not Complete.
+146347,ea705dd5-74a5-f111-b8de-6045bde57026,FN2348,,,,no-smr,,,blocked,Job is not Complete.
+146361,736a6363-83a5-f111-b8de-6045bde57026,FN2099,2026-09-18,,4620,exact-smr,JCJobCard,SMR 4620 Hrs,blocked,Job is not Complete.
+146364,20af20e9-90a5-f111-b8de-6045bde57026,FN1933,2026-10-21,,,conflicting-smr,JCJobCard,SMR 1320 Hours,blocked,Job is not Complete.
+146372,02924706-a9a5-f111-b8de-6045bde57026,FN2100,2026-09-17,,5790,exact-smr,JCJobCard,SMR 5790 Hours,blocked,Job is not Complete.
+146373,989c03f1-a8a5-f111-b8de-6045bde57026,FN2173,2026-09-18,,5790,exact-smr,JCJobCard,SMR 5790 Hours,blocked,Job is not Complete.
+146382,ce60e952-3da6-f111-b8de-6045bde57026,Opzee 46,2026-09-21,,776,exact-smr,JCJobCard,SMR 776 Hours,blocked,Job is not Complete.
+146425,5837c606-66a6-f111-b8de-6045bde57026,DIC NZ 2,2026-09-17,,,no-smr,,,blocked,Job is not Complete.
+146426,6cec12e9-65a6-f111-b8de-6045bde57026,DIC NZ 1,2026-09-17,,11730,exact-smr,JCJobCard,SMR 11730 Hours,blocked,Job is not Complete.
+146427,9518e9d8-65a6-f111-b8de-6045bde57026,DIC NZ4,2026-09-17,,13480,exact-smr,JCJobCard,SMR 13480 Hours,blocked,Job is not Complete.
+146438,61df3051-80a6-f111-b8de-6045bde57026,Opzee 47,2026-09-21,,4132,exact-smr,JCJobCard,SMR  4132 Hours,blocked,Job is not Complete.
+146447,380718ee-08a7-f111-b8de-6045bde57026,FN2670,2026-09-04,,496,exact-smr,JCJobCard,SMR 496 Hours,blocked,Job is not Complete.
+146475,a122671d-d6a7-f111-b8dd-6045bde57026,NewWorldHillcrestToy,2026-09-24,,10200,exact-smr,JCJobCard,SMR 10200 Hours,blocked,Job is not Complete.
+146477,8e34efba-27a7-f111-b8de-6045bde57026,PrecisionSheetmetals,2026-09-25,,4595,exact-smr,JCJobCard,SMR 4595 Hours,blocked,Job is not Complete.
+146499,58f00245-31aa-f111-aaac-6045bde57026,Sscaff 3,2026-09-25,,12595,exact-smr,JCJobCard,SMR 12595Hours,blocked,Job is not Complete.
+146500,062bf02b-39aa-f111-aaac-6045bde57026,Ettason 2,2026-09-22,,16600,exact-smr,JCJobCard,SMR 16600 Hours,blocked,Job is not Complete.
+146521,61a6f81e-64aa-f111-aaac-6045bde57026,FN2640,2026-09-17,,1457,exact-smr,JCJobCard,SMR 1457 Hours,blocked,Job is not Complete.
+146527,b15ea63d-fdaa-f111-aaac-6045bde57026,FN1487,2026-09-24,,3764,exact-smr,JCJobCard,SMR 3764 Hours,blocked,Job is not Complete.
+146528,856051a1-ffaa-f111-aaac-6045bde57026,FN1489,2026-09-23,,5799,exact-smr,JCJobCard,SMR 5799 Hours,blocked,Job is not Complete.
+146529,018fe9dc-ffaa-f111-aaac-6045bde57026,FN1601,2026-09-18,,4164,exact-smr,JCJobCard,SMR 4164 hours,blocked,Job is not Complete.
+146533,8f059fd5-07ab-f111-aaac-6045bde57026,Sky Metal Recyclers2,2026-09-25,,,no-smr,,,blocked,Job is not Complete.
+146534,483f8f36-75aa-f111-aaac-6045bde57026,Superfreight15,2026-09-17,,5970,exact-smr,JCJobCard,SMR 5970 Hours,blocked,Job is not Complete.
+146536,cb41615b-0cab-f111-aaac-6045bde57026,FN2259,2026-09-18,,6599,exact-smr,JCJobCard,SMR 6599 Hours,blocked,Job is not Complete.
+146537,6493e44a-0cab-f111-aaac-6045bde57026,FN1571,2026-09-18,,4416,exact-smr,JCJobCard,SMR 4416 Hours,blocked,Job is not Complete.
+146538,5f7b8e37-0cab-f111-aaac-6045bde57026,FN2088,2026-09-18,,5429,exact-smr,JCJobCard,SMR 5429 Hours,blocked,Job is not Complete.
+146555,4b5d320b-36ab-f111-aaac-6045bde57026,FN2264,2026-11-04,,6703,exact-smr,JCJobCard,SMR 6703 Hours,blocked,Job is not Complete.
+146556,3fecf6f0-35ab-f111-aaac-6045bde57026,FN2030,2026-11-04,,8257,exact-smr,JCJobCard,SMR 8257 Hours,blocked,Job is not Complete.
+146557,f07a8bb1-36ab-f111-aaac-6045bde57026,FN1486,2026-10-02,,11677,exact-smr,JCJobCard,SMR 11677 Hrs,blocked,Job is not Complete.
+146563,c76accfd-44ab-f111-aaac-6045bde57026,ABCPrint,2026-09-17,,,no-smr,,,blocked,Job is not Complete.
+146565,b55d85a3-00ab-f111-aaac-6045bde57026,DavidBateman,2026-10-05,,1155,exact-smr,JCJobCard,SMR 1155 Hours,blocked,Job is not Complete.
+146566,68a50a68-c3ab-f111-aaac-6045bde57026,FN1528,2026-09-18,,8067,exact-smr,JCJobCard,SMR 8067 Hours,blocked,Job is not Complete.
+146599,c6dc2733-f2ab-f111-aaac-6045bde57026,FN2097,2026-09-24,,5150,exact-smr,JCJobCard,SMR 5150 Hours,blocked,Job is not Complete.
+146600,0ae2ba26-f2ab-f111-aaac-6045bde57026,FN2102,2026-09-24,,4000,exact-smr,JCJobCard,SMR 4000 Hours,blocked,Job is not Complete.
+146629,d2171e6a-c5ac-f111-aaac-6045bde57026,Cam58,2026-10-07,,,no-smr,,,blocked,Job is not Complete.
+146633,c734efe6-55ad-f111-aaac-6045bde57026,Sika 3,2026-09-28,,12766,exact-smr,JCJobCard,SMR 12766 Hours,blocked,Job is not Complete.
+146634,69f90599-59ad-f111-aaac-6045bde57026,TileWarehouse05,2026-09-22,,7050,exact-smr,JCJobCard,SMR 7050 Hours,blocked,Job is not Complete.
+146635,d00f2360-59ad-f111-aaac-6045bde57026,TileWarehouse11,2026-09-22,,9684,exact-smr,JCJobCard,SMR 9684 Hours,blocked,Job is not Complete.
+146638,ec9e92da-60ad-f111-aaac-6045bde57026,Superfreight12,2026-10-29,,,no-smr,,,blocked,Job is not Complete.
+146642,15ea3f2a-40b2-f111-aaac-6045bde57026,VISYGLASS VWL000111,2026-10-13,,4221,exact-smr,JCJobCard,SMR 4221 Hours,blocked,Job is not Complete.
+146663,e1996980-b6af-f111-aaac-6045bde57026,FN1609,2026-09-18,,4426,exact-smr,JCJobCard,SMR 4426 Hours,blocked,Job is not Complete.
+146664,c6f55b69-b6af-f111-aaac-6045bde57026,FN2095,2026-10-16,,5750,exact-smr,JCJobCard,SMR 5750 Hours,blocked,Job is not Complete.
+146675,476d717d-c7af-f111-aaac-6045bde57026,FN2506,2026-10-15,,978,exact-smr,JCJobCard,SMR 978 Hrs,blocked,Job is not Complete.
+146676,fd2d8566-c7af-f111-aaac-6045bde57026,FN2504,2026-10-15,,986,exact-smr,JCJobCard,SMR 986 Hours,blocked,Job is not Complete.
+146677,938d0e0e-cdaf-f111-aaac-6045bde57026,FN2441,2026-10-02,,,no-smr,,,blocked,Job is not Complete.
+146700,80c9720c-f4af-f111-aaac-6045bde57026,FN0591,,,,no-smr,,,blocked,Job is not Complete.
+146701,893586f8-f3af-f111-aaac-6045bde57026,FN1317,2026-11-09,,1758,exact-smr,JCJobCard,SMR 1758 Hours,blocked,Job is not Complete.
+146703,992f99d2-f3af-f111-aaac-6045bde57026,FN1748,,,,no-smr,,,blocked,Job is not Complete.
+146773,e1a3954d-0db2-f111-aaac-6045bde57026,,2026-11-09,,102,exact-smr,JCJobCard,SMR 102 Hours,blocked,Job is not Complete.
+146774,c5e5ce88-47b1-f111-aaac-6045bde57026,MacRennie,2026-09-29,,1853,exact-smr,JCJobCard,SMR 1853 Hours,blocked,Job is not Complete.
+146809,1b22ec29-ebb2-f111-aaac-6045bde57026,FN1992,2026-09-25,,11364,exact-smr,JCJobCard,SMR 11364 Hours,blocked,Job is not Complete.
+146810,4df67191-ebb2-f111-aaac-6045bde57026,FN2091,2026-09-25,,9345,exact-smr,JCJobCard,SMR 9345 Hours,blocked,Job is not Complete.
+146860,0dcb14fe-00b6-f111-aaac-6045bde57026,FN2326,2026-10-05,,2141,exact-smr,JCJobCard,SMR 2141 Hours,blocked,Job is not Complete.
+146861,289cebaa-00b6-f111-aaac-6045bde57026,FN2301,2026-10-05,,2640,exact-smr,JCJobCard,SMR 2640 Hours,blocked,Job is not Complete.
+146871,a28bfb63-34b6-f111-aaac-6045bde57026,FilterMaster,2026-10-05,,1091,exact-smr,JCJobCard,SMR 1091 Hours,blocked,Job is not Complete.
+146880,4a986966-50b6-f111-aaac-6045bde57026,Honda2,2026-09-29,,1571,exact-smr,JCJobCard,SMR 1571 Hours,blocked,Job is not Complete.
+146887,074cf00d-d4b6-f111-aaac-6045bde57026,FN2084,2026-09-24,,4301,exact-smr,JCJobCard,SMR 4301 Hours,blocked,Job is not Complete.
+146891,88bf859b-e0b6-f111-aaac-6045bde57026,FN1600,,,,no-smr,,,blocked,Job is not Complete.
+146904,3dcaafd1-1cb7-f111-aaac-6045bde57026,FN2160,2026-10-08,,2083,exact-smr,JCJobCard,SMR 2083 Hours,blocked,Job is not Complete.
+146940,dc73e843-63b8-f111-aaac-6045bde57026,,2026-10-05,,2816,exact-smr,JCJobCard,SMR 2816 Hours,blocked,Job is not Complete.
+146947,44ede8a5-a3ba-f111-aaae-6045bde57026,FN2257,2026-10-20,,824,exact-smr,JCJobCard,SMR 824 Hours,blocked,Job is not Complete.
+146989,9b56d669-5bb6-f111-aaac-6045bde57026,IMG,2026-10-13,,3176,exact-smr,JCJobCard,SMR 3176 Hours,blocked,Job is not Complete.
+147005,1d013d63-85bb-f111-aaae-6045bde57026,Inchcape,2026-10-20,,173,exact-smr,JCJobCard,SMR 173 Hours,blocked,Job is not Complete.
+147043,d5731b89-96b8-f111-aaac-6045bde57026,MatthewsPackaging6,2026-10-13,,578,exact-smr,JCJobCard,SMR 578 Hours,blocked,Job is not Complete.
+147044,f9e26772-96b8-f111-aaac-6045bde57026,MatthewsPackaging7,2026-10-13,,219,exact-smr,JCJobCard,SMR 219 Hours,blocked,Job is not Complete.
+147045,25c51d64-96b8-f111-aaac-6045bde57026,MatthewsPackaging4,2026-10-13,,727,exact-smr,JCJobCard,SMR 727 Hours,blocked,Job is not Complete.
+147048,4f30c0c4-0bbd-f111-aaae-6045bde57026,FN2466,2026-10-06,,303,exact-smr,JCJobCard,SMR 303 Hours,blocked,Job is not Complete.
+147049,35f5de78-0bbd-f111-aaae-6045bde57026,FN2493,2026-10-06,,198,exact-smr,JCJobCard,SMR 198 Hours,blocked,Job is not Complete.
+147054,eabbbc38-1abd-f111-aaae-6045bde57026,FN2103,2026-11-04,,6050,exact-smr,JCJobCard,SMR 6050 Hours,blocked,Job is not Complete.
+147055,3072ab2b-1abd-f111-aaae-6045bde57026,FN2098,2026-10-16,,4300,exact-smr,JCJobCard,SMR 4300 Hours,blocked,Job is not Complete.
+147064,f1b2ca8f-a0b8-f111-aaac-6045bde57026,FN1668,2026-11-09,,6419,exact-smr,JCJobCard,SMR 6419 hours,blocked,Job is not Complete.
+147069,422fa072-dfba-f111-aaae-6045bde57026,FN1911,2026-10-07,,2315,exact-smr,JCJobCard,SMR 2315 Hours,blocked,Job is not Complete.
+147072,44bd123b-d6bd-f111-aaad-6045bde57026,UE1926,2026-10-14,,,no-smr,,,blocked,Job is not Complete.
+147080,fdc1feca-e9bd-f111-aaad-6045bde57026,ChantProductions,2026-10-09,,,no-smr,,,blocked,GreenTree story classification: no-smr.
+147082,10018885-afbe-f111-aaaf-0022489918aa,VisyboardVFL00977,,,,no-smr,,,blocked,Job is not Complete.
+147086,611e8c12-21c0-f111-aaad-6045bde73762,FN2311,2026-10-29,,461,exact-smr,JCJobCard,SMR 461 Hours,blocked,Job is not Complete.
+147088,ad565b2e-94b8-f111-aaac-6045bde57026,FN2564,2026-10-14,,215,exact-smr,JCJobCard,SMR 215 Hours,blocked,Job is not Complete.
+147145,35ef140a-3fc0-f111-aaad-6045bde73762,SweetRedGourmet2,2026-10-23,,9689,exact-smr,JCJobCard,SMR 9689 Hours,blocked,Job is not Complete.
+147148,69aa1ec2-3cc0-f111-aaad-6045bde73762,Superfreight12,2026-10-30,,10210,exact-smr,JCJobCard,SMR 10210 Hours,blocked,Job is not Complete.
+147149,a80c0041-3cc0-f111-aaad-6045bde73762,Superfreight13,2026-10-30,,9440,exact-smr,JCJobCard,SMR 9440  Hours,blocked,Job is not Complete.
+147181,0ece1467-3dc0-f111-aaad-6045bde73762,MGE,2026-10-13,,422,exact-smr,JCJobCard,SMR 422 Hours,blocked,Job is not Complete.
+147216,013a18a3-95c2-f111-aaad-6045bde73762,FN1873,2026-11-13,,,no-smr,,,blocked,Job is not Complete.
+147233,ca6f8070-65c3-f111-aaad-6045bde73762,,2026-10-29,,3940,exact-smr,JCJobCard,SMR 3940 Hours,blocked,Job is not Complete.
+147235,8c8acc8f-72c3-f111-aaad-6045bde73762,FN2187,2026-11-30,,2560,exact-smr,JCJobCard,SMR 2560 Hours,blocked,Job is not Complete.
+147240,709c8081-cfc3-f111-aaad-6045bde73762,ServiceFoods44,2026-10-13,,,no-smr,,,blocked,Job is not Complete.
+147241,79db5c73-cfc3-f111-aaad-6045bde73762,ServiceFoods38,2026-10-13,,11239,exact-smr,JCJobCard,SMR 11239  Hours,blocked,Job is not Complete.
+147242,ca940e42-cfc3-f111-aaad-6045bde73762,ServiceFoods22,,,974,exact-smr,JCJobCard,SMR 974  Hours,blocked,Job is not Complete.
+147243,d98f182e-cfc3-f111-aaad-6045bde73762,ServiceFoods18,2026-10-13,,4196,exact-smr,JCJobCard,SMR 4196 Hours,blocked,Job is not Complete.
+147244,5feba01a-cfc3-f111-aaad-6045bde73762,ServiceFoods06,2026-10-13,,12069,exact-smr,JCJobCard,SMR 12069Hours,blocked,Job is not Complete.
+147245,69cab109-cfc3-f111-aaad-6045bde73762,ServiceFoods05,2026-10-13,,13796,exact-smr,JCJobCard,SMR 13796 Hours,blocked,Job is not Complete.
+147246,341f6cf9-cec3-f111-aaad-6045bde73762,ServiceFoods04,2026-10-13,,14117,exact-smr,JCJobCard,SMR 14117 Hours,blocked,Job is not Complete.
+147247,933e11eb-cec3-f111-aaad-6045bde73762,ServiceFoods03,2026-10-13,,14854,exact-smr,JCJobCard,SMR 14854 Hours,blocked,Job is not Complete.
+147251,2ae97690-8cc2-f111-aaad-6045bde73762,FN2448,2026-10-30,,198,exact-smr,JCJobCard,SMR 198 Hours,blocked,Job is not Complete.
+147284,32e9ca88-e7c5-f111-aaad-6045bde73762,Visy Recycle VR11,,,3150,exact-smr,JCJobCard,SMR 3150  Hours,blocked,Job is not Complete.
+147287,e3d217c3-f9c5-f111-aaad-6045bde73762,Cardinal13,2026-10-14,,7813,exact-smr,JCJobCard,SMR 7813 Hours,blocked,Job is not Complete.
+147293,6058d210-73c6-f111-aaad-6045bde73762,FN2181,2026-11-10,,3945,exact-smr,JCJobCard,SMR 3945 Hrs,blocked,Job is not Complete.
+147309,026ecfc1-b2c6-f111-aaad-6045bde73762,AirLiq1,2026-10-28,,,no-smr,,,blocked,Job is not Complete.
+147310,aebaf7b4-56c3-f111-aaad-6045bde73762,FN2001,2026-11-20,,3580,exact-smr,JCJobCard,SMR 3580 Hours,blocked,Job is not Complete.
+147311,12b30a86-56c3-f111-aaad-6045bde73762,FN2000,2026-11-20,,3454,exact-smr,JCJobCard,SMR 3454 Hours,blocked,Job is not Complete.
+147312,b0c7d7df-55c3-f111-aaad-6045bde73762,FN2305,2026-11-20,,1780,exact-smr,JCJobCard,SMR 1780 Hours,blocked,Job is not Complete.
+147333,625b3325-64c7-f111-aaad-6045bde73762,FN2051,2026-10-30,,6278,exact-smr,JCJobCard,SMR 6278 Hours,blocked,Job is not Complete.
+147353,17ee304b-11c8-f111-aaad-6045bde73762,FN2175,2026-10-30,,5719,exact-smr,JCJobCard,SMR 5719 Hours,blocked,Job is not Complete.
+147392,03e7b51c-f1c8-f111-a05a-6045bde73762,FN1848,2026-10-21,,9360,exact-smr,JCJobCard,SMR 9360 Hours,blocked,Job is not Complete.
+147403,d50e2d5f-a6c2-f111-aaad-6045bde73762,FN1305,2026-11-16,,,no-smr,,,blocked,Job is not Complete.
+147423,02d8ae91-51ab-f111-aaac-6045bde57026,FN1876,2026-11-12,,1116,exact-smr,JCJobCard,SMR 1116 Hours,blocked,Job is not Complete.
+147440,d4c4ca36-5ecb-f111-a05a-6045bde73762,Flo&Frankie3,2026-10-22,,607,exact-smr,JCJobCard,SMR 607 Hours,blocked,Job is not Complete.
+147441,c1730524-5ecb-f111-a05a-6045bde73762,Flo&Frankie1,2026-10-22,,273,exact-smr,JCJobCard,SMR 273 Hours,blocked,Job is not Complete.
+147442,343832cd-66cb-f111-a05a-6045bde73762,FN2284,2026-10-30,,1932,exact-smr,JCJobCard,SMR 1932 Hours,blocked,Job is not Complete.
+147443,67afbdb8-66cb-f111-a05a-6045bde73762,FN1968,2026-10-30,,4587,exact-smr,JCJobCard,SMR 4587 Hours,blocked,Job is not Complete.
+147444,bcde728b-efa4-f111-b8de-6045bde57026,FN2285,2026-10-30,,2350,exact-smr,JCJobCard,SMR 2350 Hours,blocked,Job is not Complete.
+147479,d2a668ce-24e3-434f-8f38-cb9db66b9807,VISYGLASS VWL000111,2026-11-06,,4527,exact-smr,JCJobCard,SMR 4527 Hours,blocked,Job is not Complete.
+147482,9f9955d2-4cab-4cb6-90ce-eb87c3cf609c,FN1747,2026-11-10,,4292,exact-smr,JCJobCard,SMR 4292 Hrs,blocked,Job is not Complete.
+147484,676e8180-10c2-4c30-a023-25e934700d81,FN1405,2026-12-01,,2395,exact-smr,JCJobCard,SMR 2395 Hours,blocked,Job is not Complete.
+147492,b42e29fe-3a7d-49e5-90c4-5a2e927bd4a5,FN2554,2026-11-24,,,no-smr,,,blocked,Job is not Complete.
+147495,fc70db59-a7d6-4106-a790-6442db20f6a1,VisyRecycleBobcat,2026-11-04,,365,exact-smr,JCJobCard,SMR 365 Hours,blocked,Job is not Complete.
+147497,3ecb3b76-1993-4a02-913c-b6202f325aa6,Cam79,,,,no-smr,,,blocked,Job is not Complete.
+147501,355006fd-c184-4bbc-b7da-7fbcc5d9d5cf,FN2185,2026-10-29,,770,exact-smr,JCJobCard,SMR 770 Hours,blocked,Job is not Complete.
+147503,6555c0c8-7a15-42be-96fe-5dee1c7a4123,FN2359,2026-10-29,,8250,exact-smr,JCJobCard,SMR 8250 Hours,blocked,Job is not Complete.
+147517,3f8de529-0cbf-40fc-a06a-402f33629095,FN1841,2026-11-19,,7782,exact-smr,JCJobCard,SMR 7782 Hours,blocked,Job is not Complete.
+147518,fefbda2c-8903-4fd5-bdd2-c13fb0fc5f23,FN1842,2026-11-19,,7550,exact-smr,JCJobCard,SMR 7550 Hours,blocked,Job is not Complete.
+147524,0f9f0b01-82cd-4292-b98e-43e48856d886,FN1771,2026-10-28,,4603,exact-smr,JCJobCard,SMR 4603 Hours,blocked,Job is not Complete.
+147533,8dbaacb0-1dcd-f111-a05a-6045bde73762,Sawmill2,2026-10-30,,408,exact-smr,JCJobCard,SMR 408 Hours,blocked,Job is not Complete.
+147534,7f511191-1dcd-f111-a05a-6045bde73762,Sawmill3,2026-10-30,,1474,exact-smr,JCJobCard,SMR 1474 Hours,blocked,Job is not Complete.
+147544,938d8888-f7ef-4806-a6ef-add712e704ce,FN1769,2026-10-28,,5788,exact-smr,JCJobCard,SMR 5788 Hours,blocked,Job is not Complete.
+147549,4c9261a5-6bce-f111-a059-6045bde73762,FN1936,2026-11-02,,4912,exact-smr,JCJobCard,SMR 4912 Hrs,blocked,Job is not Complete.
+147550,48ab8a8a-6bce-f111-a059-6045bde73762,FN1372,2026-11-02,,2540,exact-smr,JCJobCard,SMR 2540 Hrs,blocked,Job is not Complete.
+147555,54604bcd-834e-475b-af9f-f6dc2d901c77,FN2456,2026-10-28,,,decimal-smr,JCJobCard,SMR 813.6 Hours,blocked,Job is not Complete.
+147584,30699a8b-90ce-f111-a059-6045bde73762,FN1108,2026-10-29,,,no-smr,,,blocked,Job is not Complete.
+147585,873bc97b-90ce-f111-a059-6045bde73762,FN1591,2026-10-29,,,no-smr,,,blocked,Job is not Complete.
+147590,c149f80d-9ed1-f111-a059-6045bde73762,FN1663,2026-11-12,,2382,exact-smr,JCJobCard,SMR 2382 Hours,blocked,Job is not Complete.
+147606,2a6f1a9a-f5cc-f111-a05a-6045bde73762,FN0811,2026-10-29,,2096,exact-smr,JCJobCard,SMR 2096 Hours,blocked,Job is not Complete.
+147607,b2fde95a-f5cc-f111-a05a-6045bde73762,FN0713,2026-11-06,,18805,exact-smr,JCJobCard,SMR 18805 Hours,blocked,Job is not Complete.
+147620,415d558f-6fed-4576-8911-fa75272f0d89,FN2267,2026-11-30,,6389,exact-smr,JCJobCard,SMR 6389 Hours,blocked,Job is not Complete.
+147624,f9930ce2-da5f-416d-8c39-5a263116b1da,LaminexEZK,2026-11-06,,3939,exact-smr,JCJobCard,SMR 3939 Hours,blocked,Job is not Complete.
+147628,50501bdd-75d2-f111-a059-6045bde73762,Opzee 22 #215,2026-11-20,,9564,exact-smr,JCJobCard,SMR 9564 Hours,blocked,Job is not Complete.
+147629,a2a9b279-75d2-f111-a059-6045bde73762,Opzee 33,2026-11-18,,5247,exact-smr,JCJobCard,SMR 5247 Hours,blocked,Job is not Complete.
+147631,a0a01036-71d1-f111-a059-6045bde73762,Superfreight14,2026-11-12,,3897,exact-smr,JCJobCard,SMR  3897 Hours,blocked,Job is not Complete.
+147637,b64cead6-ef5f-4f0a-a49c-e4a031cfef2c,FN2212,2026-11-04,,6100,exact-smr,JCJobCard,SMR 6100 Hours,blocked,Job is not Complete.
+147638,44e1cba5-5e4a-4c3a-893c-b16c0f5088e2,Vitaco CrownSC,2026-11-09,,2518,exact-smr,JCJobCard,SMR 2518 Hours,blocked,Job is not Complete.
+147639,be156c20-2db5-455d-94cd-23eac8da1c81,VitacoCrown2,2026-11-09,,3269,exact-smr,JCJobCard,SMR 3269 Hours,blocked,Job is not Complete.
+147641,833f6f34-3593-4d6f-a90b-7fce17cc6ace,VitacoCrown3,2026-11-09,,3301,exact-smr,JCJobCard,SMR 3301 Hours,blocked,Job is not Complete.
+147667,2c3bbcc8-d5f6-4b66-98d8-f2fc7775f415,SDAluminium#5,,,,no-smr,,,blocked,Job is not Complete.
+147668,2b7895e8-9177-4f6a-afc6-e731fa944314,FN2241,2026-11-06,,5770,exact-smr,JCJobCard,SMR 5770  Hours,blocked,Job is not Complete.
+147669,64a30f49-c41c-45a4-997a-99b0f1a6e09f,FN2325,2026-11-04,,3500,exact-smr,JCJobCard,SMR 3500 Hours,blocked,Job is not Complete.
+147670,b42c6fce-04e1-4297-b2a5-924f0f948a95,FN2450,2026-11-10,,,decimal-smr,JCJobCard,SMR 53.7 Hours,blocked,Job is not Complete.
+147686,48a19918-3ad6-f111-a05b-6045bde73762,FN2785,2026-11-04,,98,exact-smr,JCJobCard,SMR 98 Hours,blocked,Job is not Complete.
+147691,ad86cc3f-47d6-f111-a05b-6045bde73762,West-Trak2,2026-11-13,,9212,exact-smr,JCJobCard,SMR 9212 Hours,blocked,Job is not Complete.
+147692,e920717c-46d6-f111-a05b-6045bde73762,West-Trak4,2026-11-13,,13628,exact-smr,JCJobCard,SMR 13628 Hours,blocked,Job is not Complete.
+147701,59ab4e32-8ddf-4458-97f2-3d3fc1edeeb3,Cam69,2026-11-13,,,no-smr,,,blocked,Job is not Complete.
+147708,ecfb76ab-68d6-f111-a05b-6045bde73762,FN2192,2026-11-06,,5000,exact-smr,JCJobCard,SMR 5000 Hours,blocked,Job is not Complete.
+147709,8af19877-b749-4a32-be15-29ceb1b8bcfa,FN2210,,,3000,exact-smr,JCJobCard,SMR 3000 Hours,blocked,Job is not Complete.
+147710,1c67093c-d9fa-49e9-9b56-bda16c864d73,FN2241,2026-11-06,,6220,exact-smr,JCJobCard,SMR 6220 Hours,blocked,Job is not Complete.
+147732,876f6787-20d7-f111-a05b-6045bde73762,FN2430,2026-11-09,,2959,exact-smr,JCJobCard,SMR 2959 Hours,blocked,Job is not Complete.
+147733,d252178a-16d7-f111-a05b-6045bde73762,FN1718,2026-11-09,,3645,exact-smr,JCJobCard,SMR 3645 hours,blocked,Job is not Complete.
+147741,6810e3f2-b9d7-f111-a05b-6045bde73762,FN1736,2026-11-09,,2426,exact-smr,JCJobCard,SMR 2426 Hours,blocked,Job is not Complete.
+147742,05953db0-b9d7-f111-a05b-6045bde73762,FN1231,,,,no-smr,,,blocked,Job is not Complete.
+147746,acc58198-bd08-44f6-9abf-30824fb82929,FN1827,,,,no-smr,,,blocked,Job is not Complete.
+147747,4c923718-fb28-484e-8807-e9da72fc3290,FN1828,,,,no-smr,,,blocked,Job is not Complete.
+147755,b7b1586b-654e-45d9-87da-3019c92d1bcf,CardinalManitou,,,,no-smr,,,blocked,Job is not Complete.
+147756,9dc7a88f-3793-49f2-846b-9cf9677e79ca,CardinalHubtex,2026-12-01,,4665,exact-smr,JCJobCard,SMR 4665 Hours,blocked,Job is not Complete.
+147758,f129dacd-b7d7-f111-a05b-6045bde73762,Jadcup4,2026-11-13,,11,exact-smr,JCJobCard,SMR 11 Hours,blocked,Job is not Complete.
+147774,62f384b4-02d8-f111-a05b-6045bde73762,FN2464,,,,no-smr,,,blocked,Job is not Complete.
+147776,ef288ed4-02d8-f111-a05b-6045bde73762,FN1579,,,,no-smr,,,blocked,Job is not Complete.
+147778,463a671a-d4d3-f111-a05a-6045bde73762,FN2433,2026-11-17,,540,exact-smr,JCJobCard,SMR 540 Hours,blocked,Job is not Complete.
+147779,4171d72b-d4d3-f111-a05a-6045bde73762,FN2434,2026-11-17,,673,exact-smr,JCJobCard,SMR 673 Hours,blocked,Job is not Complete.
+147780,d0798748-d4d3-f111-a05a-6045bde73762,FN2615,2026-11-17,,461,exact-smr,JCJobCard,SMR 461 Hours,blocked,Job is not Complete.
+147781,f3f76258-d4d3-f111-a05a-6045bde73762,FN2638,2026-11-17,,40,exact-smr,JCJobCard,SMR 40 Hours,blocked,Job is not Complete.
+147782,7df21466-d4d3-f111-a05a-6045bde73762,FN2639,2026-11-17,,132,exact-smr,JCJobCard,SMR 132 Hours,blocked,Job is not Complete.
+147783,cd843d74-d4d3-f111-a05a-6045bde73762,FN2686,2026-11-17,,1574,exact-smr,JCJobCard,SMR 1574 Hours,blocked,Job is not Complete.
+147784,b07abf54-d5d3-f111-a05a-6045bde73762,FN2687,2026-11-17,,1905,exact-smr,JCJobCard,SMR 1905 Hours,blocked,Job is not Complete.
+147785,64659874-d5d3-f111-a05a-6045bde73762,FN2688,2026-11-17,,1398,exact-smr,JCJobCard,SMR 1398 Hours,blocked,Job is not Complete.
+147786,e1ee0784-d5d3-f111-a05a-6045bde73762,FN2689,2026-11-17,,1233,exact-smr,JCJobCard,SMR 1233 Hours,blocked,Job is not Complete.
+147787,4b7ab799-d5d3-f111-a05a-6045bde73762,FN2690,2026-11-17,,1938,exact-smr,JCJobCard,SMR 1938 Hours,blocked,Job is not Complete.
+147788,3a1ed983-d6d3-f111-a05a-6045bde73762,FN2691,2026-11-17,,1991,exact-smr,JCJobCard,SMR 1991 Hours,blocked,Job is not Complete.
+147793,dc6dbcc5-cad7-f111-a05b-6045bde73762,LifestyleFlooring,2026-11-13,,1486,exact-smr,JCJobCard,SMR 1486 Hours,blocked,Job is not Complete.
+147797,32dc947e-d8d7-f111-a05b-6045bde73762,,2026-11-10,,23336,exact-smr,JCJobCard,SMR 23336 Hours,blocked,Job is not Complete.
+147798,a0642456-05d9-4d81-a564-1c28c88bb312,FN2663,2026-11-17,,751,exact-smr,JCJobCard,SMR 751 Hours,blocked,Job is not Complete.
+147800,21abdb31-7dc8-4dca-bc22-e7a781a67241,FN2666,2026-11-17,,706,exact-smr,JCJobCard,SMR 706 Hours,blocked,Job is not Complete.
+147802,c350ce8b-d127-47c4-8a1a-b95ae29e4190,FN2772,2026-11-17,,137,exact-smr,JCJobCard,SMR 137 Hours,blocked,Job is not Complete.
+147806,8a7eabc0-f6d7-f111-a05b-6045bde73762,TileDepot3,2026-11-13,,14360,exact-smr,JCJobCard,SMR 14360 Hours,blocked,Job is not Complete.
+147833,9532033b-5abb-48c1-9ad3-44f8df97ffdc,FN1653,2026-11-09,,1932,exact-smr,JCJobCard,SMR 1932 Hours,blocked,Job is not Complete.
+147864,a4b2c712-67d9-f111-84e7-6045bde73762,,2026-11-17,,339,exact-smr,JCJobCard,SMR 339 Hours,blocked,Job is not Complete.
+147868,1d3a2558-6bb1-4e77-9587-8a4db91b32c7,VFL01299 - VisyGlobalLogi#06,,,,no-smr,,,blocked,Job is not Complete.
+147869,27d29267-3cfd-4edd-bad9-a44b9ba9ae2c,FN2074,2026-11-16,,1,exact-smr,JCJobCard,SMR 1 Hours,blocked,Job is not Complete.
+147904,8fed3b70-e519-44c5-a4fd-bf20d005c439,FN2740,2026-11-16,,1404,exact-smr,JCJobCard,SMR 1404 Hours,blocked,Job is not Complete.
+147905,e5e5cf83-03c3-4175-9a86-1a770a8ef03c,FN2696,2026-11-16,,614,exact-smr,JCJobCard,SMR 614 Hours,blocked,Job is not Complete.
+147906,c2e0d12d-9d55-4068-aacb-96a825a09145,FN2697,2026-11-16,,529,exact-smr,JCJobCard,SMR 529 Hours,blocked,Job is not Complete.
+147907,e1723171-43f2-4d70-82ca-fe3c74e6d476,FN2730,2026-11-16,,233,exact-smr,JCJobCard,SMR 233 Hours,blocked,Job is not Complete.
+147917,71a5a0ed-a58e-4554-8678-2de7725f8f4f,Ettason 3,2026-11-19,,,no-smr,,,blocked,GreenTree story classification: no-smr.
+147933,d256c87d-92fb-4981-a87d-549ccb1795d8,FN1670,2026-11-19,,1077,exact-smr,JCJobCard,SMR 1077 Hours,blocked,Job is not Complete.
+147944,6fc7841d-269b-4df8-82f0-873fe09c0d05,FN1977,2026-11-18,,,no-smr,,,blocked,Job is not Complete.
+147947,1e3e88ff-00de-f111-84e8-6045bde73762,FN1977,2026-11-20,,,no-smr,,,blocked,Job is not Complete.
+147948,612d2e39-01de-f111-84e8-6045bde73762,FN2158,2026-11-20,,2124,exact-smr,JCJobCard,SMR 2124 Hours,blocked,Job is not Complete.
+147949,f46d1850-01de-f111-84e8-6045bde73762,FN2627,2026-11-20,,1248,exact-smr,JCJobCard,SMR 1248 Hours,blocked,Job is not Complete.
+147950,96cd7e9a-01de-f111-84e8-6045bde73762,FN2628,2026-11-20,,1214,exact-smr,JCJobCard,SMR 1214 Hours,blocked,Job is not Complete.
+147951,d3f651cf-01de-f111-84e8-6045bde73762,FN2635,2026-11-20,,1543,exact-smr,JCJobCard,SMR 1543 Hours,blocked,Job is not Complete.
+147952,a9d8cddd-01de-f111-84e8-6045bde73762,FN2661,2026-11-20,,549,exact-smr,JCJobCard,SMR 549 Hours,blocked,Job is not Complete.
+147960,59fa53b9-b7d7-f111-a05b-6045bde73762,Jadcup3,,,,no-smr,,,blocked,Job is not Complete.
+147966,6b723969-1818-4fd0-a33f-1c8f4a213b65,FN2219,2026-11-16,,2297,exact-smr,JCJobCard,SMR 2297 Hours,blocked,Job is not Complete.
+147971,e3ec0719-ccdb-4a7c-8b77-736a48c082c3,FN2218,2026-11-16,,835,exact-smr,JCJobCard,SMR 835 Hours,blocked,Job is not Complete.
+147990,163bccb7-67ee-41c8-9fa7-3866ec910458,VISYGLASS VWL000111,,,2684,exact-smr,JCJobCard,SMR 2684 Hours,blocked,Job is not Complete.
+148040,00fe295e-c047-453b-9ab1-91cef4b6a3ef,FN2287,2026-11-16,,2544,exact-smr,JCJobCard,SMR 2544 Hours,blocked,Job is not Complete.
+148041,639933e4-c551-4dfa-8807-4f023d7d43ba,FN2128,2026-11-16,,2560,exact-smr,JCJobCard,SMR 2560 Hours,blocked,Job is not Complete.
+148043,705adbfc-7300-4b58-ade5-f461fc171dd6,FN2188,2026-11-16,,2720,exact-smr,JCJobCard,SMR 2720 Hours,blocked,Job is not Complete.
+148044,0245977e-1466-4a71-afd6-067e0c42d47b,FN2186,2026-11-16,,1750,exact-smr,JCJobCard,SMR 1750 Hours,blocked,Job is not Complete.
+148053,e43faeee-0daa-4d27-9131-d0f5fcb67015,FN1305,2026-11-20,,6500,exact-smr,JCJobCard,SMR 6500 Hours,blocked,Job is not Complete.
+148061,7f9c0fdf-6d2e-4ac8-8b72-07735828b1e7,FN2784,2026-11-19,,370,exact-smr,JCJobCard,SMR 370 Hours,blocked,Job is not Complete.
+148067,8b443f35-0a07-4f00-b4b7-93ddc998657f,CustomisedDist,2026-11-19,,78,exact-smr,JCJobCard,SMR 78 Hours,blocked,Job is not Complete.
+148081,1ef1e639-b255-4020-8f3d-9de49d722469,FN2316,,,,no-smr,,,blocked,Job is not Complete.
+148089,200a868f-c94a-4bec-a36e-196095e0191c,Cam68,,,108000,exact-smr,JCJobCard,SMR 108000 ,blocked,Job is not Complete.
+148093,f4ad9365-49ab-4aa9-9e1d-d9243fd1c6c7,FN2238,,,1853,exact-smr,JCJobCard,SMR 1853 Hours,blocked,Job is not Complete.
+148094,ed093714-ff4c-45d9-96f7-0a831613411c,FN2379,2026-11-19,,2277,exact-smr,JCJobCard,SMR 2277 Hours,blocked,Job is not Complete.
+148101,891e2b1d-3ea3-4229-abe3-6aab6c140401,Envirowaste#7,,,,no-smr,,,blocked,Job is not Complete.
+148106,b75269f5-66eb-4da2-abfd-e8d0d69a0779,FN2118,2026-12-01,,5497,exact-smr,JCJobCard,SMR 5497 Hours,blocked,Job is not Complete.
+148107,91bfb264-d46d-4565-bc65-3835f24fa605,FN2117,2026-12-01,,3532,exact-smr,JCJobCard,SMR 3532 Hours,blocked,Job is not Complete.
+148108,c12d1c43-8c59-4ecc-abb6-d553c1ccdcc5,Clokeclothing,2026-11-25,,443,exact-smr,JCJobCard,SMR 443 Hours,blocked,Job is not Complete.
+148110,bb306a5b-1d76-4e97-b569-321cf2002822,ChatfieldMarine,,,,no-smr,,,blocked,Job is not Complete.
+148112,66abf00d-f5c1-467d-a639-9445a6485b3b,TheServiceCo2,2026-11-24,,503,exact-smr,JCJobCard,SMR 503 Hours,blocked,Job is not Complete.
+148113,2d0f07a5-17d0-44fa-8571-6e5ac2d9e9d5,TheServiceCo1,2026-11-24,,867,exact-smr,JCJobCard,SMR 867 Hours,blocked,Job is not Complete.
+148122,bbbf49d8-4e77-4d7a-925d-9e70a8ede7d2,FN2694,2026-11-19,,768,exact-smr,JCJobCard,SMR 768 Hours,blocked,Job is not Complete.
+148123,e4b2f033-a603-4c53-8a25-dbe3aecca17b,FN2725,2026-11-19,,871,exact-smr,JCJobCard,SMR 871 Hours,blocked,Job is not Complete.
+148124,0c7f1570-4419-4f37-901d-131805c1a7f7,FN2668,2026-11-19,,643,exact-smr,JCJobCard,SMR 643 Hours,blocked,Job is not Complete.
+148127,fe217a7a-5e1c-4194-bb06-d1f571cc0f49,FN2244,2026-11-23,,8800,exact-smr,JCJobCard,SMR 8800 Hours,blocked,Job is not Complete.
+148137,447f6afd-831a-4884-b072-03f7bff67c84,FN2692,2026-11-19,,504,exact-smr,JCJobCard,SMR 504 Hours,blocked,Job is not Complete.
+148139,e13b8a2e-ce47-4ed6-ab4e-2c45748aadd8,FN2085,,,3998,exact-smr,JCJobCard,SMR 3998 Hours,blocked,Job is not Complete.
+148140,7fd7fd2b-e25c-48dc-b2be-c25e57d40ac0,FN2086,,,3827,exact-smr,JCJobCard,SMR 3827 Hours,blocked,Job is not Complete.
+148141,27149ac6-25a9-4d36-b200-20103c648208,FN2087,,,44423,exact-smr,JCJobCard,SMR 44423 Hours,blocked,Job is not Complete.
+148142,e6a89189-21a0-4406-951e-7d3f93a81ce1,FN2132,,,5367,exact-smr,JCJobCard,SMR 5367 Hours,blocked,Job is not Complete.
+148143,e7aec110-b8d3-419f-a82a-c74d0f4b8615,FN2133,,,3796,exact-smr,JCJobCard,SMR 3796 Hours,blocked,Job is not Complete.
+148144,3f6d794f-1d22-4711-9a39-1beba38d8237,FN2134,,,5691,exact-smr,JCJobCard,SMR 5691 Hours,blocked,Job is not Complete.
+148145,92b125aa-b70d-4d69-8457-7a14ae28a182,FN2259,,,7032,exact-smr,JCJobCard,SMR 7032 Hours,blocked,Job is not Complete.
+148146,74cecb87-5f27-45a5-a8e9-751996654a13,FN2298,2026-11-26,,,no-smr,,,blocked,Job is not Complete.
+148147,53331443-eeb9-4e16-b7a1-6a7583c1e997,FN2377,2026-11-24,,2239,exact-smr,JCJobCard,SMR 2239 Hours,blocked,Job is not Complete.
+148157,d259032a-c934-49ea-b61b-8ab8693e9db2,FN2138,,,,no-smr,,,blocked,Job is not Complete.
+148158,2644709e-502a-42a4-bc4c-b0b251ce98e3,FN2155,,,,no-smr,,,blocked,Job is not Complete.
+148159,51fce52a-f5ac-415e-947e-d5310d9db85d,FN2763,2026-11-27,,470,exact-smr,JCJobCard,SMR 470 Hours,blocked,Job is not Complete.
+148160,4b900290-254a-454d-9b74-b323666bb3c5,FN2764,2026-11-27,,460,exact-smr,JCJobCard,SMR 460 Hours,blocked,Job is not Complete.
+148162,284c57d3-f6b9-463e-880a-089460b9983e,Jarvis,2026-11-26,,1609,exact-smr,JCJobCard,SMR 1609 Hours,blocked,Job is not Complete.
+148175,78c1d878-2d16-49ce-a87d-a613a817cdcd,FN2671,2026-11-24,,360,exact-smr,JCJobCard,SMR 360 Hours,blocked,Job is not Complete.
+148177,1455fb95-7e77-4573-a8da-3d7362915712,FN2695,2026-11-24,,811,exact-smr,JCJobCard,SMR 811 Hours,blocked,Job is not Complete.
+148178,dfc3a0f0-3262-4494-847a-cc274601c225,FN2698,2026-11-24,,858,exact-smr,JCJobCard,SMR 858 Hours,blocked,Job is not Complete.
+148205,29c3bed8-abd6-45b0-bf8a-b3106a460224,FN2504,,,,no-smr,,,blocked,Job is not Complete.
+148206,e496e336-7c02-427b-aac4-9e7edd3437f4,FN2052,2026-11-30,,5588,exact-smr,JCJobCard,SMR 5588 Hours,blocked,Job is not Complete.
+148214,5f43679e-2073-46f8-adf8-972c541f1e29,BabyFactory,,,,no-smr,,,blocked,Job is not Complete.
+148225,32688259-a900-4fcc-844f-9af123c5f5d3,FN2309,,,,no-smr,,,blocked,Job is not Complete.
+148226,d07ae139-c27f-4e02-bbfb-cb8a53ec4f61,FN2291,,,,no-smr,,,blocked,Job is not Complete.
+148231,24089ee2-b9e6-f111-84e7-7ced8d342e87,FN2501,,,,no-smr,,,blocked,Job is not Complete.
+148232,6f9588f9-b9e6-f111-84e7-7ced8d342e87,FN2502,,,,no-smr,,,blocked,Job is not Complete.
+148233,5deb1c49-bae6-f111-84e7-7ced8d342e87,FN2503,,,,no-smr,,,blocked,Job is not Complete.
+148234,85dba97f-bae6-f111-84e7-7ced8d342e87,FN2610,,,,no-smr,,,blocked,Job is not Complete.
+148235,5223bf93-bae6-f111-84e7-7ced8d342e87,FN2739,,,,no-smr,,,blocked,Job is not Complete.
+148255,d4100bbb-77e7-f111-84e7-7ced8d342e87,FN2675,,,,no-smr,,,blocked,Job is not Complete.
+148256,298b00f4-7ee7-f111-84e7-7ced8d342e87,FN1694,2026-11-30,,3982,exact-smr,JCJobCard,SMR 3982 Hours,blocked,Job is not Complete.
+148271,e0f56265-1f4d-4c5c-ab41-50f53abb5b6d,FN1692,,,,no-smr,,,blocked,Job is not Complete.
+148277,4f5624b2-35df-4bda-aeeb-94ae5c890ad5,FN2374,,,,no-smr,,,blocked,Job is not Complete.
+148279,d087360f-f8a9-4121-a2a0-e3e2af2bc040,FN2338,2026-11-26,,,decimal-smr,JCJobCard,SMR 4418.4 Hours,blocked,Job is not Complete.
+148281,23f280c9-2e18-4609-a244-dd9cc161be18,FN2699,2026-11-25,,970,exact-smr,JCJobCard,SMR 970 Hours,blocked,Job is not Complete.
+148283,55681c47-ea71-4c0b-92c7-dd971d67a556,FN2298,,,,no-smr,,,blocked,Job is not Complete.
+148290,2265ffc4-9bd5-4c29-a5c1-a16aadba4fda,FN2669,2026-11-25,,813,exact-smr,JCJobCard,SMR 813 Hours,blocked,Job is not Complete.
+148291,4ad377db-a43b-4d41-ac03-07890d19c0ce,FN2700,2026-11-25,,549,exact-smr,JCJobCard,SMR 549  Hours,blocked,Job is not Complete.
+148313,9d66af4d-1a72-4865-8271-aa6f3f5f6a01,FN2241,,,,no-smr,,,blocked,Job is not Complete.
+148323,27d9a488-dca4-4526-bc81-7f882dfe9e22,FN2738,,,,no-smr,,,blocked,Job is not Complete.
+148344,cbde7341-8ce9-4a8c-855b-58702c3edf20,FN2211,,,,no-smr,,,blocked,Job is not Complete.
+148345,61fc6f0b-38e9-f111-84e7-7ced8d342e87,FN1912,,,,no-smr,,,blocked,Job is not Complete.
+148356,c3c216c6-d4e9-f111-84e7-7ced8d342e87,FN1612,,,,no-smr,,,blocked,Job is not Complete.
+148357,6f6e5fb8-e3e9-f111-84e7-7ced8d342e87,Rubber Track,,,,no-smr,,,blocked,Job is not Complete.
+148360,be7ba096-ff6b-48e4-9c0a-c90c3a28c223,FN2577,,,,no-smr,,,blocked,Job is not Complete.
+148369,2a9bc893-308d-4d1e-8bb8-f043fd9fefcb,FN2359,,,,no-smr,,,blocked,Job is not Complete.
+148386,7ed83833-c21a-4e22-a0ff-7c2bb296ab2e,FN1758,,,,no-smr,,,blocked,Job is not Complete.
+148388,af2af5c2-75ec-f111-84e7-7ced8d342e87,FN1728,,,,no-smr,,,blocked,Job is not Complete.
+148392,d72a0840-74ec-f111-84e7-7ced8d342e87,FN2018,,,,no-smr,,,blocked,Job is not Complete.
+148393,64dd29a5-dde9-f111-84e7-7ced8d342e87,FN2542,,,,no-smr,,,blocked,Job is not Complete.
+148398,76dbecc2-73ec-f111-84e7-7ced8d342e87,FN2410,,,,no-smr,,,blocked,Job is not Complete.
+148399,025ecfb0-73ec-f111-84e7-7ced8d342e87,FN1493,,,,no-smr,,,blocked,Job is not Complete.
+DQ45-D,232201a2-c7b0-f111-aaac-6045bde57026,CardinalHubtex,,,,not-found,,,blocked,GreenTree exact lookup: not-found.
+MT1840,6871ed0d-cbb0-f111-aaac-6045bde57026,CardinalManitou,,,,not-found,,,blocked,GreenTree exact lookup: not-found.
+148413,1d116d34-fdec-f111-84e7-7ced8d342e87,FN2487,,,,no-smr,,,blocked,Job is not Complete.
+148419,d9794c02-73ec-f111-84e7-7ced8d342e87,FN1934,,,,not-found,,,blocked,GreenTree exact lookup: not-found.
+148420,4f25b5f4-72ec-f111-84e7-7ced8d342e87,FN1725,,,,not-found,,,blocked,GreenTree exact lookup: not-found.
+148421,20c683eb-72ec-f111-84e7-7ced8d342e87,FN1724,,,,not-found,,,blocked,GreenTree exact lookup: not-found.
+148422,064181cf-72ec-f111-84e7-7ced8d342e87,FN1654,,,,not-found,,,blocked,GreenTree exact lookup: not-found.
+,b0a08413-45ec-f111-84e7-7ced8d342e87,FN2520,,,,missing-job-number,,,blocked,Job has no Job Number.
+,2e9c0931-44ec-f111-84e7-7ced8d342e87,FN2536,,,,missing-job-number,,,blocked,Job has no Job Number.
+,8dcdc729-44ec-f111-84e7-7ced8d342e87,FN2535,,,,missing-job-number,,,blocked,Job has no Job Number.
+,04ec8b0a-44ec-f111-84e7-7ced8d342e87,FN1664,,,,missing-job-number,,,blocked,Job has no Job Number.
+,ebb0e7fa-43ec-f111-84e7-7ced8d342e87,FN1326,,,,missing-job-number,,,blocked,Job has no Job Number.
+,5ec0f3f5-3dec-f111-84e7-7ced8d342e87,FN2662,,,,missing-job-number,,,blocked,Job has no Job Number.
+,633124e7-3dec-f111-84e7-7ced8d342e87,FN1091,,,,missing-job-number,,,blocked,Job has no Job Number.
+,8f222b23-dde9-f111-84e7-7ced8d342e87,FN2560,,,,missing-job-number,,,blocked,Job has no Job Number.
+,e846cd09-dde9-f111-84e7-7ced8d342e87,FN2562,,,,missing-job-number,,,blocked,Job has no Job Number.
+,c523fb8d-dbe9-f111-84e7-7ced8d342e87,FN2606,,,,missing-job-number,,,blocked,Job has no Job Number.
+,3240b41f-d6e9-f111-84e7-7ced8d342e87,FN0857,,,,missing-job-number,,,blocked,Job has no Job Number.
+,da348dcb-25cb-f111-a05a-6045bde73762,SDAluminium#1,,,,missing-job-number,,,blocked,Job has no Job Number.

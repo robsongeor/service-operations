@@ -1,7 +1,7 @@
 import type { Job } from '../types/job.types.ts'
 import type { JobSaveInput } from '../types/jobSave.types.ts'
 import { assertJobTypeAllowedForCreation, type JobCreationSource } from '../types/jobType.types.ts'
-import { HOUR_METER_CLASSIFICATION_ENABLED, JOB_CARD_METER_APPROVAL_ENABLED, type HourMeterReadingType } from '../../equipment/hourMeter/hourMeterReading.types.ts'
+import { HOUR_METER_CLASSIFICATION_ENABLED, type HourMeterReadingType } from '../../equipment/hourMeter/hourMeterReading.types.ts'
 import {
     invalidateSharedJobsDataCache,
     jobsCacheScope,
@@ -27,19 +27,25 @@ import { EXTERNAL_SUPPLIER_ASSIGNMENT_ENABLED } from '../domain/externalSupplier
 import { OPERATING_BRANCH_LABELS, type OperatingBranch } from '../types/operatingBranch.types.ts'
 
 const DATAVERSE_URL = import.meta.env?.VITE_DATAVERSE_URL ?? ''
-const HOUR_METER_READING_SELECT = (HOUR_METER_CLASSIFICATION_ENABLED ? ',gr_hourmeterreadingtype,gr_hourmeterrecordeddate' : '') + (JOB_CARD_METER_APPROVAL_ENABLED ? ',gr_hourmeterapprovalreference' : '')
+// Reading provenance is persisted schema, not a UI rollout flag. Maintenance history must
+// always be able to classify approved Job Card readings, including the historical backfill.
+const HOUR_METER_READING_SELECT = ',gr_hourmeterreadingtype,gr_hourmeterrecordeddate,gr_hourmeterapprovalreference'
 const EXTERNAL_SUPPLIER_SELECT = EXTERNAL_SUPPLIER_ASSIGNMENT_ENABLED ? ',gr_externalsupplierdetails' : ''
-const JOB_SELECT = `gr_jobid,createdon,gr_jobnumber,gr_status,gr_ordernumber,gr_description${EXTERNAL_SUPPLIER_SELECT},gr_jobtype,gr_jobcardstatus,gr_jobcardsenton,gr_jobcardsubmittedon,gr_jobcardclosedon,gr_hourmeter${HOUR_METER_READING_SELECT},gr_completeddate,gr_servicetype,gr_currentofficeaction,gr_officeactionowner,gr_officeattentionrequired,gr_techniciansubmissiontokenhash,gr_techniciansubmissiontokencreatedon,gr_techniciansubmissiontokenexpireson,gr_techniciansubmissiontokenused,gr_techniciansubmissionsubmittedon,gr_techniciansubmissionhourmeter,gr_techniciansubmissionstory,gr_techniciansubmissionfurtherworkrequired,gr_techniciansubmissionfurtherworkdetails,gr_techniciansubmissionsafetyissueidentified,gr_techniciansubmissionsafetyissuedetails,_gr_sitecheck_value${UNIFIED_JOB_RUNTIME ? UNIFIED_JOB_SELECT : ''}`
-const JOB_EXPAND = 'gr_Equipment($select=gr_equipmentid,gr_fleet,gr_alternatefleetnumbers,gr_make,gr_model,gr_serial,gr_currenthourmeter,gr_currenthourmeterrecordeddate,gr_servicetrackingenabled),gr_Mechanic($select=gr_mechanicid,gr_name,gr_phone,gr_email),gr_Site($select=gr_siteid,gr_name,gr_address;$expand=gr_Customer($select=gr_customerid,gr_name)),gr_Contact($select=gr_contactid,gr_name,gr_phone,gr_email)'
+const JOB_SELECT = `gr_jobid,createdon,gr_jobnumber,gr_status,gr_greentreestatus,gr_ordernumber,gr_description${EXTERNAL_SUPPLIER_SELECT},gr_jobtype,gr_jobcardstatus,gr_jobcardsenton,gr_jobcardsubmittedon,gr_jobcardclosedon,gr_hourmeter${HOUR_METER_READING_SELECT},gr_completeddate,gr_servicetype,gr_currentofficeaction,gr_officeactionowner,gr_officeattentionrequired,gr_techniciansubmissiontokenhash,gr_techniciansubmissiontokencreatedon,gr_techniciansubmissiontokenexpireson,gr_techniciansubmissiontokenused,gr_techniciansubmissionsubmittedon,gr_techniciansubmissionhourmeter,gr_techniciansubmissionstory,gr_techniciansubmissionfurtherworkrequired,gr_techniciansubmissionfurtherworkdetails,gr_techniciansubmissionsafetyissueidentified,gr_techniciansubmissionsafetyissuedetails,_gr_sitecheck_value${UNIFIED_JOB_RUNTIME ? UNIFIED_JOB_SELECT : ''}`
+const JOB_EXPAND = 'gr_Equipment($select=gr_equipmentid,gr_fleet,gr_alternatefleetnumbers,gr_make,gr_model,gr_serial,gr_currenthourmeter,gr_currenthourmeterrecordeddate,gr_servicetrackingenabled,gr_servicingstatus),gr_Mechanic($select=gr_mechanicid,gr_name,gr_phone,gr_email),gr_Site($select=gr_siteid,gr_name,gr_address;$expand=gr_Customer($select=gr_customerid,gr_name)),gr_Contact($select=gr_contactid,gr_name,gr_phone,gr_email)'
+const JOB_DRAWER_EXPAND = `${JOB_EXPAND},createdby($select=systemuserid,fullname)`
 
 export const UNIFIED_JOBS_PAGE_SIZE = 100
 export const RECENT_COMPLETED_JOB_DAYS = 90
 export const ACTIVE_GREENTREE_JOB_FILTER = "(gr_greentreestatus eq null or (gr_greentreestatus ne 'closed' and gr_greentreestatus ne 'finalised'))"
-export type UnifiedJobsServerScope = JobTypeFilter | 'staging' | 'priority' | 'deferred' | 'recent-complete' | 'complete-archive'
+export type UnifiedJobsServerScope = JobTypeFilter | 'staging' | 'priority' | 'deferred' | 'recent-complete' | 'complete-archive' | 'workflow-exceptions'
 
 export function unifiedJobsServerFilter(scope: UnifiedJobsServerScope, now = new Date(), operatingBranch?: OperatingBranch) {
     let filter = ''
-    if (scope === 'priority') filter = `((gr_status eq ${JOB_STATUSES.UNALLOCATED} or gr_status eq ${JOB_STATUSES.UNCONFIRMED} or gr_status eq ${JOB_STATUSES.ALLOCATED} or gr_status eq ${JOB_STATUSES.WAITING_FOR_PARTS}) or gr_jobnumber eq null) and gr_registrationvoid ne true`
+    if (scope === 'workflow-exceptions') {
+        filter = `gr_status ne ${JOB_STATUSES.COMPLETE} and gr_registrationvoid ne true and (gr_greentreestatus eq 'closed' or gr_greentreestatus eq 'finalised')`
+    }
+    else if (scope === 'priority') filter = `((gr_status eq ${JOB_STATUSES.UNALLOCATED} or gr_status eq ${JOB_STATUSES.UNCONFIRMED} or gr_status eq ${JOB_STATUSES.ALLOCATED} or gr_status eq ${JOB_STATUSES.WAITING_FOR_PARTS}) or gr_jobnumber eq null) and gr_registrationvoid ne true`
     else if (scope === 'deferred') filter = `gr_status eq ${JOB_STATUSES.COMPLETION_REVIEW} and gr_registrationvoid ne true`
     else if (scope === 'recent-complete') {
         const cutoff = new Date(now)
@@ -47,10 +53,14 @@ export function unifiedJobsServerFilter(scope: UnifiedJobsServerScope, now = new
         filter = `gr_status eq ${JOB_STATUSES.COMPLETE} and gr_completeddate ge ${cutoff.toISOString().slice(0, 10)} and gr_registrationvoid ne true`
     }
     else if (scope === 'complete-archive') filter = `gr_status eq ${JOB_STATUSES.COMPLETE} and gr_registrationvoid ne true`
-    else if (scope === 'operational') filter = '(gr_coordinatormanaged eq true or gr_coordinatormanaged eq null) and gr_registrationvoid ne true'
+    else if (scope === 'operational') filter = 'gr_registrationvoid ne true'
     else if (scope === 'staging' || scope === 'unnumbered') filter = 'gr_jobnumber eq null and gr_registrationvoid ne true'
     else if (scope !== 'all') filter = `gr_jobtype eq ${scope} and gr_registrationvoid ne true`
-    filter = filter ? `(${filter}) and ${ACTIVE_GREENTREE_JOB_FILTER}` : ACTIVE_GREENTREE_JOB_FILTER
+    const managedFilter = 'gr_coordinatormanaged eq true'
+    const coordinationFilter = scope === 'workflow-exceptions'
+        ? managedFilter
+        : `${managedFilter} and ${ACTIVE_GREENTREE_JOB_FILTER}`
+    filter = filter ? `(${filter}) and ${coordinationFilter}` : coordinationFilter
     if (operatingBranch !== undefined) {
         if (!(operatingBranch in OPERATING_BRANCH_LABELS)) throw new Error('The operating branch is invalid.')
         const branchFilter = `gr_operatingbranch eq ${operatingBranch}`
@@ -386,7 +396,7 @@ export function subscribeToJobsData(
 export async function fetchJobCore(accessToken: string, jobId: string, signal?: AbortSignal): Promise<Job | undefined> {
     const headers = { Authorization: `Bearer ${accessToken}`, Accept: 'application/json', 'Cache-Control': 'no-cache' }
     const jobResult = await fetch(
-        `${DATAVERSE_URL}/api/data/v9.2/gr_jobs?$select=${JOB_SELECT}&$expand=${JOB_EXPAND}&$filter=gr_jobid eq ${jobId}&$top=1`,
+        `${DATAVERSE_URL}/api/data/v9.2/gr_jobs?$select=${JOB_SELECT}&$expand=${JOB_DRAWER_EXPAND}&$filter=gr_jobid eq ${jobId}&$top=1`,
         { cache: 'no-store', headers, signal },
     )
     if (!jobResult.ok) throw new Error('The Job could not be refreshed for review.')
@@ -469,12 +479,13 @@ export function invalidateJobsCache(accessToken?: string) {
         || key[0] === 'jobs'
         || key[0] === 'customer-dashboard'
         || key[0] === 'job-map'
+        || key[0] === 'servicing'
         || (key[0] === 'staff' && (key[1] === 'open-job-allocations-v1' || key[2] === 'jobs-v1'))
         || (key[0] === 'scheduler' && key[1] === 'jobs-v1'))
 }
 
 export async function fetchEquipmentJobs(accessToken: string, equipmentId: string, signal?: AbortSignal): Promise<Job[]> {
-    const select = `gr_jobid,createdon,gr_jobnumber,gr_status,gr_description,gr_jobtype,gr_jobcardstatus,gr_hourmeter${HOUR_METER_READING_SELECT},gr_completeddate,gr_servicetype`
+    const select = `gr_jobid,createdon,gr_jobnumber,gr_status,gr_greentreestatus,gr_description,gr_jobtype,gr_jobcardstatus,gr_hourmeter${HOUR_METER_READING_SELECT},gr_completeddate,gr_servicetype`
     const expand = 'gr_Equipment($select=gr_equipmentid),gr_Mechanic($select=gr_mechanicid,gr_name),gr_Site($select=gr_siteid,gr_name,gr_address;$expand=gr_Customer($select=gr_customerid,gr_name))'
     const rows: Job[] = []
     let nextUrl: string | undefined = `${DATAVERSE_URL}/api/data/v9.2/gr_jobs?$select=${select}&$expand=${expand}&$filter=_gr_equipment_value eq ${equipmentId}&$orderby=createdon desc`
@@ -509,7 +520,7 @@ export function buildJobCreatePayload(
     assertJobDescriptionLength(job.description)
     if ((job.externalSupplierDetails?.trim().length ?? 0) > 1000) throw new Error('Other supplier details must be 1,000 characters or fewer.')
     if (job.mechanicId && job.externalSupplierDetails?.trim()) throw new Error('Choose either a Staff member or another supplier, not both.')
-    const newJob: Record<string, string | number> = {
+    const newJob: Record<string, string | number | boolean> = {
         gr_ordernumber: job.orderNumber,
         gr_description: job.description,
         gr_jobtype: job.jobType,
@@ -520,6 +531,7 @@ export function buildJobCreatePayload(
         if (!(job.operatingBranch in OPERATING_BRANCH_LABELS)) throw new Error('The operating branch is invalid.')
         newJob.gr_operatingbranch = job.operatingBranch
     }
+    if (job.coordinatorManaged !== undefined) newJob.gr_coordinatormanaged = job.coordinatorManaged
 
     if (job.equipmentId) {
         newJob['gr_Equipment@odata.bind'] = `/gr_equipments(${job.equipmentId})`
@@ -872,7 +884,10 @@ export async function updateJob(
     invalidateJobsCache(token)
 }
 
-export function buildJobUpdateFields(job: JobSaveInput): Record<string, string | number | boolean | null> {
+export function buildJobUpdateFields(
+    job: JobSaveInput,
+    options: { includeWorkflowEvidence?: boolean } = {},
+): Record<string, string | number | boolean | null> {
     assertJobDescriptionLength(job.description)
     if ((job.externalSupplierDetails?.trim().length ?? 0) > 1000) throw new Error('Other supplier details must be 1,000 characters or fewer.')
     if (job.mechanicId && job.externalSupplierDetails?.trim()) throw new Error('Choose either a Staff member or another supplier, not both.')
@@ -880,12 +895,10 @@ export function buildJobUpdateFields(job: JobSaveInput): Record<string, string |
         gr_ordernumber: job.orderNumber,
         gr_description: job.description,
         gr_jobtype: job.jobType,
-        gr_status: job.status,
         gr_servicetype: job.serviceType,
         gr_currentofficeaction: job.currentOfficeAction ?? null,
         gr_officeactionowner: job.officeActionOwner?.trim() || null,
         gr_officeattentionrequired: job.officeAttentionRequired === true,
-        gr_hourmeter: job.hourMeter ?? null,
         'gr_Equipment@odata.bind': job.equipmentId
             ? `/gr_equipments(${job.equipmentId})`
             : null,
@@ -900,9 +913,13 @@ export function buildJobUpdateFields(job: JobSaveInput): Record<string, string |
             : null,
     }
     if (EXTERNAL_SUPPLIER_ASSIGNMENT_ENABLED) fields.gr_externalsupplierdetails = job.externalSupplierDetails?.trim() || null
-    if (job.completedDate) fields.gr_completeddate = job.completedDate
-    if (HOUR_METER_CLASSIFICATION_ENABLED && job.hourMeterReadingType != null) fields.gr_hourmeterreadingtype = job.hourMeterReadingType
-    if (HOUR_METER_CLASSIFICATION_ENABLED && job.hourMeterRecordedDate) fields.gr_hourmeterrecordeddate = job.hourMeterRecordedDate
+    if (options.includeWorkflowEvidence) {
+        fields.gr_status = job.status
+        fields.gr_hourmeter = job.hourMeter ?? null
+        if (job.completedDate) fields.gr_completeddate = job.completedDate
+        if (HOUR_METER_CLASSIFICATION_ENABLED && job.hourMeterReadingType != null) fields.gr_hourmeterreadingtype = job.hourMeterReadingType
+        if (HOUR_METER_CLASSIFICATION_ENABLED && job.hourMeterRecordedDate) fields.gr_hourmeterrecordeddate = job.hourMeterRecordedDate
+    }
     return fields
 }
 

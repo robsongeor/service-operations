@@ -25,6 +25,7 @@ export type JobCardReviewSummary = {
     customerName?: string
     siteName?: string
     technicianName?: string
+    greenTreeLabour?: GreenTreeJobLabour
     submittedOn: string
     safetyIssueIdentified: boolean
     furtherWorkRequired: boolean
@@ -47,6 +48,16 @@ export type JobCardReviewSummary = {
     officeActivities: JobCardOfficeActivity[]
     officeCorrections?: JobCardOfficeActivity[]
     isTerminal: boolean
+    operationalStatusWarning?: string
+}
+
+export type GreenTreeJobLabour = {
+    status: 'found' | 'none' | 'unmapped' | 'unavailable'
+    totalHours?: number
+    lineCount?: number
+    firstWorkDate?: string
+    latestWorkDate?: string
+    lastSynchronizedOn?: string
 }
 
 export type JobCardOfficeStatus = 'pending' | 'inReview' | 'needsClarification' | 'onHold' | 'processedInGreenTree' | 'noInvoiceRequired' | 'legacyReviewed'
@@ -76,6 +87,17 @@ export type JobCardReviewQueueView = 'open' | 'submitted' | 'review' | 'complete
 export type JobCardReviewApiView = JobCardReviewQueueView | 'active' | 'history'
 export type JobCardReviewQueue = { items: JobCardQueueItem[]; view: JobCardReviewApiView; hasMore: boolean; nextOffset?: number; nextCursor?: string; truncated?: boolean; scanLimitReached?: boolean }
 
+export type JobCardOperationalReconciliation = {
+    pendingRecords: number
+    jobsChecked: number
+    eligible: number
+    movedToCompletionReview: number
+    completed: number
+    unchanged: number
+    failed: number
+    truncated: boolean
+}
+
 export type JobCardReview = JobCardReviewSummary & {
     officeRecoveryAvailable?: boolean
     meterApprovalAvailable?: boolean
@@ -103,5 +125,3 @@ export type JobCardReview = JobCardReviewSummary & {
     reviewedOn?: string
     reviewedByUserId?: string
 }
-
-export type JobCardMeterApprovalInput = { confirmed: boolean; hours: number; recordedDate: string; exceptionReason?: string }

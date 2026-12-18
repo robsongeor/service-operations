@@ -35,6 +35,8 @@ import {
     WOF_INSPECTIONS_QUERY_KEY,
     wofScheduleOptionsQueryKey,
 } from '../../shared/data/operationalCollectionKeys'
+import { SERVICE_COORDINATION_BRANCH_ENABLED } from '../../jobs/domain/serviceCoordinationConfig'
+import { fetchServiceCoordinationContext } from '../../jobs/services/serviceCoordinationApi'
 
 const EMPTY_WOF_INSPECTIONS: WofInspection[] = []
 const EMPTY_WOF_SCHEDULE_OPTIONS: Awaited<ReturnType<typeof fetchJobScheduleOptionsForJobs>> = []
@@ -57,6 +59,19 @@ function equipmentRelationships(rows: Equipment[]) {
         if (site?.gr_siteid) sites.set(site.gr_siteid.toLowerCase(), { ...site, gr_address: site.gr_address ?? '' })
     })
     return { customers: [...customers.values()], sites: [...sites.values()] }
+}
+
+async function serviceCoordinationFields(accessToken: string) {
+    const context = SERVICE_COORDINATION_BRANCH_ENABLED
+        ? await fetchServiceCoordinationContext(accessToken)
+        : null
+    if (SERVICE_COORDINATION_BRANCH_ENABLED && !context?.branch) {
+        throw new Error('Your Service Coordination branch could not be determined. No changes were made.')
+    }
+    return {
+        coordinatorManaged: true,
+        ...(context?.branch ? { operatingBranch: context.branch.value } : {}),
+    }
 }
 
 export function useWof() {
@@ -245,6 +260,7 @@ export function useWof() {
 
     const createWof = async (input: CreateWofInput) => {
         const accessToken = await token()
+        const coordination = await serviceCoordinationFields(accessToken)
         await createWofApi(accessToken, input, {
             jobNumber: '', orderNumber: '', description: input.description.trim(),
             jobType: JOB_TYPES.WOF, status: JOB_STATUSES.UNALLOCATED,
@@ -252,12 +268,17 @@ export function useWof() {
             mechanicId: input.assignmentMode === 'internal' ? input.internalInspectorId : undefined,
             siteId: input.equipment.gr_Site?.gr_siteid,
             serviceType: SERVICE_TYPES.NONE,
+            ...coordination,
         })
         await refreshWorkflowData()
     }
 
     const createWofJob = async (equipmentRecord: typeof equipment[number], job: JobSaveInput) => {
-        const jobId = await createWofJobFromJobDrawer(await token(), equipmentRecord, job)
+        const accessToken = await token()
+        const jobId = await createWofJobFromJobDrawer(accessToken, equipmentRecord, {
+            ...job,
+            ...await serviceCoordinationFields(accessToken),
+        })
         await refreshWorkflowData()
         return jobId
     }

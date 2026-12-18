@@ -122,6 +122,21 @@
     cursor: pointer;
 }
 
+.jobs-workflow-exception-notice {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border: 1px solid #e5bd73;
+    border-radius: 9px;
+    background: #fff8e8;
+    color: #6f5115;
+    font-size: .76rem;
+}
+
+.jobs-workflow-exception-notice span { color: #735f35; }
+
 .jobs-data-state {
     display: flex;
     min-height: 180px;

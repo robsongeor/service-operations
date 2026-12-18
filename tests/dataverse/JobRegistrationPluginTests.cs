@@ -21,7 +21,7 @@ namespace ServiceOperations.JobRegistration.Tests
         static void Test(string name, Action action) { action(); passed++; Console.WriteLine("PASS " + name); }
         static void Reject(Action action, string code) { try { action(); } catch (InvalidPluginExecutionException error) { Check(error.Message.Contains(code), "Expected " + code + ", received " + error.Message); return; } throw new Exception("Expected rejection: " + code); }
         static ParameterCollection NewRequest(int n = 1, string book = "auckland") { return new ParameterCollection {
-            { "RequestId", Id(n) }, { "Book", book }, { "Description", "Sample work" }, { "OrderNumber", "PO-1" },
+            { "RequestId", Id(n) }, { "Book", book }, { "Description", "Sample work" }, { "JobType", 122830000 }, { "OrderNumber", "PO-1" },
             { "SiteId", Site }, { "EquipmentId", Equipment }, { "EquipmentUnknown", false }, { "MechanicId", Mechanic }, { "ContactId", Contact }
         }; }
         static ParameterCollection AllocateRequest(Entity job, int n = 2, string book = "waikato") { return new ParameterCollection {
@@ -72,7 +72,7 @@ namespace ServiceOperations.JobRegistration.Tests
                     Check(db.Count("gr_job") == 1 && db.Count(Table(selected)) == 1, "One Job and one ledger expected");
                     Check(job.GetAttributeValue<string>("gr_jobnumber") == (string)output["JobNumber"], "Number mismatch");
                     Check(ledger.GetAttributeValue<EntityReference>(JobRegistrationPlugin.RegisteredJob).Id == job.Id, "Missing Job link");
-                    Check(!job.Contains("gr_jobtype") && !job.GetAttributeValue<bool>(JobRegistrationPlugin.CoordinatorManaged), "Basic Job entered operational workflow");
+                    Check(job.GetAttributeValue<OptionSetValue>("gr_jobtype").Value == 122830000 && !job.GetAttributeValue<bool>(JobRegistrationPlugin.CoordinatorManaged), "Basic Job classification or workflow membership was lost");
                     Check(job.GetAttributeValue<EntityReference>("gr_mechanic").Id == Mechanic, "Initial technician was lost");
                     Check(job.GetAttributeValue<OptionSetValue>("gr_status").Value == 122830001, "Assigned registration must remain in Staging");
                     Check(job.GetAttributeValue<OptionSetValue>(JobRegistrationPlugin.OperatingBranch).Value == Branch(selected), "Selected Job Book did not stamp the operating branch");
@@ -85,6 +85,26 @@ namespace ServiceOperations.JobRegistration.Tests
                 db.Invoke(JobRegistrationPlugin.RegisterMessage, request);
                 Check(db.Get("gr_jobbookentry", Id(1)).GetAttributeValue<bool>("gr_equipmentreviewrequired"), "Unknown Equipment missing");
                 Check(db.Get("gr_job", Id(1)).GetAttributeValue<EntityReference>("gr_site").Id == Site, "Missing Site");
+            });
+            Test("legacy registration without classification remains compatible until the client cutover", () => {
+                var db = Fixture(); var request = NewRequest(); request.Remove("JobType");
+                db.Invoke(JobRegistrationPlugin.RegisterMessage, request);
+                Check(!db.Get("gr_job", Id(1)).Contains("gr_jobtype"), "Legacy registration invented a Job type");
+            });
+            Test("legacy registration tolerates zero-valued optional classification bindings", () => {
+                var db = Fixture(); var request = NewRequest(); request["JobType"] = 0; request["ServiceType"] = 0;
+                db.Invoke(JobRegistrationPlugin.RegisterMessage, request);
+                var job = db.Get("gr_job", Id(1));
+                Check(!job.Contains("gr_jobtype") && !job.Contains("gr_servicetype"), "Binder defaults invented classification");
+            });
+            Test("service registration requires and stores a valid service type", () => {
+                var db = Fixture(); var missing = NewRequest(); missing["JobType"] = 122830001;
+                Reject(() => db.Invoke(JobRegistrationPlugin.RegisterMessage, missing), "INVALID");
+                var valid = NewRequest(2); valid["JobType"] = 122830001; valid["ServiceType"] = 122830004;
+                db.Invoke(JobRegistrationPlugin.RegisterMessage, valid);
+                var job = db.Get("gr_job", Id(2));
+                Check(job.GetAttributeValue<OptionSetValue>("gr_jobtype").Value == 122830001, "Service Job type missing");
+                Check(job.GetAttributeValue<OptionSetValue>("gr_servicetype").Value == 122830004, "Checkover service type missing");
             });
             Test("unassigned new entry remains valid and in Staging", () => {
                 var db = Fixture(); var request = NewRequest(); request.Remove("MechanicId");
@@ -231,6 +251,24 @@ namespace ServiceOperations.JobRegistration.Tests
                 var tampered = ManageRequest(job); tampered["JobType"] = 122830000;
                 Reject(() => db.Invoke(JobWorkflowPlugin.ManageMessage, tampered), "INVALID");
             });
+            Test("Stop managing a numbered job preserves its operational data and safely replays", () => {
+                var db = Fixture(); var job = Draft(db); job["gr_jobnumber"] = "145999";
+                var request = ManageRequest(job); var first = db.Invoke(JobWorkflowPlugin.UnmanageMessage, request);
+                var saved = db.Get("gr_job", job.Id);
+                Check(!saved.GetAttributeValue<bool>(JobRegistrationPlugin.CoordinatorManaged), "Membership was not disabled");
+                Check(saved.GetAttributeValue<string>("gr_jobnumber") == "145999" && saved.GetAttributeValue<OptionSetValue>("gr_status").Value == 122830001 && saved.GetAttributeValue<string>("gr_techniciansubmissionstory") == "Immutable evidence", "Stop managing changed Job Book or operational data");
+                Check(!(bool)first["WasReplay"] && (bool)db.Invoke(JobWorkflowPlugin.UnmanageMessage, request)["WasReplay"], "Stop managing replay failed");
+            });
+            Test("Stop managing rejects stale, Void, unnumbered and additional-field requests", () => {
+                var db = Fixture(); var job = Draft(db);
+                Reject(() => db.Invoke(JobWorkflowPlugin.UnmanageMessage, ManageRequest(job)), "INVALID");
+                job["gr_jobnumber"] = "145999"; var stale = ManageRequest(job); job.RowVersion = "999";
+                Reject(() => db.Invoke(JobWorkflowPlugin.UnmanageMessage, stale), "CONFLICT");
+                job[JobWorkflowPlugin.RegistrationVoid] = true;
+                Reject(() => db.Invoke(JobWorkflowPlugin.UnmanageMessage, ManageRequest(job)), "INVALID");
+                var tampered = ManageRequest(job); tampered["Status"] = 122830003;
+                Reject(() => db.Invoke(JobWorkflowPlugin.UnmanageMessage, tampered), "INVALID");
+            });
             foreach (string book in new[] { "auckland", "waikato", "hastings", "christchurch" })
             {
                 string selected = book;
@@ -285,12 +323,31 @@ namespace ServiceOperations.JobRegistration.Tests
                 Check(dispatch.GetAttributeValue<EntityReference>("gr_job").Id == job.Id && dispatch.GetAttributeValue<string>("gr_recipientemail") == "tech@example.invalid", "Dispatch target mismatch");
                 Check(!dispatch.Contains("gr_jobassignment") && !dispatch.GetAttributeValue<bool>("gr_emailsent"), "Dispatch changed assignment or invented delivery");
                 Check((bool)db.Invoke(JobWorkflowPlugin.DispatchMessage, request)["WasReplay"] && db.Count("gr_emaildispatch") == 1, "Dispatch replay duplicated delivery");
+                Check(job.GetAttributeValue<OptionSetValue>("gr_status").Value == JobWorkflowPlugin.Staging, "Unconfirmed delivery changed status");
+                dispatch["gr_emailsent"] = true;
+                Check((bool)db.Invoke(JobWorkflowPlugin.DispatchMessage, request)["WasReplay"] && db.Get("gr_job", job.Id).GetAttributeValue<OptionSetValue>("gr_status").Value == JobWorkflowPlugin.WithTechnician, "Confirmed delivery did not update status");
+                db.Invoke(JobWorkflowPlugin.DispatchMessage, request);
+                Check(db.LastWrites == 0 && db.Count("gr_emaildispatch") == 1, "Confirmed-delivery replay was not idempotent");
             });
             Test("legacy Unconfirmed status dispatches as Staging during migration", () => {
                 var db = Fixture(); db.Invoke(JobRegistrationPlugin.RegisterMessage, NewRequest());
                 var job = db.Get("gr_job", Id(1)); job["gr_status"] = new OptionSetValue(122830005);
-                db.Invoke(JobWorkflowPlugin.DispatchMessage, DispatchRequest(job));
-                Check(db.Count("gr_emaildispatch") == 1, "Legacy Staging-compatible Job was rejected");
+                var request = DispatchRequest(job); db.Invoke(JobWorkflowPlugin.DispatchMessage, request);
+                db.Get("gr_emaildispatch", Id(50))["gr_emailsent"] = true;
+                db.Invoke(JobWorkflowPlugin.DispatchMessage, request);
+                Check(db.Count("gr_emaildispatch") == 1 && db.Get("gr_job", job.Id).GetAttributeValue<OptionSetValue>("gr_status").Value == JobWorkflowPlugin.WithTechnician, "Legacy Staging-compatible Job was not confirmed");
+            });
+            Test("confirmed dispatch preserves later operational, inactive and Void state", () => {
+                foreach (int scenario in new[] { 0, 1, 2 }) {
+                    var db = Fixture(); db.Invoke(JobRegistrationPlugin.RegisterMessage, NewRequest());
+                    var job = db.Get("gr_job", Id(1)); var request = DispatchRequest(job); db.Invoke(JobWorkflowPlugin.DispatchMessage, request);
+                    db.Get("gr_emaildispatch", Id(50))["gr_emailsent"] = true;
+                    if (scenario == 0) job["gr_status"] = new OptionSetValue(122830002);
+                    if (scenario == 1) job["statecode"] = new OptionSetValue(1);
+                    if (scenario == 2) job[JobWorkflowPlugin.RegistrationVoid] = true;
+                    db.Invoke(JobWorkflowPlugin.DispatchMessage, request);
+                    Check(job.GetAttributeValue<OptionSetValue>("gr_status").Value != JobWorkflowPlugin.WithTechnician, "Confirmed dispatch overwrote later Job state");
+                }
             });
             Test("initial dispatch rejects stale Jobs, recipient overrides and unrelated inputs", () => {
                 var db = Fixture(); db.Invoke(JobRegistrationPlugin.RegisterMessage, NewRequest());
@@ -321,6 +378,15 @@ namespace ServiceOperations.JobRegistration.Tests
                 Check(db.Count("gr_emaildispatch") == 0, "Failed dispatch survived rollback");
                 db.FailWrite = 0; db.Invoke(JobWorkflowPlugin.DispatchMessage, request);
                 Check(db.Count("gr_emaildispatch") == 1, "Dispatch retry did not save exactly once");
+            });
+            Test("confirmed-delivery status failure keeps the sent dispatch and can retry", () => {
+                var db = Fixture(); db.Invoke(JobRegistrationPlugin.RegisterMessage, NewRequest());
+                var job = db.Get("gr_job", Id(1)); var request = DispatchRequest(job); db.Invoke(JobWorkflowPlugin.DispatchMessage, request);
+                db.Get("gr_emaildispatch", Id(50))["gr_emailsent"] = true; db.FailWrite = 1;
+                Reject(() => db.Invoke(JobWorkflowPlugin.DispatchMessage, request), "SAVE_FAILED");
+                Check(job.GetAttributeValue<OptionSetValue>("gr_status").Value == JobWorkflowPlugin.Staging && db.Count("gr_emaildispatch") == 1, "Failed status confirmation changed delivery evidence");
+                db.FailWrite = 0; db.Invoke(JobWorkflowPlugin.DispatchMessage, request);
+                Check(db.Get("gr_job", job.Id).GetAttributeValue<OptionSetValue>("gr_status").Value == JobWorkflowPlugin.WithTechnician && db.Count("gr_emaildispatch") == 1, "Status confirmation retry was not safe");
             });
             Test("missing transaction, async execution and impersonation fail closed", () => {
                 var db = Fixture();
@@ -426,7 +492,7 @@ namespace ServiceOperations.JobRegistration.Tests
                     { "InitiatingUserId", identity }, { "MessageName", message }, { "InputParameters", request }, { "OutputParameters", output }
                 });
                 try {
-                    if (message == JobWorkflowPlugin.ManageMessage || message == JobWorkflowPlugin.VoidMessage || message == JobWorkflowPlugin.DispatchMessage)
+                    if (message == JobWorkflowPlugin.ManageMessage || message == JobWorkflowPlugin.UnmanageMessage || message == JobWorkflowPlugin.VoidMessage || message == JobWorkflowPlugin.DispatchMessage)
                         new JobWorkflowPlugin().Execute(new Provider(context, new Factory(this, service), new Tracer(this)));
                     else new JobRegistrationPlugin().Execute(new Provider(context, new Factory(this, service), new Tracer(this)));
                     service.Commit(); return output;

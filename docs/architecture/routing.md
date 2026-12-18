@@ -1,7 +1,7 @@
 # Routing architecture
 
 Source owners: [App.tsx](../../src/App.tsx), [Sidebar](../../src/Sidebar.tsx) and
-[capabilities](../../src/auth/applicationAccess.ts). Reviewed 10 October 2026.
+[capabilities](../../src/auth/applicationAccess.ts). Reviewed 1 December 2026.
 
 ## Management routes
 
@@ -12,18 +12,19 @@ L = legacy JobBookOnly. These are navigation boundaries, not server authorizatio
 | Route | Purpose | Modes |
 | --- | --- | --- |
 | `/` | Overview launchpad for F; redirects C to Jobs, O to reviews, B/L to Job Book | F/C/O/B/L |
+| `/analytics` | Private read-only Job Book volume analytics | Named owner plus F |
 | `/customers` | Customer Dashboard | F/C/O/B |
 | `/equipment` | Equipment Manager | F/C/O/B |
 | `/jobs` | Service Coordination | F/C |
 | `/job-book` | Job Book; live owner is still named JobBookPrototypeScreen | F/C/O/B/L |
 | `/job-card-reviews`, `/job-card-reviews/:reviewId` | Office review queue/workspace | F/C/O |
 | `/scheduling` | Scheduler | F/C |
-| `/wof` | WOF/REGO | F/C |
-| `/quotes` | Quotes; O read-only unless the additive Quote Creator claim is present | F/C/O |
+| `/wof` | WOF inspection and Job workflow | F/C |
+| `/rego` | Registration renewal register | F/C |
+| `/servicing` | Upcoming Equipment servicing register and Service Job creation | F/C |
+| `/quotes` | Quotes; O read-only unless the additive Quote Creator claim is assigned | F/C/O |
 | `/pricing` | Pricing | F/C |
 | `/staff`, `/mechanics` | Staff; old mechanics URL redirects to Staff | F |
-| `/maintenance-booking` | Maintenance Booking | F |
-| `/equipment/greentree-test` | GreenTree review; not dead despite filename | F |
 | `/equipment-map`, `/job-map` | Operational maps | F |
 | `/job-import` | Spreadsheet Job import | F |
 | `/equipment-photos` | Office Equipment photo upload | F |
@@ -56,6 +57,9 @@ loading boundaries stay in the shell. Preserve the MSAL callback bridge during b
 - Preserve filters, selected tabs and scroll where practical.
 - Keep public bearer-token routes outside the authenticated shell.
 - A new route requires updates to App, Sidebar/capabilities, this matrix and server authorization tests.
+- `/analytics` is an intentionally owner-only local pilot. Both its route and navigation require
+  the existing named-owner predicate plus Full Access. This is a client presentation boundary;
+  Dataverse continues to enforce the delegated account's underlying read privileges.
 - Test direct URLs and expired/unsupported-role sessions, not only visible menus.
 
 See [public portal](public-portal.md), [security](security.md) and the

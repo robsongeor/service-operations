@@ -27,6 +27,9 @@ export default function ServiceCoordinationViews({
             {watchlistEnabled && <button type="button" className={view === 'watchlist' ? 'active' : ''} aria-pressed={view === 'watchlist'} onClick={() => onChange('watchlist')}>
                 My watchlist
             </button>}
+            <button type="button" className={view === 'exceptions' ? 'active' : ''} aria-pressed={view === 'exceptions'} onClick={() => onChange('exceptions')}>
+                Workflow exceptions
+            </button>
         </nav>
     )
 }

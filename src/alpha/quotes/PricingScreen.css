@@ -126,6 +126,10 @@
     padding: 0 12px;
 }
 
+.pricing-toolbar-filters { display: flex; align-items: center; gap: 14px; }
+.pricing-category-filter { display: flex; align-items: center; gap: 7px; color: #56615b; font-size: .76rem; font-weight: 650; }
+.pricing-category-filter select { height: 35px; border: 1px solid #ced7d2; border-radius: 7px; background: #fff; padding: 0 9px; color: #34443c; }
+
 .pricing-show-inactive,
 .pricing-checkbox {
     display: flex;
@@ -432,6 +436,8 @@
     .pricing-table-shell {
         overflow-x: auto;
     }
+
+    .pricing-toolbar-filters { width: 100%; justify-content: space-between; }
 
     .pricing-table {
         min-width: 800px;

@@ -40,6 +40,7 @@ test('Job Book-only role cannot use the rest of the management application', () 
         canReviewJobCards: false,
         canViewQuotes: false,
         canEditQuotes: false,
+        canManageServicePricing: false,
         canViewEquipment: false,
         canEditEquipment: false,
         canMoveEquipment: true,
@@ -69,6 +70,7 @@ test('Job Card Admin has the five-area capability set with corrections but no co
         canReviewJobCards: true,
         canViewQuotes: true,
         canEditQuotes: false,
+        canManageServicePricing: false,
         canViewEquipment: true,
         canEditEquipment: false,
         canMoveEquipment: true,
@@ -88,6 +90,44 @@ test('Full Access takes precedence when Job Card Admin is also assigned', () => 
     assert.equal(access.canEditQuotes, true)
     assert.equal(access.canEditEquipment, true)
     assert.equal(access.canEditCustomers, true)
+    assert.equal(access.canManageServicePricing, true)
+})
+
+test('Quote Creator is additive to an admitted role and does not broaden other Office Admin capabilities', () => {
+    const options = { enforceAccessControl: true, isDevelopment: false }
+    const officeQuoteCreator = resolveApplicationAccess(accountWithRoles([
+        APPLICATION_ROLES.JOB_CARD_ADMIN,
+        APPLICATION_ROLES.QUOTE_CREATOR,
+    ]), options)
+    assert.equal(officeQuoteCreator.mode, 'job-card-admin')
+    assert.equal(officeQuoteCreator.canViewQuotes, true)
+    assert.equal(officeQuoteCreator.canEditQuotes, true)
+    assert.equal(officeQuoteCreator.canManageJobs, false)
+    assert.equal(officeQuoteCreator.canScheduleJobs, false)
+    assert.equal(officeQuoteCreator.canEditCustomers, false)
+    assert.equal(officeQuoteCreator.canEditEquipment, false)
+
+    const quoteCreatorOnly = resolveApplicationAccess(accountWithRoles([
+        APPLICATION_ROLES.QUOTE_CREATOR,
+    ]), options)
+    assert.equal(quoteCreatorOnly.mode, 'denied')
+    assert.equal(quoteCreatorOnly.canViewQuotes, false)
+    assert.equal(quoteCreatorOnly.canEditQuotes, false)
+})
+
+test('Job Card review is limited to Full Access, Service Coordinator and Office Admin', () => {
+    const options = { enforceAccessControl: true, isDevelopment: false }
+    const expected = new Map([
+        [APPLICATION_ROLES.FULL_ACCESS, true],
+        [APPLICATION_ROLES.SERVICE_COORDINATOR, true],
+        [APPLICATION_ROLES.JOB_CARD_ADMIN, true],
+        [APPLICATION_ROLES.JOB_BOOK_ADMIN, false],
+        [APPLICATION_ROLES.JOB_BOOK_ONLY, false],
+    ])
+    for (const [role, canReviewJobCards] of expected) {
+        assert.equal(resolveApplicationAccess(accountWithRoles([role]), options).canReviewJobCards, canReviewJobCards, role)
+    }
+    assert.equal(resolveApplicationAccess(accountWithRoles([]), options).canReviewJobCards, false)
 })
 
 test('Quote Creator is additive to an admitted role without broadening Office Admin access', () => {
@@ -130,15 +170,16 @@ test('only Full Access coordinators can manage Jobs, including development simul
     }
 })
 
-test('Job Book guards Manage job presentation and entry point while retaining Intake editing', () => {
+test('Job Book guards Service Coordination management while retaining Intake editing', () => {
     const screen = readFileSync(new URL('../src/alpha/job-book/JobBookPrototypeScreen.tsx', import.meta.url), 'utf8')
     assert.match(screen, /const \{ canManageJobs, canScheduleJobs, canCorrectJobDetails, canEmailAssignedTechnician \} = applicationAccessFromEnvironment\(account\)/)
-    assert.match(screen, /const openManageJob = \(row: JobBookRow\) => \{\s*if \(!canManageJobs \|\| \(!isEditableJobBookIntake\(row\) && !row\.registeredLedgerId\)\) return/)
-    assert.match(screen, /if \(UNIFIED_JOB_RUNTIME && row\.registeredLedgerId\) \{[\s\S]*?fetchJobForCorrection[\s\S]*?setManagingJob[\s\S]*?return\s*\}\s*setPromotionRow\(row\)/)
-    assert.match(screen, /\{canManageJobs && row\.coordinatorManaged !== true && <button[^>]*onClick=\{\(\) => openManageJob\(row\)\}>Manage job<\/button>\}/)
+    assert.match(screen, /const manageJob = async \(row: JobBookRow\) => \{\s*if \(!canManageJobs \|\| managingJobId \|\| \(!isEditableJobBookIntake\(row\) && !row\.linkedJobId\)\) return/)
+    assert.match(screen, /if \(!UNIFIED_JOB_RUNTIME \|\| !row\.linkedJobId\) \{\s*setPromotionRow\(row\)\s*return\s*\}/)
+    assert.match(screen, /fetchJobForCorrection\(token, row\.linkedJobId\)[\s\S]*?runJobWorkflow\(token, \{ kind: 'manage'/)
+    assert.match(screen, /\{canManageJobs && row\.coordinatorManaged !== true && <button[^>]*aria-label=\{managingThisJob \? 'Adding to Service Coordination' : 'Add to Service Coordination'\}[^>]*onClick=\{\(\) => void manageJob\(row\)\}>/)
     assert.match(screen, /canEditIntake\s*\? <button[^>]*onClick=\{\(\) => openIntakeEntryEditor\(row\)\}>Edit entry<\/button>/)
     assert.match(screen, /\{canManageJobs && promotionRow && promotionReadiness &&/)
-    assert.match(screen, /id="promotion-dialog-title">Manage job \{promotionRow\.jobNumber\}/)
+    assert.match(screen, /id="promotion-dialog-title">Add Job \{promotionRow\.jobNumber\} to Service Coordination/)
     assert.match(screen, /<button[^>]*disabled[^>]*>Create managed Job<\/button>/)
     assert.doesNotMatch(screen, /Prepare promotion/)
 })
@@ -149,7 +190,7 @@ test('unified production Jobs uses the bounded worklist without changing the def
     assert.match(screen, /useUnifiedJobWorklist\(completedArchiveRequested, \{/)
     assert.match(screen, /useJobs\(UNIFIED_JOB_RUNTIME \? \{ loadGlobalOperationalData: false/)
     assert.match(screen, /unifiedWorklist=\{UNIFIED_JOB_RUNTIME\}/)
-    assert.match(worklist, /fetchScope\(token, 'priority', current\)/)
+    assert.match(worklist, /fetchScope\(token, options\.workflowExceptions \? 'workflow-exceptions' : 'priority', current\)/)
     assert.match(worklist, /fetchScope\(token, 'deferred', current\)/)
     assert.match(worklist, /fetchScope\(token, 'recent-complete', current\)/)
     assert.match(worklist, /fetchScope\(token, 'complete-archive', current\)/)
@@ -259,7 +300,24 @@ test('coordinator retains operational capabilities without full-application navi
     const coordinator = resolveApplicationAccess(accountWithRoles([APPLICATION_ROLES.SERVICE_COORDINATOR]), options)
     assert.equal(coordinator.mode, 'service-coordinator')
     assert.equal(coordinator.canUseFullApplication, false)
-    for (const key of Object.keys(full).filter((key) => key.startsWith('can') && key !== 'canUseFullApplication')) assert.equal(coordinator[key as keyof typeof coordinator], full[key as keyof typeof full], key)
+    assert.equal(coordinator.canManageServicePricing, false)
+    for (const key of Object.keys(full).filter((key) => key.startsWith('can') && !['canUseFullApplication', 'canManageServicePricing'].includes(key))) assert.equal(coordinator[key as keyof typeof coordinator], full[key as keyof typeof full], key)
+})
+
+test('Service Pricing administration is restricted to Full Access in capabilities, routes and navigation', () => {
+    const options = { enforceAccessControl: true, isDevelopment: false }
+    assert.equal(resolveApplicationAccess(accountWithRoles([APPLICATION_ROLES.FULL_ACCESS]), options).canManageServicePricing, true)
+    assert.equal(resolveApplicationAccess(accountWithRoles([APPLICATION_ROLES.SERVICE_COORDINATOR]), options).canManageServicePricing, false)
+    const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')
+    const sidebar = readFileSync(new URL('../src/Sidebar.tsx', import.meta.url), 'utf8')
+    const accessSource = readFileSync(new URL('../src/auth/applicationAccess.ts', import.meta.url), 'utf8')
+    const coordinatorPaths = accessSource.slice(
+        accessSource.indexOf('export const SERVICE_COORDINATOR_NAVIGATION_PATHS'),
+        accessSource.indexOf('] as const'),
+    )
+    assert.doesNotMatch(coordinatorPaths, /service-pricing/)
+    assert.match(app, /path="\/service-pricing" element=\{access\.canManageServicePricing/)
+    assert.match(sidebar, /item\.path !== '\/service-pricing' \|\| access\.canManageServicePricing/)
 })
 
 test('only operational roles can create Job schedule options', () => {
@@ -300,17 +358,29 @@ test('App and Sidebar enforce the Service Coordinator screen boundary', () => {
     assert.ok(coordinatorRoutes)
     assert.match(coordinatorRoutes, /Navigate to="\/jobs"/)
     assert.match(coordinatorRoutes, /path="\*" element=\{<AccessDeniedScreen/)
-    for (const route of ['/customers', '/equipment', '/wof', '/jobs', '/job-card-reviews', '/job-book', '/scheduling', '/quotes', '/pricing']) {
+    for (const route of ['/customers', '/equipment', '/wof', '/rego', '/servicing', '/jobs', '/job-card-reviews', '/job-book', '/scheduling', '/quotes', '/pricing']) {
         assert.ok(coordinatorRoutes.includes(`path="${route}"`), `allowed route ${route}`)
         assert.ok(access.includes(`'${route}'`), `navigation path ${route}`)
     }
-    for (const route of ['/', '/staff', '/maintenance-booking', '/job-import', '/equipment-photos', '/equipment/greentree-test', '/equipment-map', '/job-map', '/site-checks', '/chargeable-invoices', '/site-checks/checklists']) {
+    for (const route of ['/', '/staff', '/job-import', '/equipment-photos', '/equipment-map', '/job-map', '/site-checks', '/chargeable-invoices', '/site-checks/checklists']) {
         if (route !== '/') assert.ok(!coordinatorRoutes.includes(`path="${route}"`), `restricted route ${route}`)
         assert.ok(!access.includes(`'${route}',`), `restricted navigation path ${route}`)
     }
     assert.match(sidebar, /access\.mode === 'service-coordinator'/)
     assert.match(sidebar, /SERVICE_COORDINATOR_NAVIGATION_PATHS\.includes/)
     assert.match(sidebar, /isAdmin && access\.mode === 'full'/)
+})
+
+test('private analytics is limited to the named owner with Full Access', () => {
+    const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')
+    const sidebar = readFileSync(new URL('../src/Sidebar.tsx', import.meta.url), 'utf8')
+    assert.match(app, /const privateAnalyticsAvailable = isOwner && access\.mode === 'full'/)
+    assert.match(app, /path="\/analytics" element=\{privateAnalyticsAvailable/)
+    assert.match(app, /<AccessDeniedScreen access=\{access\} user=\{signedInUser\} restrictedRoute/)
+    assert.match(sidebar, /isAdmin && access\.mode === 'full'/)
+    assert.match(sidebar, /label: 'Analytics', shortLabel: 'AN', path: '\/analytics'/)
+    const coordinatorRoutes = app.match(/access\.mode === 'service-coordinator' \? <Routes>([\s\S]*?)<\/Routes> : access\.mode === 'job-book-only'/)?.[1] ?? ''
+    assert.doesNotMatch(coordinatorRoutes, /analytics/)
 })
 test('Job Book Admin separates corrections and master data from dispatch, markers and review', () => {
     const options = { enforceAccessControl: true, isDevelopment: false }

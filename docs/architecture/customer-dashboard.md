@@ -26,6 +26,14 @@ The dashboard composes data owned by other features. It may coordinate navigatio
 presentation state, but it does not create a separate Customer data model or reimplement
 Equipment, Job, Quote, or WOF rules.
 
+Jobs created from the Customer Dashboard are operational Service Coordination work. Creation marks
+them `gr_coordinatormanaged=true` and records the signed-in user's Service Operations home branch in
+`gr_operatingbranch`, using the same regional boundary as direct creation from V3 Service
+Coordination. If branch resolution is enabled but the user's region cannot be resolved, creation is
+blocked rather than saving a branchless Job that V3 cannot display. This applies before permanent
+regional Job Number allocation; the new Job therefore appears immediately in that region's Staging
+worklist.
+
 ## Major Dataverse Relationships
 
 - Customer owns Sites.
@@ -45,6 +53,30 @@ same 360-day usage forecast used by the Equipment drawer. At 40% confidence or h
 hours determine the displayed status and primary next service; below that threshold, the saved
 maintenance-profile calendar date remains the fallback. This avoids per-Equipment history requests
 while keeping row status, customer totals, and Equipment details consistent.
+
+The Customer **Servicing** tab is the account-onboarding surface for planned servicing. It reuses
+the selected Customer's bounded Equipment, Job and Service Plan collections and the same maintenance
+projection as Sites and `/servicing`. Rows show Site, explicit ownership, Servicing Status, last
+known hour meter, next service, maintenance status and the shared data-quality indicator. Search,
+Site, ownership and status filters support customer fleets containing both Liftrucks rentals and
+customer-owned machines.
+
+Activation is deliberately select-and-confirm. **Add to servicing**, **Mark not active** and
+**Return to not configured** PATCH only `gr_servicingstatus` with each Equipment row's ETag. Missing
+history or schedule evidence never blocks activation: the active machine remains visible with
+Schedule unavailable, Needs setup and an amber warning explaining the missing evidence. Ownership,
+maintenance configuration, plans, meters and history are not changed or inferred by the bulk action.
+Successful writes invalidate the customer and servicing projections; conflicts remain selected for
+refresh and retry.
+
+The same selection supports a separate bulk Default Maintenance Profile action for High Usage,
+Standard and Low Usage. It changes only `gr_maintenanceprofile`, then reconciles the selected
+Equipment's existing service-plan due dates to the new timeframe without creating missing plans.
+Servicing Status, ownership, power type,
+programme, meters and historical baselines remain unchanged. Custom is intentionally excluded from
+bulk selection because its A/B/C day intervals must be configured for each machine. The action is
+available only to roles with full Equipment maintenance-edit permission; partial failures remain
+selected for refresh and retry.
 
 The Customer search opens with its input focused when the dashboard route mounts, so keyboard
 input can begin immediately. The selected Customer ID is retained in account-scoped browser
@@ -252,8 +284,16 @@ queries and do not start the global Jobs list.
 - Equipment transfer changes the current Equipment Site lookup and may explicitly adopt the
   destination maintenance default. It never rewrites historical Jobs, service plans, or
   maintenance history.
+- Customer servicing selection changes only explicit Equipment Servicing Status. It never changes
+  ownership or treats ownership as servicing authority. Only Active Servicing contributes to the
+  Customer's due-soon and overdue service totals.
 - The Last Known Hour Meter recorded date is derived from the latest already-loaded completed
   Job containing an hour-meter reading, avoiding per-row Dataverse requests.
+- Customer Servicing never treats a missing Equipment meter as zero: hour-based remaining values
+  stay unavailable until a meter is recorded. If the saved meter is below the highest completed
+  service reading, the table preserves and flags the stale saved value but uses the completed-service
+  reading as the calculation floor. This is a display and sorting safeguard only; it does not write
+  to Equipment or maintenance history.
 - Disabled Site Check schedules do not participate in status reporting or allow new checks,
   but their historical data is never cleared.
 - PO routing is current configuration. It never proves email delivery or PO receipt and does not

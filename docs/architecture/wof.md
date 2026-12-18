@@ -10,8 +10,9 @@ the [application audit](../reviews/2026-10-10-application-audit.md).
 The agreed target is for a type-specific WOF Job Card to capture the new WOF expiry and all other
 evidence required by the existing atomic WOF completion operation. The current office-entered
 completion dialog remains in place until that card, review/correction path and processor are safely
-implemented. Automatic Completion Review → Complete processing is on hold; see
-[Jobs — Deferred type-specific Job Card completion](jobs.md#deferred-type-specific-job-card-completion).
+implemented. Generic all-required-cards-processed completion is local and meter-gated, but WOF's
+type-specific expiry side effects remain deferred; see
+[Jobs — Reviewed Job Card completion](jobs.md#reviewed-job-card-completion).
 
 ## Purpose
 
@@ -37,6 +38,15 @@ The table settings dialog can copy every Due Soon and Expired row, independent o
 search, as a rich HTML table with a tab-separated fallback for email clients. It uses the register's
 already-loaded projection and includes the linked Job Number when one exists; copying performs no
 additional Dataverse read or mutation.
+
+The separate `/rego` workspace owns registration renewal monitoring. It reuses the shared Equipment
+projection and road-registration eligibility, but does not create Jobs or WOF Inspections. It shows
+Action Required, Due Soon, Expired, Missing Expiry, Current and All views; its configurable due-soon
+threshold and selected sort are stored per signed-in browser account. Renewal writes only the
+normalized registration number and Date Only REGO expiry under the Equipment ETag. A `412` conflict
+is surfaced for reload/review, and the successful write invalidates shared Equipment and dependent
+Customer/Map queries. The Settings action can copy the complete action population into escaped HTML
+and tab-separated email formats without changing Dataverse.
 
 ### Progressive data-loading contract
 
@@ -78,6 +88,8 @@ See `docs/wof-dataverse-schema.md` for schema detail.
 
 `equipmentCompliance.ts` owns typed compliance choices and eligibility. Shared Date Only
 helpers parse, format, load, and save WOF and registration dates without timezone shifts.
+`RegoScreen`, `regoRules` and `regoApi` own the focused renewal queue, validation and guarded
+Equipment update. WOF and REGO share Equipment facts but retain separate operational workflows.
 
 ## Important Business Rules
 
@@ -91,12 +103,19 @@ helpers parse, format, load, and save WOF and registration dates without timezon
 - Date Only values must retain their calendar date across environments.
 - Only one unfinished WOF cycle may exist per Equipment. Creation must recheck Dataverse
   immediately before saving and direct the user to the existing Job when one is present.
+- A WOF Inspection link only claims that cycle when its linked Job is a WOF Job. A Job of
+  another type that was incorrectly linked is left unchanged and ignored by the WOF queue and
+  creation guard, allowing a fresh WOF Job and Inspection to be created for the Equipment.
+- When a planned WOF Inspection is mistakenly attached to a Job that must be preserved, the
+  WOF queue can dismiss that association by cancelling only the planned Inspection. The linked
+  Job is not edited or deleted, and the cancelled marker prevents it being reused by WOF repair.
 - If Job creation succeeded but its WOF Inspection write failed, retrying from the WOF queue
   repairs the missing Inspection link against that active Job instead of creating a duplicate.
 - A completed Inspection remains ready for office administration until its new expiry is
   written to the Equipment record. The Equipment then returns to normal expiry monitoring.
 - When the unified Job workflow gate is enabled (as in the V2 workflow), WOF no longer supplies or edits `gr_jobnumber`.
-  New WOF Jobs remain unnumbered Staging work and existing numbers are read-only. After creation,
+  New WOF Jobs remain unnumbered Staging work, are explicitly marked as Service Coordination work
+  with the signed-in coordinator's operating branch, and existing numbers are read-only. After creation,
   the Jobs **WOF** tab exposes the guarded regional allocation operation. It changes only the Job
   number and creates its linked ledger; target testing remains required before enablement.
 - A WOF Job cannot transition to Complete until a valid new expiry is supplied. Completion

@@ -104,7 +104,7 @@ function applyOfficeTransition(record, payload, actorValue, occurredOn = new Dat
     const action = payload?.action
     const nextStatus = action === 'recordCorrection' ? deriveOfficeStatus(record) : TRANSITIONS[action]
     if (!nextStatus) throw reviewError(400, 'Unknown review action.')
-    const allowedKeys = new Set(['action', 'etag', 'note', 'greentreeReference', 'meterApproval'])
+    const allowedKeys = new Set(['action', 'etag', 'note', 'greentreeReference'])
     if (Object.keys(payload || {}).some((key) => !allowedKeys.has(key))) throw reviewError(400, 'The review action contains unsupported fields.')
     const currentStatus = deriveOfficeStatus(record)
     if (TERMINAL_OFFICE_STATUSES.has(currentStatus) && action !== 'recordCorrection') throw reviewError(409, 'This review already has a final office outcome.', 'terminal')
@@ -116,8 +116,7 @@ function applyOfficeTransition(record, payload, actorValue, occurredOn = new Dat
     const greentreeReference = plainText(payload.greentreeReference, GREENTREE_REFERENCE_MAX_LENGTH, 'GreenTree reference')
     if (action !== 'completeGreenTreeProcessing' && greentreeReference) throw reviewError(400, 'A GreenTree reference is only valid for GreenTree processing.')
     const actor = safeActor(actorValue)
-    if (action !== 'completeGreenTreeProcessing' && payload.meterApproval != null) throw reviewError(400, 'Meter approval is only valid when completing office processing.')
-    const meterFields = action === 'completeGreenTreeProcessing' ? prepareMeterApproval(record, payload.meterApproval, actor, occurredOn) : {}
+    const meterFields = action === 'completeGreenTreeProcessing' ? prepareMeterApproval(record, actor, occurredOn) : {}
     const activities = safeActivities(record)
     if (activities.length >= OFFICE_ACTIVITY_LIMIT) throw reviewError(409, 'The office activity limit has been reached.', 'activity-limit')
     const activity = {

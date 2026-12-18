@@ -8,6 +8,7 @@ const originalEnvironment = {
     VITE_DATAVERSE_URL: process.env.VITE_DATAVERSE_URL,
     LIFTTRUCKS_API_USERNAME: process.env.LIFTTRUCKS_API_USERNAME,
     LIFTTRUCKS_API_PASSWORD: process.env.LIFTTRUCKS_API_PASSWORD,
+    LIFTTRUCKS_API_KEY: process.env.LIFTTRUCKS_API_KEY,
 }
 
 function restoreEnvironment() {
@@ -69,6 +70,7 @@ test('validates Dataverse identity before forwarding an authenticated request', 
     process.env.DATAVERSE_URL = 'https://example.crm.dynamics.com'
     process.env.LIFTTRUCKS_API_USERNAME = 'server-user'
     process.env.LIFTTRUCKS_API_PASSWORD = 'server-password'
+    process.env.LIFTTRUCKS_API_KEY = 'server-key'
     const urls = []
     global.fetch = async (url, options) => {
         urls.push(String(url))
@@ -86,12 +88,14 @@ test('validates Dataverse identity before forwarding an authenticated request', 
     assert.equal(urls.length, 2)
     assert.match(urls[0], /WhoAmI$/)
     assert.match(urls[1], /\/api\/01\/JCJob\/J123/)
+    assert.equal(new URL(urls[1]).searchParams.get('ApiKey'), 'server-key')
 })
 
 test('returns a safe configuration error only after authentication succeeds', { concurrency: false }, async () => {
     process.env.DATAVERSE_URL = 'https://example.crm.dynamics.com'
     delete process.env.LIFTTRUCKS_API_USERNAME
     delete process.env.LIFTTRUCKS_API_PASSWORD
+    delete process.env.LIFTTRUCKS_API_KEY
     let fetchCalls = 0
     global.fetch = async () => {
         fetchCalls += 1
@@ -109,6 +113,7 @@ test('does not expose an upstream error response body', { concurrency: false }, 
     process.env.DATAVERSE_URL = 'https://example.crm.dynamics.com'
     process.env.LIFTTRUCKS_API_USERNAME = 'server-user'
     process.env.LIFTTRUCKS_API_PASSWORD = 'server-password'
+    process.env.LIFTTRUCKS_API_KEY = 'server-key'
     global.fetch = async (url) => {
         if (String(url).endsWith('/WhoAmI')) {
             return Response.json({ UserId: '00000000-0000-4000-8000-000000000001' })

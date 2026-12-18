@@ -78,6 +78,30 @@
     color: #8b3831;
 }
 
+.job-book-row-actions .job-book-manage-action {
+    color: #08776c;
+    border-color: #79bdb4;
+    background: #e7f6f3;
+}
+
+.job-book-row-actions .job-book-manage-action:hover:not(:disabled) {
+    color: #075e57;
+    border-color: #08776c;
+    background: #d4eee9;
+}
+.job-book-row-actions .job-book-manage-action.managing {
+    color: #075e57;
+    border-color: #08776c;
+    background: #d4eee9;
+}
+.job-book-row-actions .job-book-manage-action.managing svg {
+    animation: job-book-manage-pulse 0.8s ease-in-out infinite alternate;
+}
+@keyframes job-book-manage-pulse {
+    from { opacity: 0.35; }
+    to { opacity: 1; }
+}
+
 .job-book-row-actions button:disabled {
     opacity: .55;
     cursor: not-allowed;
@@ -934,9 +958,10 @@
     width: 100%;
     min-width: 0;
     max-width: 100%;
-    overflow-x: auto;
-    overflow-y: visible;
+    max-height: max(280px, calc(100dvh - 204px));
+    overflow: auto;
     overscroll-behavior-x: contain;
+    scrollbar-gutter: stable;
     border: 0;
     border-top: 1px solid #dfe4e1;
     border-radius: 0 0 14px 14px;
@@ -946,11 +971,11 @@
 
 .job-book-page-loader {
     display: flex;
-    min-height: 56px;
+    min-height: 36px;
     align-items: center;
     justify-content: center;
     gap: 12px;
-    padding: 12px 18px 18px;
+    padding: 6px 18px;
     color: #66736e;
     font-size: .75rem;
 }
@@ -996,6 +1021,21 @@
     border-radius: 50%;
     background: #dff2e7;
     color: #25623b;
+    font-size: .58rem;
+    font-weight: 900;
+}
+
+.job-book-quote-indicator {
+    display: inline-flex;
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #9d83b6;
+    border-radius: 50%;
+    background: #f2eafb;
+    color: #684485;
     font-size: .58rem;
     font-weight: 900;
 }
@@ -1124,24 +1164,29 @@
 }
 
 .job-book-grid .mechanic-column {
-    width: 130px;
-    min-width: 130px;
+    width: 100px;
+    min-width: 100px;
 }
 
 .job-book-grid .gt-entry-column {
-    width: 140px;
-    min-width: 140px;
+    width: 92px;
+    min-width: 92px;
 }
 
 .job-book-grid .timecloud-entry-column {
-    width: 110px;
-    min-width: 110px;
+    width: 98px;
+    min-width: 98px;
 }
 
 .job-book-grid .address-column,
 .job-book-grid .job-book-address-cell {
-    width: 330px;
-    min-width: 330px;
+    width: 270px;
+    min-width: 270px;
+}
+
+.job-book-grid .customer-po-column {
+    width: 105px;
+    min-width: 105px;
 }
 
 .job-book-grid input,
@@ -1283,6 +1328,16 @@
     color: #68756f;
     font-size: 0.62rem;
     font-weight: 600;
+}
+
+.job-book-equipment-value .job-book-equipment-alternates {
+    min-width: 0;
+    overflow: hidden;
+    color: #237262;
+    font-size: 0.6rem;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .job-book-customer-value strong {

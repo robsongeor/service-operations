@@ -32,6 +32,11 @@ export default function QuotesScreen({ readOnly = false }: { readOnly?: boolean 
         customers,
         equipment,
         pricingItems,
+        servicePricingItems,
+        serviceFamilies,
+        serviceFamiliesLoading,
+        serviceFamiliesError,
+        retryServiceFamilies,
         staff,
         staffLoading,
         staffError,
@@ -294,6 +299,11 @@ export default function QuotesScreen({ readOnly = false }: { readOnly?: boolean 
                     customers={customers}
                     equipment={equipment}
                     pricingItems={pricingItems}
+                    servicePricingItems={servicePricingItems}
+                    serviceFamilies={serviceFamilies}
+                    serviceFamiliesLoading={serviceFamiliesLoading}
+                    serviceFamiliesError={serviceFamiliesError}
+                    onRetryServiceFamilies={() => { void retryServiceFamilies().catch(() => undefined) }}
                     staff={staff}
                     staffLoading={staffLoading}
                     staffError={staffError}

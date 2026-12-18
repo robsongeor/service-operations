@@ -3,8 +3,6 @@ import type { Equipment } from '../types/equipment.types'
 import type { Customer } from '../types/customer.types'
 import type { Site } from '../types/site.types'
 import type { SiteContact } from '../types/siteContact.types'
-import { SERVICE_TYPES } from '../../equipment/servicePlans/equipmentServicePlan.types'
-import { isServiceTypeEnabled } from '../../equipment/servicePlans/maintenanceConfiguration'
 import type { useJobEditor } from '../hooks/useJobEditor'
 import JobSiteCreatePanel, { type JobSiteCreateInput } from './JobSiteCreatePanel'
 import JobContactCreatePanel, { type JobContactCreateInput } from './JobContactCreatePanel'
@@ -33,6 +31,7 @@ type Props = JobRelationshipLookupProps & {
     manageEquipmentLocation?: boolean
     correctionsOnly?: boolean
     allowCorrectionMasterCreation?: boolean
+    allowCorrectionContactCreation?: boolean
     hideHeading?: boolean
     useLocationSummary?: boolean
     deferLocationUntilEquipmentChoice?: boolean
@@ -61,6 +60,7 @@ export default function JobRelationshipFields({
     manageEquipmentLocation = false,
     correctionsOnly = false,
     allowCorrectionMasterCreation = false,
+    allowCorrectionContactCreation = false,
     hideHeading = false,
     useLocationSummary = false,
     deferLocationUntilEquipmentChoice = false,
@@ -88,6 +88,7 @@ export default function JobRelationshipFields({
         filteredSites, filteredContacts, selectCustomer, selectSite,
     } = editor
     const [panel, setPanel] = useState<Panel>('')
+    const [customerCreateOpen, setCustomerCreateOpen] = useState(false)
     const [editingLocation, setEditingLocation] = useState(false)
     const selectedEquipment = equipmentList.find((item) => item.gr_equipmentid === draft.equipmentId)
     const selectedSite = filteredSites.find((site) => site.gr_siteid === draft.siteId) ?? selectedEquipment?.gr_Site
@@ -198,7 +199,6 @@ export default function JobRelationshipFields({
         setDraft((current) => ({
             ...current,
             equipmentId: item.gr_equipmentid,
-            serviceType: correctionsOnly || isServiceTypeEnabled(item, current.serviceType) ? current.serviceType : SERVICE_TYPES.NONE,
         }))
         const site = item.gr_Site
         const customer = site?.gr_Customer
@@ -318,11 +318,16 @@ export default function JobRelationshipFields({
                     selectCustomer(customerId)
                 }}
                 onCreateCustomerAndSite={correctionsOnly && !allowCorrectionMasterCreation ? undefined : createCustomerAndSite}
+                createPresentation="drawer"
+                onCreateOpenChange={(open) => {
+                    setCustomerCreateOpen(open)
+                    if (open) setPanel('')
+                }}
             />
         </div>)}
 
-        {showRelationshipFields && !showLocationSummary && <JobSiteContactFields
-            showSite={!hasEquipmentLocation}
+        {showRelationshipFields && !customerCreateOpen && <JobSiteContactFields
+            showSite={!hasEquipmentLocation && !showLocationSummary}
             locationRequired={locationRequired}
             siteError={locationErrors?.site}
             addressError={locationErrors?.address}
@@ -341,11 +346,11 @@ export default function JobRelationshipFields({
             }}
             onContactChange={(contactId) => setDraft((current) => ({ ...current, contactId }))}
             onAddSite={correctionsOnly ? undefined : () => openPanel('site')}
-            onAddContact={correctionsOnly ? undefined : () => openPanel('contact')}
+            onAddContact={correctionsOnly && !allowCorrectionContactCreation ? undefined : () => openPanel('contact')}
             onRetrySites={() => setSiteLoadAttempt((current) => current + 1)}
             onRetryContacts={() => setContactLoadAttempt((current) => current + 1)}
         />}
-        {correctionsOnly && !showLocationSummary && !hasEquipmentLocation && draft.siteId && <label className="job-edit-field job-edit-field-wide"><span>Site address</span><input readOnly value={filteredSites.find((site) => site.gr_siteid === draft.siteId)?.gr_address ?? ''} /><small>The address comes from the selected Site. Correcting this Job does not edit the shared Site record or move Equipment.</small></label>}
+        {correctionsOnly && !customerCreateOpen && !showLocationSummary && !hasEquipmentLocation && draft.siteId && <label className="job-edit-field job-edit-field-wide"><span>Site address</span><input readOnly value={filteredSites.find((site) => site.gr_siteid === draft.siteId)?.gr_address ?? ''} /><small>The address comes from the selected Site. Correcting this Job does not edit the shared Site record or move Equipment.</small></label>}
         {panel === 'site' && <JobSiteCreatePanel key={draft.customerId} customerName={customerSearch}
             description="Create and select this Site for the job." onCreate={createSite} onCancel={() => setPanel('')} />}
 

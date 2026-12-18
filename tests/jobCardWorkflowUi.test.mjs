@@ -192,6 +192,11 @@ test('Open jobs shows sent progress, not fabricated submission evidence or edita
     assert.match(markup, /1 of 1 shown/)
     assert.match(markup, /Unsent and unnumbered jobs remain in staging/)
     assert.doesNotMatch(markup, /href="\/jobs|href="\/job-card-reviews\/|Sort by photos|review-office-status-filter|review-administrator-filter|Reported attention|>Review →</)
+
+    const loading = renderQueue({ queueView: 'open', busy: true, truncated: true, canLoadMore: true, items: [{ ...base, dispatchId: 'sent-1', sentOn: '2026-10-01T23:00:00Z' }] }, '/job-card-reviews?view=open')
+    assert.match(loading, /Loading the remaining open jobs/)
+    assert.match(loading, /1 loaded so far/)
+    assert.doesNotMatch(loading, />Load more</)
 })
 
 test('Review explains notes-only clarification; Completed never relabels legacy outcomes as GreenTree processing', () => {
@@ -221,6 +226,25 @@ test('queue API preserves truncation metadata and delegated read-only authentica
     assert.deepEqual(await reviewApi.fetchPendingJobCardReviews('fixture-token'), { items: [], truncated: true })
 })
 
+test('Open jobs automatically follows every available queue page and removes duplicate rows', async (t) => {
+    const offsets = []
+    t.mock.method(globalThis, 'fetch', async (input, options) => {
+        const url = new URL(String(input), 'http://localhost')
+        offsets.push(url.searchParams.get('offset'))
+        assert.equal(url.searchParams.get('view'), 'open')
+        assert.equal(url.searchParams.get('limit'), '100')
+        assert.equal(options.headers['X-Dataverse-Authorization'], 'Bearer fixture-token')
+        if (offsets.length === 1) return Response.json({ items: [{ dispatchId: 'sent-1' }], view: 'open', hasMore: true, nextOffset: 100 })
+        return Response.json({ items: [{ dispatchId: 'sent-2' }, { dispatchId: 'sent-1' }], view: 'open', hasMore: false })
+    })
+    const progress = []
+    const result = await reviewApi.fetchAllOpenJobCardReviews('fixture-token', (page) => progress.push(page.items.length))
+    assert.deepEqual(offsets, ['0', '100'])
+    assert.deepEqual(progress, [1, 2])
+    assert.deepEqual(result.items.map((item) => item.dispatchId), ['sent-1', 'sent-2'])
+    assert.equal(result.hasMore, false)
+})
+
 test('Jobs still renders operational filters, sort state and actions using the same table primitives', () => {
     const markup = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(JobsTable, {
         jobs: [fixture({ createdon: '2026-10-01T23:00:00Z' })], visibleStatuses: defaultJobsView.visibleStatuses, viewState: defaultJobsView,
@@ -232,6 +256,22 @@ test('Jobs still renders operational filters, sort state and actions using the s
     for (const value of ['operations-table-panel', 'operations-table-toolbar', 'operations-filter-pills', 'operations-table-sort', 'Sort by status priority', 'Sort by created date', 'Filter jobs by office attention', 'Job cards']) assert.ok(markup.includes(value), value)
     assert.match(markup, /aria-sort="ascending"/)
     assert.match(markup, /TEST ONLY/)
+    assert.match(markup, /jobs-table-status-label/)
+    assert.doesNotMatch(markup, /aria-label="Job status"/)
+})
+
+test('office reviewers can request bounded operational status reconciliation', async (t) => {
+    t.mock.method(globalThis, 'fetch', async (_input, options) => {
+        assert.equal(options.method, 'POST')
+        assert.equal(options.headers['X-Dataverse-Authorization'], 'Bearer fixture-token')
+        assert.deepEqual(JSON.parse(String(options.body)), { action: 'reconcileOperationalStatuses' })
+        return Response.json({
+            pendingRecords: 2, jobsChecked: 1, eligible: 1,
+            movedToCompletionReview: 1, completed: 0, unchanged: 0, failed: 0, truncated: false,
+        })
+    })
+    const result = await reviewApi.reconcileJobCardOperationalStatuses('fixture-token')
+    assert.equal(result.movedToCompletionReview, 1)
 })
 
 test('review return link only accepts the review queue and preserves its filters', () => {

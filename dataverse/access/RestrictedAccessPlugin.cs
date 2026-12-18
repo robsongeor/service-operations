@@ -122,6 +122,16 @@ namespace ServiceOperations.Access
                 if (IsRegistrationChild(context, target) || IsRegisteredVoidChild(context, target) || IsInitialDispatchChild(context, target)) return;
                 TraceRegistrationDenial(tracing, context, target);
             }
+            if (target.LogicalName == "gr_job" && context.MessageName == "Update" &&
+                (target.Contains("gr_mechanic") || target.Contains("gr_externalsupplierdetails")))
+            {
+                var current = service.Retrieve("gr_job", target.Id, new ColumnSet("gr_mechanic", "gr_externalsupplierdetails"));
+                Entity mechanic = null;
+                var reference = target.Contains("gr_mechanic") ? target.GetAttributeValue<EntityReference>("gr_mechanic") : null;
+                if (reference != null && reference.LogicalName == "gr_mechanic" && reference.Id != Guid.Empty)
+                    mechanic = service.Retrieve("gr_mechanic", reference.Id, new ColumnSet("statecode", "gr_jobassignmentenabled"));
+                RestrictedWritePolicy.ValidateJobAssignment(target, current, mechanic);
+            }
             RestrictedWritePolicy.Validate(profile, context.MessageName, target, before, context.InitiatingUserId);
         }
 
@@ -178,6 +188,8 @@ namespace ServiceOperations.Access
                 if (target.LogicalName == "gr_job" && context.MessageName == "Create" && creating)
                 {
                     var expected = new HashSet<string>(new[] { "gr_description", "gr_ordernumber", "gr_site", "gr_status", "gr_coordinatormanaged", "gr_operatingbranch" });
+                    if (SuppliedChoice(parent.InputParameters, "JobType")) expected.Add("gr_jobtype");
+                    if (SuppliedChoice(parent.InputParameters, "ServiceType")) expected.Add("gr_servicetype");
                     foreach (var pair in new[] { new[] { "EquipmentId", "gr_equipment", "gr_equipment" }, new[] { "ContactId", "gr_contact", "gr_contact" }, new[] { "MechanicId", "gr_mechanic", "gr_mechanic" } })
                         if (parent.InputParameters.Contains(pair[0]) && parent.InputParameters[pair[0]] is Guid && (Guid)parent.InputParameters[pair[0]] != Guid.Empty) expected.Add(pair[1]);
                     string externalSupplier = parent.InputParameters.Contains("ExternalSupplierDetails") ? parent.InputParameters["ExternalSupplierDetails"] as string : null;
@@ -195,6 +207,8 @@ namespace ServiceOperations.Access
                         branch != null && branch.Value == BranchValue(book) &&
                         !target.GetAttributeValue<bool>("gr_coordinatormanaged") &&
                         SameText(parent.InputParameters, "Description", target.GetAttributeValue<string>("gr_description")) &&
+                        SameOptionalChoice(parent.InputParameters, "JobType", target, "gr_jobtype") &&
+                        SameOptionalChoice(parent.InputParameters, "ServiceType", target, "gr_servicetype") &&
                         SameText(parent.InputParameters, "OrderNumber", target.GetAttributeValue<string>("gr_ordernumber")) &&
                         SameText(parent.InputParameters, "ExternalSupplierDetails", target.GetAttributeValue<string>("gr_externalsupplierdetails"));
                 }
@@ -276,6 +290,23 @@ namespace ServiceOperations.Access
             string supplied = inputs.Contains(input) ? inputs[input] as string : null;
             return String.Equals((supplied ?? "").Trim(), value ?? "", StringComparison.Ordinal);
         }
+        static bool SameChoice(ParameterCollection inputs, string input, Entity target, string field)
+        {
+            var value = target.GetAttributeValue<OptionSetValue>(field);
+            return inputs.Contains(input) && inputs[input] is int && value != null && value.Value == (int)inputs[input];
+        }
+        static bool SameOptionalChoice(ParameterCollection inputs, string input, Entity target, string field)
+        {
+            bool supplied = SuppliedChoice(inputs, input);
+            return supplied ? SameChoice(inputs, input, target, field) : !target.Contains(field) ||
+                (target.GetAttributeValue<OptionSetValue>(field) != null && target.GetAttributeValue<OptionSetValue>(field).Value == 122830003);
+        }
+        static bool SuppliedChoice(ParameterCollection inputs, string input)
+        {
+            // Optional Integer Custom API parameters can arrive as zero when omitted by
+            // legacy Web API clients. Zero is not a valid classification Choice value.
+            return inputs.Contains(input) && inputs[input] is int && (int)inputs[input] != 0;
+        }
         static bool ValidNumber(string book, string number)
         {
             if (String.IsNullOrWhiteSpace(number) || number.Length > 30) return false;
@@ -319,16 +350,23 @@ namespace ServiceOperations.Access
 
         internal static bool IsInitialDispatchChild(IPluginExecutionContext context, Entity target)
         {
-            if (context.MessageName != "Create" || target.LogicalName != "gr_emaildispatch") return false;
             var parent = context.ParentContext;
             for (int depth = 0; parent != null && depth < 8; depth++, parent = parent.ParentContext)
             {
                 if (parent.Stage != 30 || parent.Mode != 0 || !parent.IsInTransaction || parent.InitiatingUserId != context.InitiatingUserId ||
                     parent.MessageName != "gr_QueueInitialJobDispatch") continue;
+                if (context.MessageName == "Update" && target.LogicalName == "gr_job")
+                {
+                    var status = target.GetAttributeValue<OptionSetValue>("gr_status");
+                    return parent.InputParameters.Contains("JobId") && parent.InputParameters["JobId"] is Guid &&
+                        (Guid)parent.InputParameters["JobId"] == target.Id && RegistrationFields(target, new[] { "gr_status" }) &&
+                        target.Contains("gr_status") && status != null && status.Value == 122830000;
+                }
+                if (context.MessageName != "Create" || target.LogicalName != "gr_emaildispatch") return false;
                 var expected = new HashSet<string>(new[] { "gr_name", "gr_recipientemail", "gr_recipientname", "gr_subject", "gr_body", "gr_emailsent", "gr_requestedon", "gr_job", "gr_jobdispatchfingerprint" });
                 var job = target.GetAttributeValue<EntityReference>("gr_job");
                 string fingerprint = target.GetAttributeValue<string>("gr_jobdispatchfingerprint");
-                return target.Attributes.Keys.Count == expected.Count && target.Attributes.Keys.All(expected.Contains) &&
+                return RegistrationFields(target, expected) && expected.All(target.Contains) &&
                     parent.InputParameters.Contains("RequestId") && parent.InputParameters["RequestId"] is Guid && (Guid)parent.InputParameters["RequestId"] == target.Id &&
                     parent.InputParameters.Contains("JobId") && parent.InputParameters["JobId"] is Guid && job != null && job.LogicalName == "gr_job" && job.Id == (Guid)parent.InputParameters["JobId"] &&
                     parent.InputParameters.Contains("RecipientEmail") && String.Equals((parent.InputParameters["RecipientEmail"] as string ?? "").Trim(), target.GetAttributeValue<string>("gr_recipientemail"), StringComparison.OrdinalIgnoreCase) &&
@@ -412,7 +450,8 @@ namespace ServiceOperations.Access
             }
             string nextStatus = target.GetAttributeValue<string>("gr_greentreestatus");
             Require(!current.GetAttributeValue<bool>(marker) || (bool)target[marker], "MARKER_ORDER");
-            Require(Rank(nextStatus) >= Rank(previousStatus), "STATUS_ORDER");
+            Require(Rank(nextStatus) >= Rank(previousStatus) ||
+                (String.Equals(previousStatus, "closed", StringComparison.Ordinal) && String.Equals(nextStatus, "open", StringComparison.Ordinal)), "STATUS_ORDER");
         }
     }
 
@@ -506,9 +545,14 @@ namespace ServiceOperations.Access
     public static class RestrictedWritePolicy
     {
         static readonly string[] Ledgers = { "gr_jobbookentry", "gr_waikatojobbookentry", "gr_hastingsjobbookentry", "gr_christchurchjobbookentry" };
-        static readonly string[] JobDetails = { "gr_description", "gr_ordernumber", "gr_equipment", "gr_site", "gr_contact" };
-        static readonly string[] EquipmentDetails = { "gr_fleet", "gr_alternatefleetnumbers", "gr_make", "gr_model", "gr_serial", "gr_site" };
+        static readonly string[] JobDetails = { "gr_description", "gr_ordernumber", "gr_jobtype", "gr_servicetype", "gr_equipment", "gr_site", "gr_contact", "gr_mechanic", "gr_externalsupplierdetails" };
+        static readonly string[] EquipmentDetails = {
+            "gr_fleet", "gr_alternatefleetnumbers", "gr_make", "gr_model", "gr_serial", "gr_site",
+            "gr_registrationnumber", "gr_compliancestatus", "gr_wofrequired", "gr_currentwofexpiry", "gr_regoexpiry",
+            "gr_servicingstatus"
+        };
         static readonly string[] IntakeDetails = { "gr_description", "gr_customerpo", "gr_equipment", "gr_customer", "gr_site", "gr_contact", "gr_fleetsnapshot", "gr_serialsnapshot", "gr_makesnapshot", "gr_modelsnapshot", "gr_customersnapshot", "gr_sitesnapshot", "gr_addresssnapshot", "gr_addressverified", "gr_addressnotfoundconfirmed", "gr_equipmentreviewrequired" };
+        static readonly string[] SiteCreateDefaults = { "gr_inductionrequired" };
         // Dataverse can enrich a Create Target before a synchronous PreOperation plug-in runs.
         // These are platform-owned attributes, not additional business fields granted to the
         // Office or Job Book Admin profile. Writable defaults are validated below.
@@ -535,6 +579,47 @@ namespace ServiceOperations.Access
                 var value = target["gr_greentreestatus"] as string;
                 if (!target.Contains(marker) || !(target[marker] is bool) || !(bool)target[marker] ||
                     !new[] { "open", "closed", "finalised" }.Contains(value, StringComparer.Ordinal)) Deny();
+            }
+        }
+        static void ValidateJobClassification(Entity target, Entity before)
+        {
+            if (!target.Contains("gr_jobtype") && !target.Contains("gr_servicetype")) return;
+            var jobType = target.Contains("gr_jobtype") ? target.GetAttributeValue<OptionSetValue>("gr_jobtype") : before.GetAttributeValue<OptionSetValue>("gr_jobtype");
+            var serviceType = target.Contains("gr_servicetype") ? target.GetAttributeValue<OptionSetValue>("gr_servicetype") : before.GetAttributeValue<OptionSetValue>("gr_servicetype");
+            if (jobType == null || !new[] { 122830000, 122830001, 122830002, 122830005, 122830006 }.Contains(jobType.Value)) Deny();
+            if (jobType.Value == 122830001)
+            {
+                if (serviceType == null || !new[] { 122830000, 122830001, 122830002, 122830004 }.Contains(serviceType.Value)) Deny();
+            }
+            else if (serviceType != null && serviceType.Value != 122830003) Deny();
+        }
+        static void ValidateEquipmentServicingStatus(Entity target)
+        {
+            if (!target.Contains("gr_servicingstatus")) return;
+            var value = target.GetAttributeValue<OptionSetValue>("gr_servicingstatus");
+            if (value == null || !new[] { 122830000, 122830001, 122830002 }.Contains(value.Value)) Deny();
+        }
+        public static void ValidateJobAssignment(Entity target, Entity current, Entity mechanic)
+        {
+            if (target == null || current == null || target.LogicalName != "gr_job" || current.LogicalName != "gr_job" || target.Id != current.Id || target.Id == Guid.Empty) Deny();
+            if (!target.Contains("gr_mechanic") && !target.Contains("gr_externalsupplierdetails")) return;
+
+            EntityReference nextMechanic = target.Contains("gr_mechanic")
+                ? target.GetAttributeValue<EntityReference>("gr_mechanic")
+                : current.GetAttributeValue<EntityReference>("gr_mechanic");
+            string nextSupplier = target.Contains("gr_externalsupplierdetails")
+                ? target.GetAttributeValue<string>("gr_externalsupplierdetails")
+                : current.GetAttributeValue<string>("gr_externalsupplierdetails");
+            nextSupplier = (nextSupplier ?? "").Trim();
+            if (nextSupplier.Length > 1000 || (nextMechanic != null && !String.IsNullOrWhiteSpace(nextSupplier))) Deny();
+
+            if (target.Contains("gr_mechanic") && nextMechanic != null)
+            {
+                if (nextMechanic.LogicalName != "gr_mechanic" || nextMechanic.Id == Guid.Empty || mechanic == null ||
+                    mechanic.LogicalName != "gr_mechanic" || mechanic.Id != nextMechanic.Id) Deny();
+                var state = mechanic.GetAttributeValue<OptionSetValue>("statecode");
+                if (state == null || state.Value != 0 ||
+                    (mechanic.Contains("gr_jobassignmentenabled") && (!(mechanic["gr_jobassignmentenabled"] is bool) || !(bool)mechanic["gr_jobassignmentenabled"]))) Deny();
             }
         }
         static void ValidateCreate(Entity target, IEnumerable<string> businessFields, Guid initiatingUserId)
@@ -570,6 +655,15 @@ namespace ServiceOperations.Access
                 var timestamp = ((DateTime)target[field]).ToUniversalTime();
                 if (timestamp < DateTime.UtcNow.AddHours(-1) || timestamp > DateTime.UtcNow.AddMinutes(5)) Deny();
             }
+        }
+        static void ValidateSiteCreate(Entity target, Guid initiatingUserId)
+        {
+            ValidateCreate(target, new[] { "gr_name", "gr_address", "gr_customer" }.Concat(SiteCreateDefaults), initiatingUserId);
+            // The Site table supplies this Two Options default during Create even when the
+            // browser submits only name, address and Customer. Restricted users may accept the
+            // safe default, but cannot use Site creation to configure induction requirements.
+            if (target.Contains("gr_inductionrequired") &&
+                (!(target["gr_inductionrequired"] is bool) || (bool)target["gr_inductionrequired"])) Deny();
         }
         static bool SamePlatformValue(object left, object right)
         {
@@ -619,17 +713,18 @@ namespace ServiceOperations.Access
             if (message == "Create")
             {
                 if (target.LogicalName == "gr_customer") { ValidateCreate(target, new[] { "gr_name" }, initiatingUserId); return; }
-                if (target.LogicalName == "gr_site") { ValidateCreate(target, new[] { "gr_name", "gr_address", "gr_customer" }, initiatingUserId); return; }
+                if (target.LogicalName == "gr_site") { ValidateSiteCreate(target, initiatingUserId); return; }
                 // Registration/dispatch require dedicated guarded operations. Do not authorize
                 // generic Job/ledger/Email Dispatch creation merely from an Admin role.
                 Deny(); return;
             }
             if (message != "Update" || before == null || before.Id != target.Id || before.LogicalName != target.LogicalName) { Deny(); return; }
-            if (target.LogicalName == "gr_equipment") { ValidateUpdate(target, before, EquipmentDetails, initiatingUserId); return; }
+            if (target.LogicalName == "gr_equipment") { ValidateUpdate(target, before, EquipmentDetails, initiatingUserId); ValidateEquipmentServicingStatus(target); return; }
             if (target.LogicalName == "gr_job")
             {
                 if (before.GetAttributeValue<bool>("gr_registrationvoid")) Deny();
-                Fields(target, JobDetails.Concat(office ? new[] { "gr_gtentered", "gr_greentreestatus", "gr_greentreestatuscheckedon", "gr_timecloudentered" } : new string[0]));
+                ValidateUpdate(target, before, JobDetails.Concat(office ? new[] { "gr_gtentered", "gr_greentreestatus", "gr_greentreestatuscheckedon", "gr_timecloudentered" } : new string[0]), initiatingUserId);
+                ValidateJobClassification(target, before);
                 GreenTreeStatus(target, "gr_gtentered");
                 return;
             }

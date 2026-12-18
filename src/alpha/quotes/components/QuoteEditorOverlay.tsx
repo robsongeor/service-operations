@@ -16,7 +16,8 @@ export default function QuoteEditorOverlay({ request, onClose }: Props) {
     const account = useActiveMsalAccount()
     const signedInUser = getSignedInUserInfo(account)
     const {
-        focusedQuote, jobs, customers, equipment, pricingItems, staff, staffLoading, staffError, retryStaff,
+        focusedQuote, jobs, customers, equipment, pricingItems, servicePricingItems, serviceFamilies,
+        serviceFamiliesLoading, serviceFamiliesError, retryServiceFamilies, staff, staffLoading, staffError, retryStaff,
         isEditorLoading, isSaving, editorLoadError, saveError, loadLines, save, deleteQuote,
         loadJob, findJobs, loadCustomer, findCustomers, loadEquipment, findEquipment,
     } = useQuotes({
@@ -83,6 +84,11 @@ export default function QuoteEditorOverlay({ request, onClose }: Props) {
         customers={customers}
         equipment={equipment}
         pricingItems={pricingItems}
+        servicePricingItems={servicePricingItems}
+        serviceFamilies={serviceFamilies}
+        serviceFamiliesLoading={serviceFamiliesLoading}
+        serviceFamiliesError={serviceFamiliesError}
+        onRetryServiceFamilies={() => { void retryServiceFamilies().catch(() => undefined) }}
         staff={staff}
         staffLoading={staffLoading}
         staffError={staffError}

@@ -1,0 +1,11 @@
+jobNumber,reviewId,sourceJobId,submittedHours,effectiveDate,issue,equipmentId
+147930,6256cffd-06af-4ae5-bd1d-2723010260ab,e9e6324d-55dd-f111-84e8-6045bde73762,962,2026-11-11,Job and historical card both have no Equipment binding,
+147323,fe4e042a-9238-4002-a6ce-1834170e3e09,b25c87f4-3bc7-f111-aaad-6045bde73762,4121,2026-11-05,Job and historical card both have no Equipment binding,
+147365,d5e8369c-da44-47c9-be86-e973c1947c43,eb26fd50-3ec8-f111-aaad-6045bde73762,0,2026-10-16,Job and historical card both have no Equipment binding,
+148318,a6a3a474-553b-4459-b6ef-28047a1c1c59,85c505db-04e9-f111-84e7-7ced8d342e87,9856,2026-11-26,Job and historical card both have no Equipment binding,
+148169,8c029d54-74d3-4fa7-aa76-8488dd44b058,5234c61a-3029-4452-bfac-c525854a9d54,1634,2026-11-24,Job and historical card both have no Equipment binding,
+147447,27da0f99-6d0c-4de2-ba9b-5009240a029f,1f8951e8-37cb-f111-a05a-6045bde73762,0,2026-10-20,Job and historical card both have no Equipment binding,
+147561,a6a6365a-3efc-4b49-94a3-2daf057a6f93,b595248e-81ce-f111-a059-6045bde73762,0,2026-10-26,Job and historical card both have no Equipment binding,
+148151,cf8777a6-c484-4bc0-a2cd-a002ba7a3f21,147efc36-9d55-4b8e-8a83-059cb6b0d1f2,94,2026-11-19,Job and historical card both have no Equipment binding,
+TEST1,830d7ffb-a421-4b66-a563-ef03c8f9c74e,e19bab3d-34be-f111-aaad-6045bde57026,1,2026-10-02,Source Job missing and no current Job Number match,8b2401ad-5787-f111-ab0f-7ced8d339db5
+147174,db45c6ae-40a9-4baf-8a95-b7317fc2ec4e,7a9098d0-3d3d-46bb-a877-4c50e18f38bd,1234,2026-10-06,Source Job missing and no current Job Number match,a55a921a-7e8f-f111-8076-6045bde57026

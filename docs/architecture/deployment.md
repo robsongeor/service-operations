@@ -27,9 +27,32 @@ for V3 development and acceptance. **V3 Dev is not a data sandbox:** it uses pro
 configuration and can reach shared operational services.
 
 Yellow-cliff's frontend is V3, but its existing same-origin Job Card API/storage remains the
-authoritative shared backend used by V2. Do not remove the host merely because its frontend is
-designated Dev. A yellow-cliff frontend change is a development release; a yellow-cliff API/storage
-change can still affect V2 Live and requires production controls.
+authoritative shared backend used by V2. Do not call the current yellow-cliff frontend V1 or remove
+the host merely because V1 navigation was replaced. A yellow-cliff frontend change is a development
+release; a yellow-cliff API/storage change can still affect V2 Live and requires production controls.
+
+### Operational Job status ownership release evidence (18 December 2026)
+
+V3 commit `4c37d36` deployed successfully to yellow-cliff in GitHub Actions run `50226752493`.
+The release makes operational status workflow-owned in normal Job editors, adds the separate
+GreenTree-terminal workflow-exceptions worklist and adds an authenticated bounded Job Card status
+reconciliation action. Read-only smoke checks found the exact `V3 Dev · 4c37d36` label, returned
+`200` from `/` and `/jobs`, and returned `401` for anonymous Service Coordination context and Job
+Card reconciliation requests. No hosted setting, Dataverse schema, role or assignment was changed.
+Named-user recovery acceptance, scheduling and backlog monitoring remain separate gates.
+
+### Servicing, REGO and operations release evidence (18 December 2026)
+
+V3 commit `3cf0a9f` deployed successfully to yellow-cliff in GitHub Actions run `50241208672`; the
+version-controlled Wiki published successfully in run `50241208650`. The release adds the separate
+REGO renewal workspace, provisional A/B/C service evidence after all required Job Card submissions,
+historical service-completion audit tooling and the accumulated owner-only operations updates.
+Before push, the complete application suite, full lint and production build passed. Read-only live
+checks found the exact `V3 Dev · 3cf0a9f` label, returned `200` for `/`, `/rego` and `/servicing`,
+returned the expected `404` for an invalid anonymous Job Card token, and returned `401` for anonymous
+Service Coordination and Job Card review reads. No Dataverse schema, role, assignment or hosted
+setting was changed by this release. Named-user REGO renewal and submitted-Service evidence remain
+the final operational acceptance checks.
 
 ### Richard Job Card access release evidence (27 November 2026)
 
@@ -49,6 +72,15 @@ found the Customer PO form code in both deployed portal bundles, and received th
 `404` response for an invalid anonymous Job Card token. The release added optional immutable
 Customer PO evidence/PDF mapping and Anthony's recipient allowlist entry. It changed no hosted
 settings, Dataverse schema, roles, assignments or feature flags.
+
+### V3 configuration in source (21 October 2026)
+
+V3 enables application-role enforcement, unified registration/workflow, Service Coordination
+branch filtering and personal watchlists. Regional Job Books outside Auckland and Job Card progress
+summaries remain disabled. The Service Coordination server gate and required GreenTree/TimeCloud
+settings are enabled in the yellow-cliff environment. The managed-worklist baseline commit `0ac63fb` deployed successfully in
+GitHub Actions run `39550927453`; `/` and `/jobs` returned 200 and the anonymous Service
+Coordination context boundary returned 401.
 
 ### V2 configuration in source (21 October 2026)
 
@@ -71,8 +103,8 @@ The workflows currently build without enforcing the full test/lint/plugin policy
 The initial audit failures have been repaired locally; see
 [release readiness](../../RELEASE_READINESS.md). Add CI gates before broader rollout.
 
-Do not enable registered numbering invariant guards, retire V1, or toggle all feature switches
-together: V1 and V2 share backend dependencies. Capture exact artifact/configuration and rollback
+Do not retire yellow-cliff's authoritative Job Card backend or toggle all feature switches
+together: V2 and V3 share backend dependencies. Capture exact artifact/configuration and rollback
 before changing cloud resources. [Retirement checks](retirement-plan.md) cover those dependencies.
 
 ## Configuration
@@ -111,22 +143,24 @@ configuration before the API/client cutover. Keep existing settings for Site Che
 
 ### Temporary V2 Job Card backend bridge
 
-The V2 pilot currently sets `VITE_JOB_CARD_SHARED_BACKEND=v1-production`. Marked Job Card
+The V2 pilot currently sets the legacy compatibility value
+`VITE_JOB_CARD_SHARED_BACKEND=v1-production`. Marked Job Card
 requests received by V2's managed `/api/jobsubmission` and `/api/jobcardreviews` endpoints are
-forwarded server-to-server to the fixed V1 production Static Web App origin. V1 therefore remains
-the source of truth for Job Card links, private storage, technician submissions, photos, email,
+forwarded server-to-server to the fixed yellow-cliff Static Web App origin. That preserved backend,
+now hosted alongside the V3 frontend, remains the source of truth for Job Card links, private
+storage, technician submissions, photos, email,
 review queues and office review actions while the bridge is enabled. The bridge forwards only the
 delegated Dataverse bearer token and bounded request data; it does not forward browser cookies,
-standard authorization headers, origins or caller-selected destinations. Do not retire V1 or its
-Job Card resources during this period.
+standard authorization headers, origins or caller-selected destinations. Do not retire the
+yellow-cliff Job Card resources during this period.
 
-The 11 October V2 release keeps this bridge and explicitly disables meter approval and cursor
+The 11 October V2 release keeps this bridge and explicitly disables automatic meter processing and cursor
 queue flags. New review controls require the authoritative detail response's boolean
 `officeRecoveryAvailable`; public meter-date entry requires `meterRecordedDateAvailable`.
 Missing/false capabilities hide the new actions/field, while existing completion, follow-up,
 PDF and photo downloads continue using the legacy contract. The proxy accepts the new bounded
 query keys for a future compatible shared-backend upgrade; it does not implement those operations
-itself. Publishing V2 does not publish the new services to V1 or deploy the Dataverse meter guard.
+itself. Publishing V2 does not publish new services to yellow-cliff or deploy the Dataverse meter guard.
 
 This bridge is an interim rollout measure, not the permanent architecture. Before it can be
 removed, provision the equivalent settings on V2 or on a dedicated shared Job Card backend:
@@ -143,16 +177,15 @@ JOB_CARD_PHOTO_CONTAINER
 ACS_EMAIL_CONNECTION_STRING
 ACS_EMAIL_SENDER
 JOB_CARD_REVIEW_EMAIL_TO
-JOB_CARD_REVIEWER_EMAILS
 APP_PUBLIC_URL
 ```
 
-New Office Admin Job Book registrations can temporarily remain without `gr_jobtype`. The Job Card
-backend accepts that interim state without inventing a Job Type or requiring a service hour meter.
-This compatibility does not replace the planned Office Admin Job Type selection: the owner will
-confirm an expanded category list, the categories must then be provisioned, and Job Type must become
-a required Office Admin entry field. Job Status is a separate control and is not implied by this
-requirement.
+New Office Admin Job Book registrations require `gr_jobtype`. The ordinary allowed values are
+Service, Breakdown, Transport, Workshop/Prep and Other. Service additionally requires
+`gr_servicetype` Checkover, A, B or C. Unified workflow `1.0.30.0` validates this contract when the
+new client supplies it. The live API parameter is temporarily optional to preserve the older V2
+client during cutover; a missing value does not invent a type. Historical unclassified Jobs remain
+readable compatibility data. Job Status is a separate control.
 
 After provisioning, run the production-safe Job Card smoke covering link generation, public
 lookup, submission, photo storage/download, email, manager review and replay rejection. Only after
@@ -207,7 +240,8 @@ Authenticated bounded PDF preview and Job lookup are read-only and do not requir
 Despite its legacy name, `CHARGEABLE_INVOICE_PREVIEW_ENABLED` gates confirmed import and source
 File persistence. Do not set either flag to `true` as part of ordinary deployment. Enable the
 relevant File-write path only after manager role assignments and its target-environment smoke are
-approved. V1 deliberately has no malware-scanning setting or integration. The API package installs
+approved. The authoritative yellow-cliff backend deliberately has no malware-scanning setting or
+integration. The API package installs
 `pdfjs-dist` and `pdf-lib`; dependency installation is required when the managed Function build
 runs. Vite's local approval middleware loads that API service only when a development/preview
 server is configured, so the root production build does not require or duplicate API-only PDF
@@ -248,9 +282,22 @@ Application deployment does not implicitly provision Dataverse.
 
 Do not deploy, provision, tag, or change production settings without explicit authorisation.
 
+## GitHub Wiki publication
+
+End-user Wiki pages are version-controlled under `docs/wiki/`. A push to `v2-deployment` or
+`v3-deployment` that changes those files runs `.github/workflows/publish-wiki.yml`. The workflow
+clones the repository Wiki, mirrors the complete `docs/wiki/` directory and pushes only when the
+generated Wiki commit has changes.
+
+Keep role boundaries and release status explicit in user pages. Do not describe a local-only
+feature, an unprovisioned schema or a pending acceptance gate as live. Update `Home.md`,
+`_Sidebar.md` and the relevant role guide together when adding a new page, then verify the Wiki
+publication job after the source commit is pushed.
+
 ## Related files
 
 - [`../../.github/workflows/azure-static-web-apps-yellow-cliff-068680700.yml`](../../.github/workflows/azure-static-web-apps-yellow-cliff-068680700.yml)
+- [`../../.github/workflows/publish-wiki.yml`](../../.github/workflows/publish-wiki.yml)
 - [`../../api/host.json`](../../api/host.json)
 - [Authentication](authentication.md)
 - [Security](security.md)

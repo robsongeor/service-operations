@@ -22,6 +22,10 @@ namespace ServiceOperations.JobRegistration
         public const string OperatingBranch = "gr_operatingbranch";
         public const int RegisteredStage = 122830004; // Proposed new Choice; never reinterpret historical Promoted.
         private const int Staging = 122830001;
+        private const int ServiceJobType = 122830001;
+        private const int NoServiceType = 122830003;
+        private static readonly HashSet<int> JobBookJobTypes = new HashSet<int> { 122830000, 122830001, 122830002, 122830005, 122830006 };
+        private static readonly HashSet<int> ServiceTypes = new HashSet<int> { 122830000, 122830001, 122830002, 122830004 };
 
         private static readonly Dictionary<string, string> Tables = new Dictionary<string, string> {
             { "auckland", "gr_jobbookentry" }, { "waikato", "gr_waikatojobbookentry" },
@@ -79,7 +83,7 @@ namespace ServiceOperations.JobRegistration
         {
             bool creating = context.MessageName == RegisterMessage;
             var allowed = creating
-                ? new[] { "RequestId", "Book", "Description", "OrderNumber", "SiteId", "EquipmentId", "EquipmentUnknown", "ContactId", "MechanicId", "ExternalSupplierDetails" }
+                ? new[] { "RequestId", "Book", "Description", "JobType", "ServiceType", "OrderNumber", "SiteId", "EquipmentId", "EquipmentUnknown", "ContactId", "MechanicId", "ExternalSupplierDetails" }
                 : new[] { "RequestId", "Book", "JobId", "ExpectedRowVersion" };
             if (context.InputParameters.Keys.Any(key => !allowed.Contains(key)))
                 throw Failure("INVALID", "This operation cannot change operational controls or accept additional fields.");
@@ -96,6 +100,16 @@ namespace ServiceOperations.JobRegistration
             {
                 job = new Entity("gr_job", jobId);
                 job["gr_description"] = Text(context.InputParameters, "Description", 4000, true);
+                int? jobType = OptionalInt(context.InputParameters, "JobType");
+                if (jobType.HasValue && !JobBookJobTypes.Contains(jobType.Value)) throw Failure("INVALID", "Select Breakdown, Service, Transport, Workshop/Prep or Other.");
+                int? serviceType = OptionalInt(context.InputParameters, "ServiceType");
+                if (jobType.HasValue && jobType.Value == ServiceJobType)
+                {
+                    if (!serviceType.HasValue || !ServiceTypes.Contains(serviceType.Value)) throw Failure("INVALID", "Select Checkover, A, B or C for a Service Job.");
+                    job["gr_servicetype"] = new OptionSetValue(serviceType.Value);
+                }
+                else if (serviceType.HasValue && serviceType.Value != NoServiceType) throw Failure("INVALID", "A Service Type can only be set on a Service Job.");
+                if (jobType.HasValue) job["gr_jobtype"] = new OptionSetValue(jobType.Value);
                 job["gr_ordernumber"] = Text(context.InputParameters, "OrderNumber", 100, false);
                 job["gr_site"] = new EntityReference("gr_site", RequiredId(context.InputParameters, "SiteId"));
                 AddReference(job, context.InputParameters, "EquipmentId", "gr_equipment", "gr_equipment");
@@ -112,8 +126,8 @@ namespace ServiceOperations.JobRegistration
                 job[CoordinatorManaged] = false;
                 // The selected regional Job Book is authoritative for the Job's initial branch.
                 job[OperatingBranch] = new OptionSetValue(OperatingBranches[book]);
-                // Deliberately no Job type, number, scheduling, service/completion, marker or evidence input.
-                foreach (string name in new[] { "gr_description", "gr_ordernumber", "gr_site", "gr_equipment", "gr_contact", "gr_mechanic", "gr_externalsupplierdetails" })
+                // No number, scheduling, completion, marker or evidence input.
+                foreach (string name in new[] { "gr_description", "gr_jobtype", "gr_servicetype", "gr_ordernumber", "gr_site", "gr_equipment", "gr_contact", "gr_mechanic", "gr_externalsupplierdetails" })
                     values.Add(CanonicalValue(job, name));
                 values.Add(unknown.ToString());
             }
@@ -265,6 +279,21 @@ namespace ServiceOperations.JobRegistration
             if (!parameters.Contains(name) || !(parameters[name] is bool)) throw Failure("INVALID", name + " is required.");
             return (bool)parameters[name];
         }
+        private static int RequiredInt(ParameterCollection parameters, string name)
+        {
+            if (!parameters.Contains(name) || !(parameters[name] is int)) throw Failure("INVALID", name + " is required.");
+            return (int)parameters[name];
+        }
+        private static int? OptionalInt(ParameterCollection parameters, string name)
+        {
+            if (!parameters.Contains(name) || parameters[name] == null) return null;
+            if (!(parameters[name] is int)) throw Failure("INVALID", name + " must be a Choice value.");
+            // Dataverse binds an omitted optional Integer Custom API parameter as zero for
+            // some Web API callers. Zero is not a valid Job/Service Choice value, so retain
+            // the temporary legacy-client bridge by treating that binder default as absent.
+            int value = (int)parameters[name];
+            return value == 0 ? (int?)null : value;
+        }
         private static void AddReference(Entity entity, ParameterCollection parameters, string input, string field, string table)
         {
             if (!parameters.Contains(input) || parameters[input] == null || (parameters[input] is Guid && (Guid)parameters[input] == Guid.Empty)) return;
@@ -283,7 +312,9 @@ namespace ServiceOperations.JobRegistration
         {
             if (!entity.Contains(key)) return "";
             var reference = entity[key] as EntityReference;
-            return reference == null ? Convert.ToString(entity[key], CultureInfo.InvariantCulture) : reference.Id.ToString("D");
+            if (reference != null) return reference.Id.ToString("D");
+            var option = entity[key] as OptionSetValue;
+            return option != null ? option.Value.ToString(CultureInfo.InvariantCulture) : Convert.ToString(entity[key], CultureInfo.InvariantCulture);
         }
         private static string Hash(IEnumerable<string> values)
         {

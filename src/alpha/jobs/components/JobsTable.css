@@ -445,6 +445,38 @@
 .jobs-table tbody tr[data-status="122830004"] td:first-child { box-shadow: inset 3px 0 0 #8d78bd; }
 .jobs-table-status[data-status="122830004"] { border-color: #cbc4e6; background: #f0edfb; color: #604f88; }
 
+.jobs-table-status-summary {
+    display: flex;
+    min-width: 118px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+}
+
+.jobs-table-status-summary small {
+    max-width: 150px;
+    color: #9b3636;
+    font-size: .62rem;
+    line-height: 1.25;
+}
+
+.jobs-table-status-label {
+    display: inline-flex;
+    min-height: 26px;
+    align-items: center;
+    padding: 0 9px;
+    border: 1px solid #dfe3df;
+    border-radius: 999px;
+    color: #515854;
+    font-size: .68rem;
+    font-weight: 700;
+}
+
+.jobs-table-status-label[data-status="122830000"] { border-color: #8eb99a; color: #2f6840; }
+.jobs-table-status-label[data-status="122830001"] { border-color: #d0ad4a; color: #705500; }
+.jobs-table-status-label[data-status="122830002"] { border-color: #94b1c4; color: #456d87; }
+.jobs-table-status-label[data-status="122830004"] { border-color: #cbc4e6; background: #f0edfb; color: #604f88; }
+
 
 .jobs-table-action {
     min-height: 28px;
@@ -648,7 +680,26 @@
     color: #1d4ed8;
 }
 
-.jobs-branch-badge,
+.jobs-stop-managing-action {
+    border: 1px solid #d6b26a;
+    border-radius: 999px;
+    background: #fff8e8;
+    color: #73510d;
+    padding: 5px 9px;
+    font: inherit;
+    font-size: 0.7rem;
+    font-weight: 750;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.jobs-stop-managing-action:hover,
+.jobs-stop-managing-action:focus-visible {
+    border-color: #a97819;
+    outline: none;
+    box-shadow: 0 0 0 2px #f7e5b7;
+}
+
 .jobs-progress-badge {
     display: inline-flex;
     width: fit-content;

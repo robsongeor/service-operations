@@ -1,15 +1,17 @@
 # Jobs Architecture
 
-## Audit status — 10 October 2026
+## Current status — 21 October 2026
 
-The lifecycle below is the intended contract, not a claim that all entry points enforce it.
-Registration allocates too early; restricted correction/dispatch payloads conflict with the
-server guard; historical GreenTree completion bypassed canonical side effects; the unified worklist does not
-yet participate fully in shared invalidation. See audit A01–A06 in the
-[application audit](../reviews/2026-10-10-application-audit.md). V2 builds both unified flags enabled.
-The local [Job Card implementation](../reviews/2026-10-10-job-card-implementation.md) now routes
-GT closure to Completion Review and adds gated office-approved meter evidence. Not deployed;
-historical/void/reopen rules and real-account acceptance remain outstanding.
+The 10 October audit remains the source for findings A01–A06, but several of its deployment facts
+are superseded. Signed assembly `1.0.24.0`, unified registration/workflow and the V3 managed
+Service Coordination worklist are deployed. Registration now remains Staging when a mechanic is
+selected and moves to With Technician only after confirmed dispatch. Job Book is the complete
+numbered record; Service Coordination contains only explicitly managed, GreenTree-active Jobs.
+Branch and personal-watch features are enabled, while Job Card progress summaries and automatic
+Completion Review → Complete remain disabled. Real restricted-account, two-browser freshness and
+completion/reconciliation acceptance remain open. See [current state](../../CURRENT_STATE.md),
+[release readiness](../../RELEASE_READINESS.md) and the
+[V3 release plan](../features/SERVICE_COORDINATION_V3_MANAGED_WORKLIST.md).
 
 ## Purpose
 
@@ -69,19 +71,22 @@ supplier snapshot. Schema, Custom API parameter, plugin assembly, guard and fron
 verified as one compatible release; the frontend flag must not be enabled before the column and
 action parameter exist.
 
-## Admin corrections (3 October 2026, local implementation)
+## Admin corrections (updated 1 December 2026, local implementation)
 
 `canCorrectJobDetails` is separate from `canManageJobs`. `JobCorrectionsDrawer` adapts the canonical
 `JobEditDrawer` in corrections-only mode, hosted by Legacy Job Book without navigating to `/jobs`.
 `useJobCorrections` owns exact-record loading, bounded Customer/Equipment searches and scoped
 Site/Contact choices. It never loads schedules, assignments, Quotes or submission evidence.
 
-`jobCorrectionsApi` projects only changed description, order/PO, Equipment, Site and Contact
-bindings. Customer is represented through Site; its consistency is validated, not separately
-written. Address displays the selected Site's address, without editing a shared Site or moving
-Equipment. Historical unchanged Contact links are retained; changed links must belong to the Site.
-Opening does not auto-select a previously empty Contact or change Job state. The shared editor's
-job number/type/status/service type/mechanic/office values never reach the correction PATCH.
+`jobCorrectionsApi` projects only changed description, order/PO, standard Job Book classification,
+Equipment, Site, Contact and mechanic/other-supplier bindings. Service classification requires
+Checkover/A/B/C; WOF and Site Check remain protected specialist workflows. Customer is represented through Site; its consistency is
+validated, not separately written. Address displays the selected Site's address, without editing
+a shared Site or moving Equipment. Historical unchanged Contact links are retained; changed links
+must belong to the Site. The restricted Dataverse guard revalidates selected Staff as active and
+assignment-enabled and keeps Staff mutually exclusive with another supplier. Opening does not
+auto-select a previously empty Contact or change Job state. The shared editor's Job number,
+status and office values never reach the correction PATCH.
 
 Writes require the original exact ETag. A conflict blocks subsequent saves and offers explicit
 reload/discard confirmation; no automatic retry or wildcard overwrite. A successful write with
@@ -91,10 +96,40 @@ Technician snapshots/evidence, completion/maintenance history and operational ch
 The ordinary coordinator editor retains its existing controls and save path. Dataverse write
 authority and column-level enforcement remain separately approval-gated, not provided by UI roles.
 
-Service Coordination treats every non-Void Dataverse Job in its worklist as operational. Its
-Operational and specialist type tabs are client-side views of the same Jobs and always open the
-canonical `JobEditDrawer`; they never invoke `JobCorrectionsDrawer` or require a **Manage job**
-membership transition. The corrections-only adapter remains a restricted Job Book capability.
+Job Book is the complete numbered regional record. Service Coordination is the smaller shared
+management worklist chosen by service coordinators. A Job appears there only when
+`gr_coordinatormanaged` is explicitly `true`; null is not treated as managed. Job Book creation
+explicitly saves `false`, while Service Coordination creation explicitly saves `true`.
+
+The owner-only Analytics screen reports Job Book volume over a selected inclusive date range. It
+reads minimal numbered-Job and regional-ledger projections, follows every bounded date-filtered
+page, and de-duplicates only explicit registered/promoted Job links. It never infers linkage from
+matching numbers. Short ranges group by day, medium ranges by week, and longer ranges by month;
+void entries remain visible as retained history but are excluded from incoming-work totals and
+trend calculations. Analytics is read-only and does not use Schedule Options as a proxy for work.
+
+The same owner-only workspace has a **By technician** view backed by active positive-hour
+`gr_greentreetimesheetline` rows. It uses the Staff lookup as technician identity, the GreenTree
+work date as the activity date and Job number as the unit of work. Repeated lines for the same
+technician and Job count once in a selected period; the same Job worked by two technicians counts
+once for each technician. Daily averages use technician-days with posted labour, so weekends,
+leave and dates before the 20 October 2026 import boundary are not treated as zero output. The
+view supports day, week and month periods, technician and regional Job Book filters, sortable
+technician comparisons and total posted hours. It remains read-only and does not interpret labour
+as Job or Job Card completion.
+
+Full Access and Service Coordinator users can add an existing numbered Job Book Job to Service
+Coordination through the guarded `gr_ManageJobBookJob` action. They can use **Stop managing** on a
+numbered Job through the guarded `gr_UnmanageJobBookJob` action. Stopping management changes only
+membership: the regional Job Book record, permanent number, status, assignment, scheduling and
+history remain. Unnumbered managed drafts cannot be unmanaged; they use the existing draft-delete
+workflow. Office Admin and Job Book Admin have neither action. Personal watches are permitted only
+for currently managed, non-Void and GreenTree-active Jobs, so an unmanaged Job also leaves every
+watchlist response.
+
+Operational and specialist type tabs are client-side views of the managed set and always open the
+canonical `JobEditDrawer`; they never invoke `JobCorrectionsDrawer`. The corrections-only adapter
+remains a restricted Job Book capability.
 
 ## Job Book quick actions (3 October 2026, local implementation)
 
@@ -118,6 +153,15 @@ Unconfirmed value is treated as Staging during migration.
 Admins can edit the subject and email-only comments, not the recipient or technician allocation.
 The corrections drawer itself still has no dispatch controls. Coordinators retain their existing
 Jobs composer recipient controls.
+
+The shared composer now performs a bounded assignment and Job Card history check when it opens.
+With no prior activity it retains the existing compact first-send layout. If a request or additional
+assignment exists, the same window widens with **Assigned technicians** attached on the right; it
+does not open a second dialog. Coordinators can select an existing participant, add another
+technician, prepare that assignment's scoped email, withdraw an active request with a reason, or
+remove an additional assignment only when it has no request or submission evidence. Restricted
+Admins see the same history for context but cannot change the allocation or select another
+recipient. An unavailable or truncated roster/history read disables sending and requires retry.
 
 Opening a Job Book preview performs one focused current-Job read, with no link or dispatch writes.
 Sending rereads that Job and checks its ETag, assignment/email and rendered message data against
@@ -187,8 +231,25 @@ exact rendered message. The caller-scoped plugin rereads the Job and assigned te
 the Job row version and recipient, rejects Site Check/Void/unnumbered work and creates
 one fingerprinted Email Dispatch row. Same-session uncertain retries reuse the identical request and
 body. The Azure secure-link call remains separate. Provisioning is recorded in the rollout
-documents; real-role delivery and post-delivery allocation still require acceptance tests.
+documents. Nargiza's real-role delivery succeeded on 23 November; post-delivery allocation still
+requires the local retained-request replay release and acceptance.
 The V2 workflow enables this gate; default-off behavior applies to builds that omit it.
+
+Nargiza's 23 November 2026 acceptance confirmed the former `1.0.26.0` restricted guard rejected the
+Email Dispatch child because Dataverse added platform-owned Create metadata before PreOperation.
+The deployed `1.0.27.0` guard now permits only the existing platform-managed field allowlist in
+addition to the exact dispatch business fields; parent API, request, Job, recipient, subject, body
+and fingerprint checks remain mandatory, and arbitrary/direct Email Dispatch creation remains
+denied. The signed assembly-only update was verified against its live version/hash and all 29
+enabled guards. A fresh restricted named-user send remains required for acceptance.
+
+That fresh send delivered successfully and exposed the remaining lifecycle defect: V2 directly
+PATCHed `gr_job.gr_status` after delivery, which the restricted guard correctly denied. Deployed
+`1.0.30.0` source instead replays the exact retained dispatch request after `gr_emailsent = true`.
+The caller-scoped transactional plug-in then changes only Staging or legacy Unconfirmed to With
+Technician. It performs no update for Action Required, Complete, inactive, Void or already-updated
+Jobs, and direct Office Admin status writes remain denied. The assembly is live; the compatible V2
+client deployment and named-user acceptance remain open.
 
 ## Job number safety foundation (3 October 2026)
 
@@ -224,12 +285,12 @@ and rejects numbered deletion; an unnumbered deletion uses that current ETag, pr
 allocation. This is not a new cancellation action. When the unified runtime gate is enabled, remaining
 direct number paste/create/import paths fail closed, Site Check number clearing is unavailable, and an
 occurrence containing a numbered Job cannot be deleted. WOF corrections omit the number field and new
-WOF Jobs remain unnumbered. Both specialist types use the same guarded per-Job regional allocator from
-their Jobs tabs; allocation preserves type, evidence and source relationships while creating the ledger.
-No new server-side immutable-column enforcement is active. The registered invariant steps remain
-disabled during the V1/V2 shared-Dataverse overlap because V1 still needs its existing manual-number
-workflow; V2 is frontend-blocked only. Enable and verify the invariant steps only as a separate V1
-retirement or migration cutover. `tests/jobNumberPolicy.test.ts` covers
+WOF Jobs remain unnumbered until the applicable guarded workflow allocates them. Specialist work uses
+the guarded regional allocator from its owning workflow; allocation preserves type, evidence and
+source relationships while creating the ledger. The signed `1.0.24.0` server package now enforces the
+number invariants, and all 15 invariant steps are enabled and independently verified. Current V2/V3
+clients therefore rely on both frontend fail-closed controls and server enforcement; any older manual
+number writer is incompatible with the Auckland cutover. `tests/jobNumberPolicy.test.ts` covers
 payload exclusions, permissions presentation, regional formats, bounded preflight, stale callers,
 allocation/deletion races and fail-closed responses; drawer rendering is also covered by the
 corrections UI tests.
@@ -365,7 +426,7 @@ Every completion dialog also displays a required Job Completion Date, initially 
 to a valid non-future date. The selected calendar date is stored in the existing Job Completed Date
 column for every Job type. That same calendar date is stored as the Job's meter-recorded date, so the
 completion dialog does not ask for a duplicate date. The latest dated completed Job with usable meter evidence
-(or a valid office-approved open-Job reading when that feature is enabled) is the operational current
+(or a valid office-processed open-Job reading when that feature is enabled) is the operational current
 reading. The Equipment current-meter fields are used only when no completed Job reading exists.
 For every completion type, the hour-meter input is the first editable field and receives initial
 focus. Job Completion Date is the adjacent field immediately after it in DOM and keyboard order, so
@@ -375,9 +436,10 @@ Completion advances the Equipment snapshot only when the new reading date is the
 than that operational date; meter value and form-submission order do not determine which reading is current.
 Before a non-Service completion updates Equipment, the shared write service re-reads the Dataverse
 row and uses its ETag so a stale browser or concurrent completion cannot replace a newer-dated
-reading. Breakdown, Workshop, and Site Check completions use the general hour-meter dialog; WOF
-collects the hour meter alongside its new expiry; Service additionally updates maintenance history
-and plans. Generated Site Check Jobs retain their occurrence/schedule completion orchestration.
+reading. Breakdown, Workshop/Prep, and Site Check completions use the general hour-meter dialog; WOF
+collects the hour meter alongside its new expiry. Service completes only the Job; completed A/B/C
+Service Jobs are then read as maintenance history and Checkover remains usage-only. Generated Site
+Check Jobs retain their occurrence/schedule completion orchestration.
 After any completion workflow succeeds, reconciliation is bounded to the completed Job and its
 Equipment. The client re-reads the exact Job, exact Equipment, that Equipment's complete linked Job
 history, and only that Equipment's Service Plans; it then recalculates due dates and patches the
@@ -479,8 +541,8 @@ intake, but Site suggestions require a linked Customer.
 | --- | --- | --- |
 | Staging (stored as `Unallocated`) | The Job is being prepared and has not yet been successfully dispatched. A technician may be tentatively selected without changing this lifecycle state. | New operational Jobs begin here. A final technician withdrawal may return a With Technician Job here when no current technician ownership remains. |
 | With Technician (stored as `Allocated`) | At least one technician has been successfully sent the Job. This covers queued, travelling and in-progress work; it does not claim that work has physically started. | A confirmed Job Card dispatch moves only a Staging Job to With Technician. Selecting a mechanic without dispatching does not move the Job. |
-| Action Required | Office or coordinator action is needed before work can progress. | This is the user-facing name of the existing `Waiting for parts` Dataverse option. It remains coordinator-controlled and its numeric option-set value is unchanged. |
-| Completion Review | Every current required technician return has been received and the submitted evidence needs office processing before operational completion. | The latest lifecycle for every required current assignment must be received or explicitly withdrawn. Action Required is never automatically overridden. |
+| Action Required | Legacy lifecycle value for a Job deliberately diverted from the normal workflow. | This is the user-facing name of the existing `Waiting for parts` Dataverse option. New follow-up uses Office Attention/current office action instead of freely changing lifecycle status. Its numeric option-set value is unchanged. |
+| Completion Review | Every current required technician return has been received and the submitted evidence needs office processing before operational completion. A classified A/B/C Service may already supply provisional service hours and date at this stage. | The latest lifecycle for every required current assignment must be received or explicitly withdrawn. Action Required is never automatically overridden. |
 | Complete | Operational completion is accepted with required evidence and type-specific side effects. | GreenTree closure alone must not complete a job with missing evidence (owner decision 10 October). Technician answers/submission alone never set Complete. |
 
 **Staging** and **With Technician** are the agreed coordinator-facing labels. The existing
@@ -504,19 +566,29 @@ shared: Auckland's coordinators see the same Auckland queue while keeping indepe
 Christchurch sees Christchurch work by default. The schema, identity, migration and security
 boundary are defined in [Job Branch Scope and Personal Watchlist](../job-branch-and-personal-watchlist.md).
 
-### Deferred type-specific Job Card completion
+Operational status is workflow-owned in the current local release candidate. The Service
+Coordination table and ordinary Job editor display status but do not offer a status selector. A
+normal Job save omits `gr_status`, completion date and hour-meter evidence, preventing a stale
+drawer from overwriting a dispatch, submission or review transition. New Jobs start in Staging;
+confirmed dispatch, final required submission and final required office processing own the later
+transitions. The only creation exception is the explicit historical-invoice recovery path, which
+may create an already-completed historical Job.
 
-Owner decision recorded 19 October 2026: the current manual Service and WOF completion dialogs are
-a transition mechanism, not the intended long-term source of completion evidence. They remain in
-place until replacement Job Cards and an atomic processor are implemented and accepted; do not
-remove them merely because the target design is documented.
+The normal worklist continues to exclude GreenTree Closed/Finalised rows. A separate **Workflow
+exceptions** view loads only coordinator-managed, GreenTree-terminal Jobs that are not operationally
+Complete, so external closure no longer makes an incomplete Job invisible to coordinators.
+
+### Reviewed Job Card completion
+
+The current manual WOF completion dialog remains a transition mechanism until its replacement Job
+Card evidence and atomic processor are implemented and accepted. Service classification is now
+required when the Job is created, and office-processed Job Card hours provide the completion meter.
 
 The target design gives each completion-sensitive Job type a completable technician Job Card:
 
-- A **Service Job Card** must capture every value required by the existing Service completion
-  operation, including the performed Service Type, Job Completion Date, completion hour meter and
-  its recorded date/classification. Accepted evidence must be sufficient to update the Job,
-  Equipment meter and the applicable A/B/C maintenance-plan baselines atomically.
+- A **Service Job** carries Checkover/A/B/C on the Job before dispatch. Its processed Job Card
+  supplies the dated completion meter. Completing it changes the Job only; maintenance reads
+  completed A/B/C Jobs instead of requiring A/B/C plan-baseline writes.
 - A **WOF Job Card** must capture every value required by the existing WOF completion operation,
   including the Job Completion Date, completion hour meter and its recorded date/classification,
   and the new WOF expiry date. Accepted evidence must remain tied to the explicit WOF Inspection and
@@ -525,18 +597,45 @@ The target design gives each completion-sensitive Job type a completable technic
   Card contract. Type-specific completion answers extend that contract; they do not create a second
   unrelated submission workflow.
 
-Automatic **Completion Review → Complete** processing is explicitly on hold. For now, receipt of all
-required technician cards may move With Technician to Completion Review, but neither technician
-submission, office filing nor GreenTree status may automatically mark the Job Complete. The future
-processor must first validate the accepted type-specific evidence, current assignment roster and
-current Dataverse relationships, then execute the existing Service/WOF side effects atomically. Only
-after that work is safe may GreenTree **Closed** or **Finalised** act as the external completion gate
-and the operational Job become Complete. Conflicting or missing evidence must remain in Completion
-Review with visible office attention; automation must not invent values or partially update records.
+Automatic **Completion Review → Complete** processing runs after every current required Job Card
+lifecycle is submitted and office-processed. The final action selects the latest dated reading from
+the current technician lifecycles, rejects different readings on the same latest date, and verifies
+that the saved Job Card Equipment still matches the Job. It then completes the Job and, when the
+submitted date is not older than the Equipment snapshot, advances `gr_currenthourmeter` and
+`gr_currenthourmeterrecordeddate` in the same ETag-protected Dataverse change set. A newer Equipment
+snapshot is retained while the completed Job still keeps its historical reading. The transition
+accepts With Technician or Completion Review, stamps the server completion date, and does not depend
+on GreenTree Closed/Finalised. It does not invent missing readings or perform WOF side effects.
 
-Retiring the manual completion dialogs is therefore a later cutover step after schema, technician
-forms, review/correction handling, atomic processing, retry/idempotency, migration compatibility and
-live acceptance are complete. See [Technician Job Card Submission](technician-job-submission.md),
+Classified A/B/C Service Jobs publish an earlier provisional maintenance event when every current
+required Job Card is submitted. The server selects the same latest dated current-lifecycle reading,
+rejects invalid or conflicting evidence, verifies Job and Equipment identity, and atomically writes
+the Job reading/provisional provenance, Completion Review status and a not-older Equipment current
+meter. It deliberately does not write `gr_completeddate` or mark the Job Complete. The maintenance
+resolver can therefore show the reported service and recalculate its next due point immediately,
+with an **Awaiting office review** label, while office staff finish GreenTree entry. Final office
+processing replaces the provisional provenance and records authoritative completion. Missing or
+conflicting meter evidence never blocks the lifecycle move to Completion Review, but it does block
+the provisional meter and service-history update.
+
+For Service work, Checkover/A/B/C must already be saved on the Job. Completing an A/B/C Job makes
+that Job available to the existing cumulative servicing-history resolver; no Equipment Service Plan
+baseline is rewritten. Checkover updates usage/current-meter evidence but does not satisfy a planned
+service level. Scheduled reconciliation uses the same completion transaction for filed cards, so a
+transient failure can be retried without splitting Job and Equipment state.
+
+The one-time production reconciliation on 1 December 2026 applied the same evidence boundary to
+historical data. Its exact ETag-bound plan changed and re-read 223 eligible Jobs; 12 were already
+Complete, so the post-apply audit reports 235 qualifying Complete Jobs and no remaining candidate.
+The reusable plan/apply script also verifies the current Dataverse technician roster and requires an
+exact fingerprint plus a new rollback backup before writing. It intentionally leaves Staging,
+unsettled-meter, roster-conflict and not-fully-processed records unchanged. This historical data
+correction is not evidence that the compatible automatic backend release or its dedicated meter
+writer has been deployed.
+
+Retiring the remaining WOF manual completion dialog is a later cutover step after its schema,
+technician form, review/correction handling, atomic processing, retry/idempotency, migration
+compatibility and live acceptance are complete. See [Technician Job Card Submission](technician-job-submission.md),
 [Maintenance](maintenance.md), [WOF](wof.md) and the active backlog in [`TODO.md`](../../TODO.md).
 
 The registration exception was corrected in source on 19 October 2026: ordinary registration and
@@ -547,14 +646,17 @@ phases. Current exceptions must be fixed rather than treated as accepted lifecyc
 - GreenTree reconciliation records only the factual external state (`open`, `closed` or `finalised`)
   and the GreenTree-entry marker. It must not change the operational Job status or perform
   completion side effects.
-- Card reconciliation checks existing Azure link lifecycles, not the full Dataverse assignment set.
-  Its bounded queue has no continuation and can repeatedly revisit the same pending cards.
-- Submission attempts reconciliation and a scheduled run retries, but there is no guarantee of
-  progress for every job. Per-record failures can coexist with HTTP success.
+- Card reconciliation checks current Azure assignment/link lifecycles and fails closed when the
+  roster cannot be verified. Cursor-aware discovery advances through pending and filed cards.
+- Office processing attempts the direct transition. The Job Card reviews screen also exposes an
+  authenticated, bounded **Reconcile Job statuses** action that retries safe Completion Review and
+  Complete transitions and reports moved/completed/failed counts. This remains an explicit operator
+  tool; deployment, shared-store acceptance, scheduling and alerting are separate release gates.
 - Job Book also invokes the shared reconciliation endpoint. The scheduler is not its only caller.
 
-The agreed missing-evidence gate is documented but not implemented. Review the
-[release checklist](../../RELEASE_READINESS.md), including multi-technician and partial-failure tests.
+The missing-evidence gate and multi-technician checks are implemented and locally tested. Review the
+[release checklist](../../RELEASE_READINESS.md) for deployment, named-record, partial-failure and
+monitoring acceptance.
 
 Job Number allocation and GreenTree confirmation are separate events. Admin may need time to create
 the newly numbered Job in GreenTree, so allocation must not immediately interpret a GreenTree `404`
@@ -581,12 +683,14 @@ The status-specific polling and provisioning contract is documented in
 - Site Check is a protected Job Type created only by the Site Check workflow. It is excluded
   from ordinary Job creation options, requires Equipment, and reuses the canonical Job
   payload mapping inside an atomic Site Check transaction.
-- The default Operational Jobs view excludes Site Check Type. Site Checks has a dedicated
-  type tab, while All jobs is explicitly unfiltered by type. Versioned current/default view
-  migration maps legacy `all` to `operational` and preserves status, search, sorting,
-  office/scheduled filters, reset behavior, and sticky-column preferences.
+- Service Coordination excludes Site Check Type and no longer exposes a Site Check tab. The
+  dedicated Site Checks workflow owns generated Site Check work. Versioned view migration moves an
+  old saved Site Check selection to the supported managed-work view while preserving status,
+  search, sorting, office/scheduled filters, reset behavior and sticky-column preferences.
 - Job Status and Job Card Status are never interchangeable.
-- Completion Review is not completion.
+- Completion Review is not completion. A classified A/B/C Service may provide visibly provisional
+  servicing evidence after every required submission, but every current required card must still be
+  office-processed before the Job becomes Complete.
 - Every Job completed through an operational completion workflow must have linked Equipment and
   capture its completion hour meter. Controlled historical spreadsheet migration may create a
   completed record without meter evidence, but never updates Equipment meter or maintenance state.
@@ -602,10 +706,9 @@ The status-specific polling and provisioning contract is documented in
 - Successful dispatch moves only an Unallocated Job to Allocated. When the latest lifecycle for
   every non-withdrawn technician assignment has submitted evidence, an Allocated Job moves to
   Completion Review. Active, expired, replacement and truncated lifecycle histories block that
-  transition conservatively. These are the stored status names; Service Coordination presents them
-  as Staging and With Technician. Technician answers and GreenTree status never currently determine
-  the operational outcome, and neither can mark the Job Complete. The deferred type-specific Job
-  Card design above must be delivered before that completion boundary changes.
+  transition conservatively. After office processing completes every current card, the backend
+  atomically records the selected reading on the Job, advances the Equipment snapshot when it is not
+  older, and marks the Job Complete. GreenTree status does not determine this operational outcome.
 - Generated Site Check Job status changes from both the Jobs table and Job drawer route
   through `siteCheckCompletionApi`. It reloads the parent and every sibling, blocks progress
   on expected-count mismatch, and atomically completes the final Job, occurrence, and

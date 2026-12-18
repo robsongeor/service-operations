@@ -77,6 +77,13 @@ manifests and server-owned operations. **Do not disable the guard or grant broad
 Verify allowed edits AND rejected unrelated fields, direct API requests, changed relationships,
 mixed-role users and ETag conflicts using real restricted accounts.
 
+**Mechanic/supplier source resolution recorded 21 October 2026:** the restricted Job correction
+allowlist now accepts only the existing mechanic and other-supplier fields, re-reads the referenced
+Staff record, requires it to be active and assignment-enabled, and rejects mixed Staff/supplier
+state. Offline policy and Job Book tests pass. The guard assembly was deployed on 21 October with
+its reviewed identity preserved; named-user verification remains. The Equipment and confirmed-
+dispatch portions of A01 remain open.
+
 ### A02 — Registration allocates before dispatch
 
 **Confirmed behavioral defect.** `JobRegistrationPlugin` creates Allocated status when a mechanic
@@ -280,7 +287,7 @@ the former server-side, and test interruption between Equipment and plan writes.
 | 2 | Equipment filter duplicates customer-search coordination | Reuse the bounded search hook; abort/ignore stale responses. Current Customer search is remote/minimum-length/limited, not a whole-customer dropdown fetch |
 | 2 | Equipment initial projection + client filtering/sorting | Measure load/heap first, then indexed/server filtering or incremental projections without losing alias search and totals |
 | 2 | Non-atomic Quote saves, Equipment CSV row steps and multi-Site draft writes | Reuse existing changeset/ETag patterns where all-or-nothing is required; explicit per-item outcomes where partial success is intentional |
-| 2 | Repeated bearer/WhoAmI/error handling across APIs | Small shared authenticated-request boundary; keep public snapshot, reviewer allowlist, invoice role and app-identity policies separate |
+| 2 | Repeated bearer/WhoAmI/error handling across APIs | Small shared authenticated-request boundary; keep public snapshot, reviewer-role admission, invoice role and app-identity policies separate |
 | 3 | Repeated route lists, flags, policy manifests and textual tests | A reviewed capability/route matrix and build-time contract checks; preserve independent server enforcement |
 | 3 | Historical roadmap text, dead UI modules and CSS ownership leaks | Follow the [retirement runbook](../architecture/retirement-plan.md), not filename-based deletion |
 | 3 | Large PDF/initial bundles | Profile slow-device startup and deliberate PDF interactions. Route lazy loading already exists; avoid unsafe bundle splitting without auth-callback tests |

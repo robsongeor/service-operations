@@ -81,14 +81,14 @@ export function calculateForecastAdjustedServicePlan(
         estimatedHourDueDate,
         usesUsageSchedule,
         suggestedService: calculateSuggestedServiceDate(
-            usesUsageSchedule ? null : plan.gr_nextduedate,
+            plan.gr_nextduedate,
             usesUsageSchedule ? estimatedHourDueDate : null,
             today,
         ),
         status: calculateServiceStatus(
             currentHours,
             plan.gr_nextduehours,
-            usesUsageSchedule ? null : plan.gr_nextduedate,
+            plan.gr_nextduedate,
             today,
         ),
     }

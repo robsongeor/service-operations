@@ -13,9 +13,9 @@ import { subscribeToJobChanges } from '../jobs/services/jobsRealtime'
 import { createEquipmentDestination } from '../equipment/services/equipmentLocationWorkflow'
 import { UNIFIED_JOB_RUNTIME, UNIFIED_JOB_WALKTHROUGH } from '../jobs/domain/unifiedJobWorkflow'
 import { useJobRegistration } from '../jobs/hooks/useJobRegistration'
-import JobRegistrationDialog from '../jobs/components/JobRegistrationDialog'
 import { fetchJobForCorrection } from '../jobs/services/jobCorrectionsApi'
-import type { Job } from '../jobs/types/job.types'
+import { runJobWorkflow } from '../jobs/services/jobWorkflowApi'
+import { walkthroughJobAction } from '../jobs/services/unifiedJobWalkthroughApi'
 import { reconcileJobBookRows } from './reconcileJobBookRows'
 import { fetchMechanics as fetchStaffDirectory } from '../mechanics/services/mechanicsApi'
 import type { Customer } from '../jobs/types/customer.types'
@@ -47,7 +47,9 @@ import type { JobScheduleOptionDraft } from '../jobs/types/jobSchedule.types'
 import { useOperationalQuery } from '../shared/data/useOperationalQuery'
 import { useOperationalRealtimeStatus } from '../shared/realtime/OperationalRealtimeStatusContext'
 import { STAFF_DIRECTORY_QUERY_KEY } from '../shared/data/operationalCollectionKeys'
-import { STANDARD_JOB_TYPE_OPTIONS, type JobType } from '../jobs/types/jobType.types'
+import { JOB_TYPES, STANDARD_JOB_TYPE_OPTIONS, jobRequiresMaintenance, type JobType } from '../jobs/types/jobType.types'
+import { SERVICE_TYPES, SERVICE_TYPE_OPTIONS, type ServiceType } from '../equipment/servicePlans/equipmentServicePlan.types'
+import { parseAlternateFleetNumbers } from '../equipment/identifiers/alternateFleetNumbers'
 import { jobCreationLocationErrors } from '../jobs/domain/jobCreationLocation'
 import { createJobBookIntakeRow, fetchJobBookIntakeRows, fetchJobBookIntakeRow, fetchJobBookSearchBatch, fetchRecentJobBookRows, jobBookIntakeContactLookupIsAvailable, updateJobBookIntakeRow, mapManagedJobBookRow } from './jobBookApi'
 import { isEditableJobBookIntake, jobBookVoidBlockedReason } from './jobBookEntryWorkflow'
@@ -88,7 +90,12 @@ const EMPTY_FILTERS: JobBookFilters = { search: '', date: '', mechanic: '', equi
 
 function appendUniqueRows(current: JobBookRow[], incoming: JobBookRow[]) {
     const byId = new Map(current.map((row) => [row.id, row]))
-    incoming.forEach((row) => byId.set(row.id, row))
+    incoming.forEach((row) => {
+        const existing = byId.get(row.id)
+        byId.set(row.id, row.hasQuote === undefined && existing?.hasQuote !== undefined
+            ? { ...row, hasQuote: existing.hasQuote }
+            : row)
+    })
     return [...byId.values()]
 }
 
@@ -100,6 +107,7 @@ function prepareJobBookRows(intakeRows: JobBookRow[], recentRows: JobBookRow[], 
             const sourceEquipment = equipment.find((item) => item.id.toLowerCase() === row.equipmentId.toLowerCase())
             return {
                 ...row,
+                alternateFleetNumbers: row.alternateFleetNumbers || sourceEquipment?.alternateFleetNumbers || '',
                 make: row.make || sourceEquipment?.make || '',
                 model: row.model || sourceEquipment?.model || '',
             }
@@ -124,7 +132,7 @@ function equipmentIsAccepted(record: Pick<JobBookRow, 'equipmentConfigured' | 'e
 function clearEquipmentContext(row: JobBookRow, customerId = '', customer = ''): JobBookRow {
     return {
         ...row,
-        equipmentId: '', fleet: '', serial: '', make: '', model: '',
+        equipmentId: '', fleet: '', alternateFleetNumbers: '', serial: '', make: '', model: '',
         equipmentConfigured: false, equipmentReviewRequired: false,
         customerId, customer, siteId: '', site: '', contactId: '', contactName: '', address: '',
         addressVerified: false, addressNotFoundConfirmed: false,
@@ -137,7 +145,7 @@ function applyCustomerSelection(row: JobBookRow, customerId: string, customer: s
     return clearEquipmentContext(row, customerId, customer)
 }
 
-function CustomerPicker({ id, value, customerName, required, error, onSearchCustomers, onChange, onCreateCustomerAndSite }: {
+function CustomerPicker({ id, value, customerName, required, error, onSearchCustomers, onChange, onCreateCustomerAndSite, onCreateOpenChange }: {
     id: string
     required?: boolean
     error?: string
@@ -146,6 +154,7 @@ function CustomerPicker({ id, value, customerName, required, error, onSearchCust
     onSearchCustomers: (query: string, signal?: AbortSignal) => Promise<Customer[]>
     onChange: (customerId: string, customerName: string) => void
     onCreateCustomerAndSite?: (input: { customerName: string; siteName: string; address: string }) => Promise<void>
+    onCreateOpenChange?: (open: boolean) => void
 }) {
     // Keep typing local; a newly selected Equipment/entry supplies its exact Customer immediately.
     const [input, setInput] = useState({ customerId: value, customerName, text: customerName })
@@ -166,6 +175,8 @@ function CustomerPicker({ id, value, customerName, required, error, onSearchCust
             onChange(selected.gr_customerid, selected.gr_name)
         }}
         onCreateCustomerAndSite={onCreateCustomerAndSite}
+        onCreateOpenChange={onCreateOpenChange}
+        createPresentation="drawer"
         createDescription={UNIFIED_JOB_RUNTIME ? 'Create a saved Customer and Site. These remain available if the entry is cancelled.' : 'Use this customer and site on the Job Book entry. This does not create master Dataverse records.'}
         createActionLabel="Create customer"
     />
@@ -208,6 +219,7 @@ export default function JobBookPrototypeScreen({
     const [pageLoadError, setPageLoadError] = useState('')
     const pageLoadInProgressRef = useRef(false)
     const infiniteScrollSentinelRef = useRef<HTMLDivElement>(null)
+    const gridScrollRef = useRef<HTMLElement>(null)
     const [draft, setDraft] = useState<JobBookRow>(() => createBlankJobBookRow(0))
     const [equipment, setEquipment] = useState<PrototypeEquipment[]>([])
     const [loading, setLoading] = useState(true)
@@ -216,6 +228,7 @@ export default function JobBookPrototypeScreen({
     const [intakeDrawerOpen, setIntakeDrawerOpen] = useState(false)
     const [editingIntakeRow, setEditingIntakeRow] = useState<JobBookRow | null>(null)
     const [intakeCreatePanel, setIntakeCreatePanel] = useState<'' | 'site' | 'contact'>('')
+    const [intakeCustomerCreateOpen, setIntakeCustomerCreateOpen] = useState(false)
     const [editingEntryLocation, setEditingEntryLocation] = useState(false)
     const [createdEntryLocation, setCreatedEntryLocation] = useState(false)
     const showEntryLocationSummary = jobBookLocationSummaryVisible(draft, Boolean(editingIntakeRow) || createdEntryLocation, editingEntryLocation)
@@ -235,7 +248,7 @@ export default function JobBookPrototypeScreen({
     const [searchResultKey, setSearchResultKey] = useState('')
     const [searchingRows, setSearchingRows] = useState(false)
     const [promotionRow, setPromotionRow] = useState<JobBookRow | null>(null)
-    const [managingJob, setManagingJob] = useState<Job | null>(null)
+    const [managingJobId, setManagingJobId] = useState('')
     const [promotionJobType, setPromotionJobType] = useState<JobType>(STANDARD_JOB_TYPE_OPTIONS[0].value)
     const [savingIntake, setSavingIntake] = useState(false)
     const [locationPending, setLocationPending] = useState(false)
@@ -543,10 +556,10 @@ export default function JobBookPrototypeScreen({
         return sourceRows.filter((row) => {
             if (filters.date && row.date !== filters.date) return false
             if (!includes([row.mechanicName], filters.mechanic)) return false
-            if (!includes([row.fleet, row.serial, row.make, row.model], filters.equipment)) return false
+            if (!includes([row.fleet, row.alternateFleetNumbers ?? '', row.serial, row.make, row.model], filters.equipment)) return false
             if (!includes([row.customer, row.site, row.address], filters.customerSite)) return false
             return includes([
-                row.jobNumber, displayDate(row.date), row.mechanicName, row.fleet, row.serial,
+                row.jobNumber, displayDate(row.date), row.mechanicName, row.fleet, row.alternateFleetNumbers, row.serial,
                 row.make, row.model, row.customer, row.site, row.address, row.description, row.customerPo, row.entryStage, row.voidReason,
             ], filters.search)
         })
@@ -648,7 +661,7 @@ export default function JobBookPrototypeScreen({
         if (!sentinel || !hasMoreRows || filtersActive) return
         const observer = new IntersectionObserver((entries) => {
             if (entries.some((entry) => entry.isIntersecting)) void loadMoreRows()
-        }, { rootMargin: '500px 0px' })
+        }, { root: gridScrollRef.current, rootMargin: '500px 0px' })
         observer.observe(sentinel)
         return () => observer.disconnect()
     }, [filtersActive, hasMoreRows, loadMoreRows])
@@ -699,6 +712,14 @@ export default function JobBookPrototypeScreen({
             setIntakeError('Select Equipment or add the machine details before saving.')
             return
         }
+        if (!draft.jobType) {
+            setIntakeError('Select a job type before saving.')
+            return
+        }
+        if (jobRequiresMaintenance(draft.jobType) && draft.serviceType === SERVICE_TYPES.NONE) {
+            setIntakeError('Select a service type before saving a Service job.')
+            return
+        }
         if (!draft.description.trim()) {
             setIntakeError('Enter a description of the job before saving.')
             return
@@ -732,6 +753,7 @@ export default function JobBookPrototypeScreen({
                 if (!isPersistedEquipmentId(draft.siteId) || (!draft.equipmentReviewRequired && !isPersistedEquipmentId(draft.equipmentId))) throw new Error('Select saved Equipment and Site records. Snapshot-only entries need reconciliation, not another number.')
                 const result = await registration.submit({ kind: 'register', requestId: crypto.randomUUID(), book: selectedJobBookKey,
                     description: draft.description, orderNumber: draft.customerPo, siteId: draft.siteId,
+                    jobType: draft.jobType, serviceType: jobRequiresMaintenance(draft.jobType) ? draft.serviceType : undefined,
                     equipmentId: draft.equipmentId || undefined, equipmentUnknown: draft.equipmentReviewRequired,
                     contactId: draft.contactId || undefined, mechanicId: canAssignInitialTechnician ? draft.mechanicId || undefined : undefined,
                     externalSupplierDetails: EXTERNAL_SUPPLIER_ASSIGNMENT_ENABLED && canAssignInitialTechnician && draft.externalSupplierSelected ? draft.externalSupplierDetails.trim() : undefined })
@@ -772,13 +794,28 @@ export default function JobBookPrototypeScreen({
         setScheduleDrafts([])
         setIntakeDrawerOpen(true)
     }
-    const openManageJob = (row: JobBookRow) => {
-        if (!canManageJobs || (!isEditableJobBookIntake(row) && !row.registeredLedgerId)) return
-        if (UNIFIED_JOB_RUNTIME && row.registeredLedgerId) {
-            void getAccessToken().then((token) => fetchJobForCorrection(token, row.linkedJobId)).then(setManagingJob).catch((cause) => setSaveError(cause instanceof Error ? cause.message : 'Job could not be loaded.'))
+    const manageJob = async (row: JobBookRow) => {
+        if (!canManageJobs || managingJobId || (!isEditableJobBookIntake(row) && !row.linkedJobId)) return
+        if (!UNIFIED_JOB_RUNTIME || !row.linkedJobId) {
+            setPromotionRow(row)
             return
         }
-        setPromotionRow(row)
+        setManagingJobId(row.linkedJobId)
+        setSaveError('')
+        try {
+            const token = await getAccessToken()
+            const latestJob = await fetchJobForCorrection(token, row.linkedJobId)
+            if (latestJob.gr_coordinatormanaged !== true) {
+                if (UNIFIED_JOB_WALKTHROUGH) await walkthroughJobAction(token, 'manage', { jobId: latestJob.gr_jobid, etag: latestJob['@odata.etag'] })
+                else await runJobWorkflow(token, { kind: 'manage', jobId: latestJob.gr_jobid, jobEtag: latestJob['@odata.etag'] ?? '' })
+            }
+            invalidateJobsCache()
+            await refreshJobBookRows()
+        } catch (cause) {
+            setSaveError(cause instanceof Error ? cause.message : 'This Job could not be added to Service Coordination.')
+        } finally {
+            setManagingJobId('')
+        }
     }
     const openIntakeEntryEditor = (row: JobBookRow) => {
         if (!isEditableJobBookIntake(row)) return
@@ -992,7 +1029,7 @@ export default function JobBookPrototypeScreen({
                 <label className="job-book-filter-search"><span>Search all columns</span><input type="search" placeholder="Job number, description, PO, address…" value={filters.search} onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))} /></label>
                 <label><span>Date</span><input type="date" value={filters.date} onChange={(event) => setFilters((current) => ({ ...current, date: event.target.value }))} /></label>
                 <label><span>Mechanic</span><input type="search" list="job-book-filter-mechanics" placeholder="Search mechanic" value={filters.mechanic} onChange={(event) => setFilters((current) => ({ ...current, mechanic: event.target.value }))} /></label>
-                <label><span>Equipment</span><input type="search" placeholder="Fleet, serial, make or model" value={filters.equipment} onChange={(event) => setFilters((current) => ({ ...current, equipment: event.target.value }))} /></label>
+                <label><span>Equipment</span><input type="search" placeholder="Primary or alternate fleet, serial, make or model" value={filters.equipment} onChange={(event) => setFilters((current) => ({ ...current, equipment: event.target.value }))} /></label>
                 <label><span>Customer / Site</span><input type="search" list="job-book-filter-customer-sites" placeholder="Search customer or site" value={filters.customerSite} onChange={(event) => setFilters((current) => ({ ...current, customerSite: event.target.value }))} /></label>
                 <button type="button" disabled={!filtersActive} onClick={() => setFilters(EMPTY_FILTERS)}>Clear filters</button>
                 <datalist id="job-book-filter-mechanics">{mechanicFilterOptions.map((value) => <option key={value} value={value} />)}</datalist>
@@ -1000,12 +1037,12 @@ export default function JobBookPrototypeScreen({
             </section>
         </details>
 
-        <section className="job-book-grid-wrap" aria-label={`${selectedJobBook.label} Job Book`} aria-busy={searchingRows}>
+        <section ref={gridScrollRef} className="job-book-grid-wrap" aria-label={`${selectedJobBook.label} Job Book`} aria-busy={searchingRows}>
             <table className="job-book-grid">
                 <thead><tr>
                     <th className="job-number-column">Job Number</th><th className="date-column">Date</th><th className="mechanic-column">Mechanic</th>
                     <th>Equipment</th><th>Customer</th><th className="description-column">Description of the Job</th>
-                    <th className="address-column">Site Address</th><th>Customer PO #</th><th className="gt-entry-column">GT Status</th><th className="timecloud-entry-column">TimeCloud Status</th><th>Actions</th>
+                    <th className="address-column">Site Address</th><th className="customer-po-column">Customer PO #</th><th className="gt-entry-column">GT Status</th><th className="timecloud-entry-column">TimeCloud Status</th><th>Actions</th>
                 </tr></thead>
                 <tbody>{displayedRows.map((row) => {
                     const canEditIntake = isEditableJobBookIntake(row)
@@ -1018,21 +1055,26 @@ export default function JobBookPrototypeScreen({
                     const greenTreeFeedback = greenTreeManualFeedback[normalizedJobNumber]
                     const timecloudUploading = timecloudSyncingJobIds.has(row.linkedJobId.toLowerCase())
                     const timecloudLabel = timecloudJobStatusLabel(row.timecloudEntered, timecloudUploading)
+                    const managingThisJob = managingJobId === row.linkedJobId
+                    const primaryFleetKey = (row.primaryFleet ?? row.fleet).trim().replace(/\s+/g, ' ').toLocaleLowerCase()
+                    const alternateFleetNumbers = parseAlternateFleetNumbers(row.alternateFleetNumbers)
+                        .filter((value) => value.toLocaleLowerCase() !== primaryFleetKey)
+                    const alternateFleetLabel = alternateFleetNumbers.join(' · ')
                     return <tr key={row.id} className={isVoid ? 'job-book-void-row' : row.equipmentReviewRequired ? 'equipment-unconfigured' : undefined}>
-                        <td className="job-number-column"><span className="job-book-number-value"><strong>{row.jobNumber}</strong>{isVoid && <span className="job-book-void-badge">VOID</span>}{row.entryStage === JOB_BOOK_ENTRY_STAGES.PROMOTED && <span className="job-book-managed-indicator" title="Managed Job" aria-label="Managed Job">✓</span>}</span></td>
+                        <td className="job-number-column"><span className="job-book-number-value"><strong>{row.jobNumber}</strong>{row.hasQuote && <span className="job-book-quote-indicator" title="Quote linked to this Job" aria-label="Quote linked to this Job">Q</span>}{isVoid && <span className="job-book-void-badge">VOID</span>}{row.entryStage === JOB_BOOK_ENTRY_STAGES.PROMOTED && <span className="job-book-managed-indicator" title="Managed Job" aria-label="Managed Job">✓</span>}</span></td>
                         <td className="date-column"><span className="job-book-readonly-date" aria-label="Job creation date">{displayDate(row.date)}</span></td>
                         <td className="mechanic-column"><span className="job-book-table-value">{row.mechanicName || '—'}</span></td>
                         <td>{row.equipmentReviewRequired
                             ? canEditIntake
                                 ? <button type="button" className="job-book-unconfigured-link" aria-label={`Edit equipment for Job Book ${row.jobNumber}`} onClick={() => openIntakeEntryEditor(row)}><strong>Equipment not configured</strong><small>Edit entry to set equipment</small></button>
                                 : <span className="job-book-table-value"><strong>Equipment not configured</strong></span>
-                            : <span className="job-book-table-value job-book-equipment-value"><strong>{row.fleet || row.serial || '—'}</strong>{(row.make || row.model) && <small>{[row.make, row.model].filter(Boolean).join(' ')}</small>}</span>}</td>
+                            : <span className="job-book-table-value job-book-equipment-value"><strong>{row.fleet || row.serial || '—'}</strong>{(row.make || row.model) && <small>{[row.make, row.model].filter(Boolean).join(' ')}</small>}{alternateFleetNumbers.length > 0 && <small className="job-book-equipment-alternates" title={`Alternate fleet: ${alternateFleetLabel}`}>Alt: {alternateFleetLabel}</small>}</span>}</td>
                         <td><span className="job-book-table-value job-book-customer-value"><strong>{row.customer || '—'}</strong>{row.site && <small>{row.site}</small>}</span></td>
                         <td><span className="job-book-table-value description">{row.description || '—'}</span>{isVoid && <span className="job-book-void-reason"><strong>Void reason:</strong> {row.voidReason || 'No reason recorded on this historical entry.'}</span>}</td>
                         <td>{row.address
                             ? <span className="job-book-table-value job-book-address-value"><strong>{splitSiteAddress(row.address).street}</strong>{splitSiteAddress(row.address).locality && <small>{splitSiteAddress(row.address).locality}</small>}</span>
                             : <span className="job-book-table-value">—</span>}</td>
-                        <td><span className="job-book-table-value">{row.customerPo || '—'}</span></td>
+                        <td className="customer-po-column"><span className="job-book-table-value">{row.customerPo || '—'}</span></td>
                         <td className="gt-entry-column"><button type="button" className={`job-book-status-pill job-book-gt-status-button ${row.entered ? `complete greentree-${row.greenTreeStatus || 'open'}` : ''}`} aria-label={`Check GreenTree status for Job ${row.jobNumber}`} disabled={Boolean(greenTreeManualCheckJobNumber) || greenTreeSyncStatus === 'syncing'} title={greenTreeSyncStatus === 'syncing' ? 'Wait for the scheduled GreenTree check to finish.' : 'Check this Job Number in GreenTree now.'} onClick={() => void checkGreenTreeStatus(row)}>{checkingGreenTree ? 'Checking…' : greenTreeLabel}</button>{greenTreeFeedback && <small className={`job-book-gt-check-feedback ${greenTreeFeedback.kind}`} role={greenTreeFeedback.kind === 'error' ? 'alert' : 'status'}>{greenTreeFeedback.message}</small>}</td>
                         <td className="timecloud-entry-column"><span className={`job-book-status-pill ${timecloudUploading ? 'uploading' : row.timecloudEntered ? 'complete' : 'error'}`} aria-label={`TimeCloud status for Job ${row.jobNumber}: ${timecloudLabel}`} title={timecloudUploading ? 'This Job is being uploaded to TimeCloud.' : row.timecloudEntered ? 'TimeCloud confirmed this Job entry.' : 'TimeCloud did not confirm this Job entry.'}>{timecloudLabel}</span></td>
                         <td><div className="job-book-row-actions">{canEditIntake
@@ -1049,8 +1091,10 @@ export default function JobBookPrototypeScreen({
                             emailDelivery={rowActions.emailDeliveryStates[row.linkedJobId]}
                             emailBusy={Boolean(rowActions.loadingJobId)}
                         />}
-                        {(canEditIntake || (row.registeredLedgerId && !isVoid)) && <>
-                            {canManageJobs && row.coordinatorManaged !== true && <button type="button" className="job-quick-action job-quick-action-edit" onClick={() => openManageJob(row)}>Manage job</button>}
+                        {(canEditIntake || (row.linkedJobId && !isVoid)) && <>
+                            {canManageJobs && row.coordinatorManaged !== true && <button type="button" className={`job-quick-action job-book-manage-action${managingThisJob ? ' managing' : ''}`} aria-label={managingThisJob ? 'Adding to Service Coordination' : 'Add to Service Coordination'} aria-busy={managingThisJob} disabled={Boolean(managingJobId) || markerBusy || loading} title={managingThisJob ? 'Adding to Service Coordination…' : 'Add to Service Coordination'} onClick={() => void manageJob(row)}>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2" /><path d="M9 6V4h6v2M12 10v6M9 13h6" /></svg>
+                            </button>}
                             <button type="button" className="job-quick-action job-book-void-action" aria-label="Mark as void" disabled={Boolean(voidBlocked) || markerBusy || loading || greenTreeSyncStatus === 'syncing'} title={greenTreeSyncStatus === 'syncing' ? 'Wait for the GreenTree check to finish before voiding this entry.' : voidBlocked || 'Mark as void — keep this allocated number with a required reason.'} onClick={() => voidEntry.open(row)}>
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="m6.5 6.5 11 11" /></svg>
                             </button>
@@ -1058,32 +1102,42 @@ export default function JobBookPrototypeScreen({
                     </tr>
                 })}</tbody>
             </table>
+            <div ref={infiniteScrollSentinelRef} className="job-book-page-loader" aria-live="polite">
+                {pageLoadError && <span className="job-book-page-error" role="alert">{pageLoadError}</span>}
+                {searchingRows
+                    ? <span>Searching up to 100 matching entries…</span>
+                    : hasMoreRows
+                    ? <button type="button" onClick={() => void loadMoreRows()} disabled={loadingMoreRows}>
+                        {loadingMoreRows ? 'Loading more entries…' : filtersActive ? 'Load more results' : 'Scroll for more entries'}
+                    </button>
+                    : filtersActive && searchCurrent
+                        ? <span>{displayedRows.length ? 'All matching entries loaded' : 'No matching entries found'}</span>
+                        : !loading && allRows.length > 0 && <span>All available entries loaded</span>}
+            </div>
         </section>
         {(rowActions.feedback || rowActions.loadingJobId) && <div className="job-book-action-feedback" role={rowActions.feedback?.error ? 'alert' : 'status'}>
             <span>{rowActions.loadingJobId ? 'Loading the latest Job and assigned technician…' : rowActions.feedback?.message}</span>
             {rowActions.feedback && <button type="button" aria-label="Dismiss action message" onClick={rowActions.dismissFeedback}>×</button>}
         </div>}
-        {canEmailAssignedTechnician && rowActions.emailJob && <JobEmailComposer key={rowActions.emailJob.gr_jobid} job={rowActions.emailJob} assignedRecipientOnly={!canManageJobs} onCancel={rowActions.close} onSend={rowActions.send} />}
-        <div ref={infiniteScrollSentinelRef} className="job-book-page-loader" aria-live="polite">
-            {pageLoadError && <span className="job-book-page-error" role="alert">{pageLoadError}</span>}
-            {searchingRows
-                ? <span>Searching up to 100 matching entries…</span>
-                : hasMoreRows
-                ? <button type="button" onClick={() => void loadMoreRows()} disabled={loadingMoreRows}>
-                    {loadingMoreRows ? 'Loading more entries…' : filtersActive ? 'Load more results' : 'Scroll for more entries'}
-                </button>
-                : filtersActive && searchCurrent
-                    ? <span>{displayedRows.length ? 'All matching entries loaded' : 'No matching entries found'}</span>
-                    : !loading && allRows.length > 0 && <span>All available entries loaded</span>}
-        </div>
+        {canEmailAssignedTechnician && rowActions.emailJob && <JobEmailComposer
+            key={rowActions.emailJob.gr_jobid}
+            job={rowActions.emailJob}
+            mechanics={mechanics}
+            loadAssignments={rowActions.loadAssignments}
+            loadDispatches={rowActions.loadDispatches}
+            previousTechnicians={rowActions.emailPreviousTechnicians}
+            onCreateAssignment={canManageJobs ? rowActions.addAssignment : undefined}
+            onSendAssignment={canManageJobs ? rowActions.sendAssignment : undefined}
+            onDeleteAssignment={canManageJobs ? rowActions.removeAssignment : undefined}
+            onWithdrawAssignment={canManageJobs ? rowActions.withdrawAssignment : undefined}
+            onWithdrawPrimaryTechnician={canManageJobs ? rowActions.withdrawPrimaryTechnician : undefined}
+            assignedRecipientOnly={!canManageJobs}
+            onCancel={rowActions.close}
+            onSend={rowActions.send}
+        />}
         </section>
 
         {voidEntry.row && <JobBookVoidDialog key={voidEntry.row.id} row={voidEntry.row} busy={voidEntry.busy} error={voidEntry.error} needsReload={voidEntry.needsReload} onCancel={voidEntry.close} onSubmit={(reason) => void voidEntry.submit(reason)} onReload={() => void voidEntry.reload()} />}
-        {canManageJobs && managingJob && <JobRegistrationDialog job={managingJob} mode="manage" getAccessToken={getAccessToken} onClose={() => setManagingJob(null)} onSaved={async () => {
-            const ledger = intakeRows.find((row) => row.linkedJobId === managingJob.gr_jobid)
-            if (ledger) reconcileIntakeRow(await fetchJobBookIntakeRow(await getAccessToken(), ledger))
-        }} />}
-
         {intakeDrawerOpen && <JobDrawerShell
             eyebrow={`${selectedJobBook.label} Job Book`}
             title={`${editingIntakeRow ? 'Edit' : 'Add'} ${selectedJobBook.label} Job Book entry`}
@@ -1153,6 +1207,10 @@ export default function JobBookPrototypeScreen({
                         setIntakeContacts([])
                         setDraft((current) => applyCustomerSelection(current, customerId, customerName))
                     }}
+                    onCreateOpenChange={(open) => {
+                        setIntakeCustomerCreateOpen(open)
+                        if (open) setIntakeCreatePanel('')
+                    }}
                     onCreateCustomerAndSite={async ({ customerName, siteName, address }) => {
                         if (UNIFIED_JOB_RUNTIME && !editingIntakeRow) {
                             const token = await getAccessToken()
@@ -1181,7 +1239,7 @@ export default function JobBookPrototypeScreen({
                         setCreatedEntryLocation(true)
                         setEditingEntryLocation(false)
                     }} /></div>}
-                <JobSiteContactFields
+                {!intakeCustomerCreateOpen && <JobSiteContactFields
                     showSite={!locationEquipment && !showEntryLocationSummary}
                     locationRequired={requireIntakeLocation}
                     address={draft.address}
@@ -1200,10 +1258,10 @@ export default function JobBookPrototypeScreen({
                     onSiteChange={selectIntakeSite}
                     onContactChange={selectIntakeContact}
                     onAddSite={UNIFIED_JOB_RUNTIME && !editingIntakeRow ? () => setIntakeCreatePanel('site') : undefined}
-                    onAddContact={UNIFIED_JOB_RUNTIME && !editingIntakeRow && intakeContactLookupAvailable ? () => setIntakeCreatePanel('contact') : undefined}
+                    onAddContact={intakeContactLookupAvailable ? () => setIntakeCreatePanel('contact') : undefined}
                     onRetrySites={() => setIntakeSiteLoadAttempt((current) => current + 1)}
                     onRetryContacts={() => setIntakeContactLoadAttempt((current) => current + 1)}
-                />
+                />}
                 {intakeCreatePanel === 'site' && <JobSiteCreatePanel key={draft.customerId}
                     customerName={draft.customer}
                     description="Create and select this Site for the Job Book entry."
@@ -1219,6 +1277,35 @@ export default function JobBookPrototypeScreen({
             </fieldset>
             <fieldset className="job-book-intake-section" disabled={savingIntake || Boolean(registration.pending)}>
                 <JobDetailsFields
+                    additionalFields={<div className={`job-classification-fields job-edit-field-wide${draft.jobType === JOB_TYPES.SERVICE ? ' has-service-type' : ''}`}>
+                        <label className="job-edit-field">
+                            <span>Job type *</span>
+                            <select value={draft.jobType} onChange={(event) => {
+                                const jobType = event.target.value ? Number(event.target.value) as JobType : ''
+                                setIntakeError('')
+                                setDraft((current) => ({
+                                    ...current,
+                                    jobType,
+                                    serviceType: jobRequiresMaintenance(jobType) ? current.serviceType : SERVICE_TYPES.NONE,
+                                }))
+                            }}>
+                                <option value="">Select job type</option>
+                                {STANDARD_JOB_TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                            </select>
+                            {intakeValidationAttempted && !draft.jobType && <small className="job-edit-field-error" role="alert">Select a job type.</small>}
+                        </label>
+                        {draft.jobType === JOB_TYPES.SERVICE && <label className="job-edit-field">
+                            <span>Service type *</span>
+                            <select value={draft.serviceType} onChange={(event) => {
+                                setIntakeError('')
+                                setDraft((current) => ({ ...current, serviceType: Number(event.target.value) as ServiceType }))
+                            }}>
+                                <option value={SERVICE_TYPES.NONE}>Select service type</option>
+                                {SERVICE_TYPE_OPTIONS.filter((option) => option.value !== SERVICE_TYPES.NONE).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                            </select>
+                            {intakeValidationAttempted && draft.serviceType === SERVICE_TYPES.NONE && <small className="job-edit-field-error" role="alert">Select a service type.</small>}
+                        </label>}
+                    </div>}
                     description={draft.description}
                     descriptionError={intakeValidationAttempted && !draft.description.trim() ? 'Enter a description of the job.' : ''}
                     onDescriptionChange={(description) => { setIntakeError(''); setDraft((current) => ({ ...current, description })) }}
@@ -1243,6 +1330,12 @@ export default function JobBookPrototypeScreen({
         {canCorrectJobDetails && correctingJobId && <JobCorrectionsDrawer key={correctingJobId} jobId={correctingJobId} jobBookLabel={selectedJobBook.label} mechanics={mechanics} canAssignTechnician={canAssignInitialTechnician}
             onCreateCustomer={async (input) => createCustomer(await getAccessToken(), input)}
             onCreateSite={async (input) => createSite(await getAccessToken(), input)}
+            onCreateContact={async ({ siteId, ...input }) => {
+                const token = await getAccessToken()
+                const contactId = await createContact(token, input)
+                await createSiteContact(token, siteId, contactId)
+                return contactId
+            }}
             onCreateEquipment={async (input) => createEquipment(await getAccessToken(), input)}
             getAccessToken={getAccessToken} onClose={() => setCorrectingJobId('')} onSaved={(job) => {
             const saved = mapManagedJobBookRow(job, selectedJobBook)
@@ -1253,7 +1346,7 @@ export default function JobBookPrototypeScreen({
             if (event.target === event.currentTarget) setPromotionRow(null)
         }}>
             <section className="job-book-dialog job-book-promotion-dialog" role="dialog" aria-modal="true" aria-labelledby="promotion-dialog-title">
-                <header><div><span className="job-book-eyebrow">SERVICE COORDINATION</span><h2 id="promotion-dialog-title">Manage job {promotionRow.jobNumber}</h2></div><button type="button" aria-label="Close" onClick={() => setPromotionRow(null)}>×</button></header>
+                <header><div><span className="job-book-eyebrow">SERVICE COORDINATION</span><h2 id="promotion-dialog-title">Add Job {promotionRow.jobNumber} to Service Coordination</h2></div><button type="button" aria-label="Close" onClick={() => setPromotionRow(null)}>×</button></header>
                 <p className="job-book-dialog-note">Review this entry before creating a managed Job for scheduling and technician allocation. It will keep the allocated job number and link back to this Intake entry.</p>
                 <div className="job-book-promotion-summary">
                     <div><span>Equipment</span><strong>{promotionRow.fleet || promotionRow.serial || 'Unconfigured'}</strong></div>

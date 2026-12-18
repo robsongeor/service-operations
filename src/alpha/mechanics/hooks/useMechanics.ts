@@ -30,6 +30,7 @@ import {
 } from '../services/mechanicsApi'
 import { subscribeToStaffChanges } from '../services/staffRealtime'
 import { fetchStaffJobs, fetchStaffOpenJobCounts, type StaffJobView } from '../services/staffWorkloadApi'
+import { staffDirectoryName } from '../staffDirectory.ts'
 
 const QUERY_STALE_TIME_MS = 20_000
 const QUERY_CACHE_TIME_MS = 5 * 60_000
@@ -41,7 +42,7 @@ function initialLoad(status: string, hasData: boolean) {
 }
 
 function sortMechanics(rows: Mechanic[]) {
-    return [...rows].sort((left, right) => left.gr_name.localeCompare(right.gr_name))
+    return [...rows].sort((left, right) => staffDirectoryName(left).localeCompare(staffDirectoryName(right)))
 }
 
 export function useMechanics({ loadQualificationTypes = false }: { loadQualificationTypes?: boolean } = {}) {
@@ -160,6 +161,8 @@ export function useMechanics({ loadQualificationTypes = false }: { loadQualifica
                 (current) => sortMechanics((current ?? []).map((row) => row.gr_mechanicid === mechanicId ? {
                     ...row,
                     gr_name: input.name.trim(),
+                    gr_surname: input.surname.trim() || null,
+                    gr_greentreeemployeecode: input.greenTreeEmployeeCode.trim().toUpperCase() || null,
                     gr_phone: input.phone.trim(),
                     gr_email: input.email.trim(),
                     gr_camnumber: input.camNumber.trim() || null,

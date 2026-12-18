@@ -23,8 +23,12 @@ The current environment contains the active flow **Job Email Dispatch**
 
 The shared Jobs/Job Book composer returns as soon as the dispatch row is accepted. Delivery is
 monitored by `usePrimaryJobEmail` in the background. Ordinary Azure Job sends do not write legacy
-Job Card status or operational fields; only the retained legacy Site Check Job path updates its
-status after confirmed delivery.
+Job Card status. The intended operational transition is separate and evidence-bound: local
+deployed `1.0.30.0` source replays the exact guarded dispatch request only after Email Sent is Yes, allowing
+the transactional plug-in to move Staging/legacy Unconfirmed to With Technician without granting a
+direct browser status write. The V2 client still needs its compatible deployment before that replay
+replaces the rejected direct PATCH. The retained legacy Site Check Job path keeps
+its existing status update.
 
 Legacy Job Book has a separate approved Admin email capability for already-numbered managed Jobs
 with an assigned technician. Admin recipient editing is disabled; allocation remains coordinator-
@@ -54,4 +58,5 @@ explicitly.
 `VITE_PUBLIC_APP_URL` optionally overrides the browser origin used for generated technician Job
 Card links. Local development sets it to the deployed Azure Static Web Apps origin so a phone can
 open the link; production can omit it and use its own origin. Only credential-free HTTPS origins
-are accepted, and the secure token remains stored and validated in Dataverse.
+are accepted. Only the secure token hash is stored and validated in the private Azure Job Card
+store; the raw token is returned once for the link and is never stored in Dataverse.

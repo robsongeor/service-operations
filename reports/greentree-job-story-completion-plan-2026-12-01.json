@@ -1,0 +1,25 @@
+{
+  "generatedUtc": "2026-12-01T04:37:28.098Z",
+  "mode": "plan",
+  "sourcePath": "C:\\Users\\George Robson\\Documents\\Github\\service-operations\\outputs\\2026-12-01-service-jobs-export\\service-jobs-or-description-contains-service-2026-12-01.csv",
+  "environment": "https://org0d4246d7.crm6.dynamics.com",
+  "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "counts": {
+    "operation": "complete-from-greentree-story",
+    "sourceRows": 483,
+    "liveServiceJobs": 478,
+    "alreadyHaveHours": 378,
+    "missingHours": 100,
+    "exactSmrFound": 0,
+    "exactSmrEligible": 0,
+    "exactSmrEligibleWithoutEquipment": 0,
+    "exactSmrHeldBecauseJobNotComplete": 0,
+    "noSmr": 76,
+    "conflictingSmr": 1,
+    "decimalSmr": 5,
+    "missingJobNumber": 12,
+    "greenTreeNotFound": 6,
+    "blockedOther": 18
+  },
+  "candidates": []
+}

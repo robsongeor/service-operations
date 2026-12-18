@@ -49,6 +49,12 @@ test('selected Site reveals optional Contact and its selected address', () => {
     assert.match(html, /Add new contact/)
 })
 
+test('contact creation uses the same native select option in every workflow', () => {
+    const html = render({ customerId: 'customer-1', siteId: 'site-1' })
+    assert.match(html, /<option value="__new__">\+ Add new contact<\/option>/)
+    assert.doesNotMatch(html, /<button type="button">\+ Add contact<\/button>/)
+})
+
 test('clearing Customer hides dependent controls even if stale options or IDs are present', () => {
     assert.equal(render({ customerId: '', siteId: 'site-1', contactId: 'contact-1', address: 'Old address' }), '')
     assert.doesNotMatch(render({ customerId: 'different-customer', siteId: '' }), /<span>Contact<\/span>/)

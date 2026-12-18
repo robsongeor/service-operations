@@ -26,7 +26,8 @@ test('Job creation opens immediately without the legacy broad reference-data gat
 test('Job creation loads exact dependencies progressively with local retry states', () => {
     assert.match(jobCreateDrawerSource, /equipmentDependencyStatus/)
     assert.match(jobCreateDrawerSource, /onLoadEquipment\(draft\.equipmentId, controller\.signal\)/)
-    assert.match(jobCreateDrawerSource, /onLoadEquipmentServicePlans\(draft\.equipmentId, controller\.signal\)/)
+    assert.doesNotMatch(jobCreateDrawerSource, /onLoadEquipmentServicePlans\(draft\.equipmentId, controller\.signal\)/)
+    assert.doesNotMatch(jobCreateDrawerSource, /JobMaintenanceSummary/)
     assert.match(relationshipFieldsSource, /siteLoadStatus/)
     assert.match(relationshipFieldsSource, /contactLoadStatus/)
     assert.match(relationshipFieldsSource, /<JobSiteContactFields/)

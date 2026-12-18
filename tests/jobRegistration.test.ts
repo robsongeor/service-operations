@@ -1,11 +1,23 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildJobRegistrationAction, createJobRegistrationClient, registerOrAllocateJob, type RegisterJobBookCommand } from '../src/alpha/jobs/services/jobRegistrationApi.ts'
+import { JOB_TYPES } from '../src/alpha/jobs/types/jobType.types.ts'
+import { SERVICE_TYPES } from '../src/alpha/equipment/servicePlans/equipmentServicePlan.types.ts'
+import { jobBookForOperatingBranch } from '../src/alpha/job-book/jobBookConfig.ts'
+import { OPERATING_BRANCHES } from '../src/alpha/jobs/types/operatingBranch.types.ts'
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
-const command: RegisterJobBookCommand = { kind: 'register', requestId: id(1), book: 'waikato', description: 'Sample work', siteId: id(2), equipmentUnknown: true, mechanicId: id(3) }
+const command: RegisterJobBookCommand = { kind: 'register', requestId: id(1), book: 'waikato', description: 'Sample work', jobType: JOB_TYPES.BREAKDOWN, siteId: id(2), equipmentUnknown: true, mechanicId: id(3) }
 const result = { JobId: id(1), LedgerId: id(1), JobNumber: 'WJ12345678', Book: 'waikato', JobRowVersion: '123', WasReplay: false }
 const client = (fetcher: typeof fetch) => createJobRegistrationClient({ enabled: true, regionalBooksEnabled: true, apiUrl: 'https://dataverse.example.invalid/api/data/v9.2', fetcher })
+
+test('operating branches map to their matching regional Job Books', () => {
+    assert.equal(jobBookForOperatingBranch(OPERATING_BRANCHES.AUCKLAND), 'auckland')
+    assert.equal(jobBookForOperatingBranch(OPERATING_BRANCHES.WAIKATO), 'waikato')
+    assert.equal(jobBookForOperatingBranch(OPERATING_BRANCHES.HASTINGS), 'hastings')
+    assert.equal(jobBookForOperatingBranch(OPERATING_BRANCHES.CHRISTCHURCH), 'christchurch')
+    assert.equal(jobBookForOperatingBranch(null), null)
+})
 
 test('registration is disabled by default and never falls back to legacy table writes', async () => {
     await assert.rejects(() => registerOrAllocateJob('sample', command), { kind: 'disabled' })
@@ -16,10 +28,10 @@ test('registration is disabled by default and never falls back to legacy table w
 test('registration accepts only simple initial data, preserving a stable explicit request ID', () => {
     const { action, parameters } = buildJobRegistrationAction(command)
     assert.equal(action, 'gr_RegisterJobBookJob')
-    assert.deepEqual(parameters, { RequestId: id(1), Book: 'waikato', Description: 'Sample work', OrderNumber: '', SiteId: id(2), EquipmentUnknown: true, MechanicId: id(3) })
+    assert.deepEqual(parameters, { RequestId: id(1), Book: 'waikato', Description: 'Sample work', JobType: JOB_TYPES.BREAKDOWN, OrderNumber: '', SiteId: id(2), EquipmentUnknown: true, MechanicId: id(3) })
     assert.ok(Object.isFrozen(parameters))
     assert.deepEqual(buildJobRegistrationAction(command).parameters, parameters)
-    for (const field of ['jobNumber', 'jobType', 'status', 'coordinatorManaged', 'recipient', 'actorId', 'schedule', 'entered']) {
+    for (const field of ['jobNumber', 'status', 'coordinatorManaged', 'recipient', 'actorId', 'schedule', 'entered']) {
         assert.throws(() => buildJobRegistrationAction({ ...command, [field]: 'tampered' } as never), /additional fields/)
     }
 })
@@ -38,11 +50,20 @@ test('regional registration is blocked unless the regional rollout gate is enabl
 test('registration accepts bounded external supplier details instead of a Staff lookup', () => {
     const external = { ...command, mechanicId: undefined, externalSupplierDetails: ' AutoTreads — 09 000 0000 ' }
     assert.deepEqual(buildJobRegistrationAction(external).parameters, {
-        RequestId: id(1), Book: 'waikato', Description: 'Sample work', OrderNumber: '', SiteId: id(2),
+        RequestId: id(1), Book: 'waikato', Description: 'Sample work', JobType: JOB_TYPES.BREAKDOWN, OrderNumber: '', SiteId: id(2),
         EquipmentUnknown: true, ExternalSupplierDetails: 'AutoTreads — 09 000 0000',
     })
     assert.throws(() => buildJobRegistrationAction({ ...command, externalSupplierDetails: 'AutoTreads' }), /either a Staff member or another supplier/)
     assert.throws(() => buildJobRegistrationAction({ ...external, externalSupplierDetails: 'x'.repeat(1001) }), /1,000/)
+})
+
+test('Service registration requires Checkover, A, B or C and rejects specialist Job types', () => {
+    for (const serviceType of [SERVICE_TYPES.CHECKOVER, SERVICE_TYPES.A, SERVICE_TYPES.B, SERVICE_TYPES.C]) {
+        assert.equal(buildJobRegistrationAction({ ...command, jobType: JOB_TYPES.SERVICE, serviceType }).parameters.ServiceType, serviceType)
+    }
+    assert.throws(() => buildJobRegistrationAction({ ...command, jobType: JOB_TYPES.SERVICE }), /Checkover, A, B or C/)
+    assert.throws(() => buildJobRegistrationAction({ ...command, jobType: JOB_TYPES.BREAKDOWN, serviceType: SERVICE_TYPES.A }), /only be set on a Service job/)
+    assert.throws(() => buildJobRegistrationAction({ ...command, jobType: JOB_TYPES.WOF }), /supported Job Book job type/)
 })
 
 test('number allocation carries no corrections or reassignment, and requires an exact version', () => {

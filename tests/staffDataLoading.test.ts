@@ -51,3 +51,9 @@ test('Staff qualification collections use the shared continuation-page reader', 
     assert.match(service, /fetchAllDataversePages<TechnicianQualification>/)
     assert.match(service, /signal/)
 })
+
+test('Staff directory loads separate surname and GreenTree employee code fields', () => {
+    const service = readFileSync('src/alpha/mechanics/services/mechanicsApi.ts', 'utf8')
+    assert.match(service, /gr_surname/)
+    assert.match(service, /gr_greentreeemployeecode/)
+})

@@ -6,7 +6,7 @@ import { usesAzureJobCards } from '../types/jobCardWorkflow.ts'
 import { JOB_CARD_STATUSES } from '../types/jobCardStatus.types.ts'
 import { createEmailDispatch, waitForEmailDispatch } from './emailDispatchApi.ts'
 import { generateJobSubmissionLink } from './jobSubmissionLinkApi.ts'
-import { markJobAllocatedAfterConfirmedDelivery, updateJobCardStatus } from './jobsApi.ts'
+import { ConfirmedDeliveryStatusError, markJobAllocatedAfterConfirmedDelivery, updateJobCardStatus } from './jobsApi.ts'
 import { fetchJobForCorrection } from './jobCorrectionsApi.ts'
 import { JOB_WORKFLOW_ENABLED, runJobWorkflow } from './jobWorkflowApi.ts'
 
@@ -53,17 +53,23 @@ export async function queuePrimaryJobDispatch(token: string, original: Job, draf
         email = buildPrimaryJobEmail(job, submissionUrl, draft)
         if (options.dispatchAttempt) options.dispatchAttempt.email = email
     }
-    const dispatchId = options.assignedRecipientOnly && JOB_WORKFLOW_ENABLED
-        ? (await runJobWorkflow(token, {
+    const guardedCommand = options.assignedRecipientOnly && JOB_WORKFLOW_ENABLED
+        ? {
             kind: 'dispatch', requestId: options.dispatchAttempt?.requestId ?? crypto.randomUUID(), jobId: job.gr_jobid,
             jobEtag: job['@odata.etag'] ?? '', recipientEmail: email.recipientEmail, subject: email.subject, body: email.body,
-        })).dispatchId as string
+        } as const
+        : undefined
+    const dispatchId = guardedCommand
+        ? (await runJobWorkflow(token, guardedCommand)).dispatchId as string
         : await createEmailDispatch(token, { jobId: job.gr_jobid, ...email })
     return {
         dispatchId,
         confirmDelivery: async () => {
             await waitForEmailDispatch(token, dispatchId)
-            await markJobAllocatedAfterConfirmedDelivery(token, job.gr_jobid)
+            if (guardedCommand) {
+                try { await runJobWorkflow(token, guardedCommand) }
+                catch { throw new ConfirmedDeliveryStatusError() }
+            } else await markJobAllocatedAfterConfirmedDelivery(token, job.gr_jobid)
             // Legacy Job Card status is separate from the operational allocation transition above.
             if (!usesAzureJobCards(job)) await updateJobCardStatus(token, job.gr_jobid, JOB_CARD_STATUSES.SENT)
         },

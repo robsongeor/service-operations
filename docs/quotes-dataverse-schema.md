@@ -37,6 +37,7 @@ Use organisation-owned Dataverse tables if the environment's security model allo
 | Consumables | `122830003` |
 | Other | `122830004` |
 | Travel | `122830005` |
+| Fluids | `122830006` |
 
 ## Pricing items table
 
@@ -167,6 +168,10 @@ total    = 4340.85
 
 - `/quotes` — quote list, filters, totals, and quote editor
 - `/pricing` — pricing catalogue and standard rate maintenance
+- `/service-pricing` — packaged servicing families and service-level maintenance
+
+The service-pricing feature reuses Pricing Items as live component rates. Its additional tables and
+relationships are defined in [Service pricing Dataverse schema](service-pricing-dataverse-schema.md).
 
 The Job editor shows linked quotes and provides a **Create quote** action. Chargeable Invoice Review
 also shows a read-only, Job-scoped related-quote summary and lazily loads its lines for comparison.

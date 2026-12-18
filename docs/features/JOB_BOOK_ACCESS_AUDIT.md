@@ -1,13 +1,25 @@
 # Microsoft access audit — Job Book rollout
 
+> **Current-state note — 21 October 2026:** the tables below are the original 3 October snapshot,
+> not the present assignment state. A fresh exact audit verified all 13 enabled named users have
+> their intended application role and matching Dataverse workflow role, with no broader overlapping
+> workflow role. George is Full Access; Bruce, Andy and Pubudu are Service Coordinators; Jess and
+> Nargiza are Office Admins; Martin, Lance, Ranjani, Ashneel, Kaizer, Paul and James are Job Book
+> Admins. Andy's home branch is Christchurch and the other 12 are Auckland. The seven home branches
+> that were blank were applied through owner-approved exact plans and verified with zero mismatches.
+> Real-account operation acceptance remains open; use
+> [the access plan](JOB_BOOK_ACCESS_PLAN.md) and [current state](../../CURRENT_STATE.md) for current
+> decisions rather than treating the historic findings below as live.
+
 Read-only audit performed 3 October 2026 using George's existing Azure sign-in.
 No role definitions, grants, assignments, environment settings or business data were changed.
 
 Post-audit update: on 9 October 2026 Pubudu was briefly switched from Office Admin to Job Book Admin,
 then returned to Office Admin in both Entra and Dataverse by explicit owner request. Each change used
 replacement-first exact verification and preserved unrelated assignments. The shared Job Card
-reviewer allowlist already includes Pubudu, consistent with the final Office Admin role. This
-historical audit table remains the 3 October snapshot.
+reviewer email list included Pubudu, consistent with the final Office Admin role at that time. The
+30 November role-based implementation supersedes that list. This historical audit table remains the
+3 October snapshot.
 
 On 9 October 2026 all eleven intended users were confirmed present in Dataverse. The obsolete
 `ServiceOperations.JobBookOnly` assignment was removed from Pubudu, Jess, Nargiza, Martin, Lance
@@ -99,7 +111,7 @@ write. That enforcement must be inspected and tested before claiming effective f
    version is available for testing. Move Bruce off FullAccess as part of the verified coordinator
    transition, not before his current work is protected. Replace the five relevant JobBookOnly
    assignments with the appropriate new roles; keep George FullAccess.
-7. Separately inspect/reconcile the Job Card API reviewer allowlist for George, Bruce, Andy, Jess,
+7. Historical action: inspect/reconcile the then-current Job Card API reviewer list for George, Bruce, Andy, Jess,
    Nargiza and Pubudu. Its current deployed contents were not inspected in this audit. Preserve unrelated
    existing access pending review; verify the five Job Book Admins cannot use review/private evidence APIs.
 8. Test sign-in, each permitted action, direct API denial, multi-user conflicts and existing

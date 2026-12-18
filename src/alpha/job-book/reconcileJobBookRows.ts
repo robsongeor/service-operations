@@ -15,6 +15,7 @@ export function reconcileJobBookRows(ledgers: JobBookRow[], jobs: JobBookRow[]) 
             etag: job.etag || ledger.etag,
             entered: job.entered,
             timecloudEntered: job.timecloudEntered,
+            hasQuote: job.hasQuote ?? ledger.hasQuote,
         }
     })
     return [...reconciledLedgers, ...jobs.filter((row) => !linked.has(row.linkedJobId.toLowerCase()))]

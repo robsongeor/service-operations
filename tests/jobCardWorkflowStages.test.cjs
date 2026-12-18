@@ -92,6 +92,9 @@ test('Open jobs requires a confirmed send and real number; links, failures and s
         const url = new URL(input)
         assert.equal(url.origin, origin)
         assert.match(url.searchParams.get('$filter'), /gr_emailsent eq true/)
+        assert.match(url.searchParams.get('$filter'), /gr_Job\/gr_greentreestatus ne 'closed'/)
+        assert.match(url.searchParams.get('$filter'), /gr_Job\/gr_greentreestatus ne 'finalised'/)
+        assert.match(url.searchParams.get('$expand'), /gr_greentreestatus/)
         assert.doesNotMatch(url.searchParams.get('$select'), /gr_body|gr_subject/)
         assert.equal(options.headers.Authorization, 'Bearer sample')
         assert.equal(options.redirect, 'error')
@@ -105,6 +108,20 @@ test('Open jobs requires a confirmed send and real number; links, failures and s
     assert.doesNotMatch(response.body, /secret-|tokenHash|technicianEmail|gr_recipientemail|story|submittedOn/)
     assert.equal(result.items[0].sentOn, rows[0].gr_completedon)
     assert.equal(result.items[0].officeStatus, undefined, 'An unsent submission must not get a fabricated office status')
+})
+
+test('Open jobs excludes GreenTree Closed and Finalised Jobs before presenting the queue', async () => {
+    const rows = [
+        dispatch(1, { gr_Job: { ...dispatch(1).gr_Job, gr_greentreestatus: 'open' } }),
+        dispatch(2, { gr_Job: { ...dispatch(2).gr_Job, gr_greentreestatus: 'closed' } }),
+        dispatch(3, { gr_Job: { ...dispatch(3).gr_Job, gr_greentreestatus: 'Finalised' } }),
+        dispatch(4, { gr_Job: { ...dispatch(4).gr_Job, gr_greentreestatus: null } }),
+    ]
+    global.fetch = async () => Response.json({ value: rows })
+
+    const result = JSON.parse((await get('open')).body)
+
+    assert.deepEqual(result.items.map((row) => row.dispatchId), [id(1), id(4)])
 })
 
 test('received cards leave Open even on hold; old evidence, different recipients and assignments do not hide newer sends', async () => {
@@ -145,6 +162,25 @@ test('repeat successful sends are deduplicated across pages; open scan errors ne
     assert.equal(denied.status, 503)
     assert.match(JSON.parse(denied.body).error, /could not be verified/)
     assert.doesNotMatch(denied.body, /private upstream/)
+})
+
+test('Open jobs continues past the former 500-dispatch boundary until the source is exhausted', async () => {
+    const rows = Array.from({ length: 501 }, (_, index) => dispatch(index + 1))
+    global.fetch = async (input) => {
+        const requested = Number(new URL(input).searchParams.get('$top'))
+        return Response.json({ value: rows.slice(0, requested) })
+    }
+    const beforeBoundary = JSON.parse((await get('open', { offset: '400', limit: '100' })).body)
+    assert.equal(beforeBoundary.items.length, 100)
+    assert.equal(beforeBoundary.hasMore, true)
+    assert.equal(beforeBoundary.nextOffset, 500)
+    assert.equal(beforeBoundary.scanLimitReached, false)
+
+    const finalPage = JSON.parse((await get('open', { offset: '500', limit: '100' })).body)
+    assert.equal(finalPage.items.length, 1)
+    assert.equal(finalPage.hasMore, false)
+    assert.equal(finalPage.truncated, false)
+    assert.equal(finalPage.nextOffset, undefined)
 })
 
 test('dispatch continuation is same-origin only, bounded and follows valid smaller server pages', async () => {

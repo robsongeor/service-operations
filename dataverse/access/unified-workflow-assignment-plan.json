@@ -1,7 +1,7 @@
 {
-  "version": 1,
+  "version": 2,
   "status": "live-roster-verified-assignment-operator-excluded",
-  "sourceAuditDate": "2026-10-20",
+  "sourceAuditDate": "2026-11-30",
   "assignmentIncluded": false,
   "removalIncluded": false,
   "profiles": {
@@ -9,6 +9,9 @@
     "coordinator": { "entraValue": "ServiceOperations.ServiceCoordinator", "dataverseRole": "Service Operations" },
     "office": { "entraValue": "ServiceOperations.JobCardAdmin", "dataverseRole": "Service Operations - Office Admin" },
     "book": { "entraValue": "ServiceOperations.JobBookAdmin", "dataverseRole": "Service Operations - Job Book Admin" }
+  },
+  "additiveProfiles": {
+    "quoteCreator": { "entraValue": "ServiceOperations.QuoteCreator", "dataverseRole": "Service Operations - Quote Creator" }
   },
   "homeBranchSetup": {
     "requiredForEveryNewUser": true,
@@ -28,13 +31,15 @@
     { "upn": "brucef@liftrucks.co.nz", "profile": "coordinator", "currentAppAssignment": "FullAccess", "dataverseAdmission": "present" },
     { "upn": "andyl@liftrucks.co.nz", "profile": "coordinator", "currentAppAssignment": "ServiceCoordinator", "dataverseAdmission": "present" },
     { "upn": "pubudu@liftrucks.co.nz", "profile": "coordinator", "currentAppAssignment": "ServiceCoordinator", "dataverseAdmission": "present" },
-    { "upn": "jessamynb@liftrucks.co.nz", "profile": "office", "currentAppAssignment": "JobCardAdmin", "dataverseAdmission": "present" },
+    { "upn": "jessamynb@liftrucks.co.nz", "profile": "office", "additiveProfiles": ["quoteCreator"], "currentAppAssignment": "JobCardAdmin plus QuoteCreator", "dataverseAdmission": "Office Admin plus Quote Creator" },
     { "upn": "nargiza@liftrucks.co.nz", "profile": "office", "currentAppAssignment": "JobCardAdmin", "dataverseAdmission": "present" },
     { "upn": "martinh@liftrucks.co.nz", "profile": "book", "currentAppAssignment": "JobBookAdmin", "dataverseAdmission": "present" },
     { "upn": "lancec@liftrucks.co.nz", "profile": "book", "currentAppAssignment": "JobBookAdmin", "dataverseAdmission": "present" },
     { "upn": "ranjani@liftrucks.co.nz", "profile": "book", "currentAppAssignment": "JobBookAdmin", "dataverseAdmission": "present" },
     { "upn": "ashneelk@liftrucks.co.nz", "profile": "book", "currentAppAssignment": "JobBookAdmin", "dataverseAdmission": "present" },
-    { "upn": "kaizerg@liftrucks.co.nz", "profile": "book", "currentAppAssignment": "JobBookAdmin", "dataverseAdmission": "present" }
+    { "upn": "kaizerg@liftrucks.co.nz", "profile": "book", "currentAppAssignment": "JobBookAdmin", "dataverseAdmission": "present" },
+    { "upn": "paulr@liftrucks.co.nz", "profile": "book", "currentAppAssignment": "JobBookAdmin", "dataverseAdmission": "present" },
+    { "upn": "jamesa@liftrucks.co.nz", "profile": "book", "currentAppAssignment": "JobBookAdmin", "dataverseAdmission": "present" }
   ],
   "roleTestPilots": [
     {
@@ -48,7 +53,7 @@
         "On 20 October 2026 the owner directed that Pubudu return to Service Coordinator. The additive-first switch replaces Job Book Admin in Entra and Dataverse and preserves unrelated platform roles.",
         "Reject any remaining overlap with Full or Job Book Admin workflow roles during the final pilot.",
         "Preserve unrelated platform roles; Service Coordinator is the current rollout profile.",
-        "Include Pubudu in the separate shared Job Card reviewer allowlist because Service Coordinator has review capability.",
+        "Verify Pubudu's Service Operations Dataverse role because Service Coordinator has Job Card review capability.",
         "The account owner performs sign-in and MFA; credentials are never shared or stored."
       ]
     }
@@ -61,8 +66,8 @@
     "Create missing Entra role definitions and Dataverse roles before assigning users; preserve existing stable definitions.",
     "Deploy the compatible flag-off application, APIs and guards before changing any user assignment.",
     "Add and test the target role before removing an old role; Bruce keeps FullAccess until coordinator access passes.",
-    "Preserve unrelated assignments and users outside this eleven-account manifest.",
-    "Reconcile the separate Job Card reviewer service allowlist and prove Job Book Admin denial.",
+    "Preserve unrelated assignments and users outside this thirteen-account manifest.",
+    "Verify direct and team-derived Job Card reviewer role admission and prove Job Book Admin denial.",
     "Stop on any unexpected direct/team grant that restores a denied capability."
   ],
   "rollback": [

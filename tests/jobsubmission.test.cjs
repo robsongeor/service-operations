@@ -82,6 +82,25 @@ test('server pilot recipients match the approved technician addresses', () => {
     assert.equal(service.test.pilotRecipientEnabled('another.technician@example.test'), false)
 })
 
+test('queue-wide status reconciliation accepts hosted empty route keys but no target or extra fields', async () => {
+    const headers = { authorization: 'Bearer local-office' }
+    const queueWide = await service.handleReviewRequest({
+        method: 'POST', headers,
+        query: { reviewId: undefined, photoId: undefined },
+        body: { action: 'reconcileOperationalStatuses' },
+    })
+    assert.notEqual(queueWide.status, 400)
+    assert.equal((await service.handleReviewRequest({
+        method: 'POST', headers,
+        query: { reviewId: '00000000-0000-4000-8000-000000000001' },
+        body: { action: 'reconcileOperationalStatuses' },
+    })).status, 400)
+    assert.equal((await service.handleReviewRequest({
+        method: 'POST', headers, query: {},
+        body: { action: 'reconcileOperationalStatuses', jobId: '00000000-0000-4000-8000-000000000001' },
+    })).status, 400)
+})
+
 test('secure tokens are URL-safe, random, and stored only as hashes', async () => {
     const first = service.test.generateToken()
     const second = service.test.generateToken()
@@ -286,6 +305,57 @@ test('final required public submission moves an Allocated Job to Completion Revi
     })
 })
 
+test('all current processed cards complete an eligible Job with server-owned completion evidence', async () => {
+    const jobId = '00000000-0000-4000-8000-000000000001'
+    const technicianId = '00000000-0000-4000-8000-000000000003'
+    const records = [{
+        tokenHash: 'processed-card', technicianId, assignmentId: '', status: 'reviewed',
+        createdOn: '2026-11-30T05:00:00Z',
+    }]
+    const calls = []
+    const fetchImpl = async (url, options = {}) => {
+        calls.push({ url: String(url), options })
+        if (String(url).includes('/gr_jobassignments?')) return Response.json({ value: [] })
+        if (!options.method) return Response.json({
+            gr_jobid: jobId,
+            _gr_mechanic_value: technicianId,
+            gr_status: statusAutomation._test.JOB_STATUS_COMPLETION_REVIEW,
+            '@odata.etag': 'W/"20"',
+        })
+        if (options.method === 'PATCH') return new Response(null, { status: 204 })
+        throw new Error(`Unexpected request ${url}`)
+    }
+
+    const completed = await statusAutomation.completeJobAfterAllRequiredCardsProcessed({
+        jobId,
+        records,
+        dataverseOrigin: 'https://example.crm.dynamics.com',
+        authorization: 'Bearer application-token',
+        completedOn: '2026-11-30T05:05:00Z',
+        fetchImpl,
+    })
+
+    assert.equal(completed, true)
+    const patchCall = calls.find((call) => call.options.method === 'PATCH')
+    assert.equal(patchCall.options.headers.Authorization, 'Bearer application-token')
+    assert.equal(patchCall.options.headers['If-Match'], 'W/"20"')
+    assert.deepEqual(JSON.parse(patchCall.options.body), {
+        gr_status: statusAutomation._test.JOB_STATUS_COMPLETE,
+        gr_completeddate: '2026-11-30T05:05:00Z',
+    })
+})
+
+test('automatic completion requires every latest technician lifecycle to be office-processed', async () => {
+    const common = { technicianId: '00000000-0000-4000-8000-000000000003', assignmentId: '' }
+    assert.equal(statusAutomation._test.allRequiredJobCardsProcessed([
+        { ...common, tokenHash: 'old', status: 'reviewed', createdOn: '2026-11-30T04:00:00Z' },
+        { ...common, tokenHash: 'current', status: 'pendingReview', createdOn: '2026-11-30T05:00:00Z' },
+    ]), false)
+    assert.equal(statusAutomation._test.allRequiredJobCardsProcessed([
+        { ...common, tokenHash: 'current', status: 'reviewed', createdOn: '2026-11-30T05:00:00Z' },
+    ]), true)
+})
+
 test('pending queue is bounded, reports overflow and only reads its saved snapshot', async () => {
     const store = require('../api/services/jobCardStorage').getJobCardStore()
     for (let index = 0; index < 101; index++) await store.create({
@@ -331,6 +401,46 @@ test('review details and photos require office authentication and support explic
     assert.equal(JSON.parse(reviewed.body).officeStatus, 'processedInGreenTree')
     const empty = JSON.parse((await service.handleReviewRequest({ method: 'GET', headers: { authorization: 'Bearer office' }, query: {} })).body)
     assert.equal(empty.items.length, 0)
+})
+
+test('office processing uses the protected status identity rather than the delegated reviewer to complete the Job', async () => {
+    const store = require('../api/services/jobCardStorage').getJobCardStore()
+    const jobId = '00000000-0000-4000-8000-000000000001'
+    const technicianId = '00000000-0000-4000-8000-000000000003'
+    const record = await store.create({
+        ...snapshot({ technicianId }), sourceJobId: jobId, tokenHash: 'server-status-identity',
+        reviewId: '00000000-0000-4000-8000-000000000061', status: 'pendingReview', officeStatus: 'pending',
+        createdOn: '2026-11-30T05:00:00Z', submittedOn: '2026-11-30T05:01:00Z',
+        story: 'Completed', timeEntriesJson: '[]', partsJson: '[]', photosJson: '[]', officeActivitiesJson: '[]',
+    })
+    process.env.DATAVERSE_URL = 'https://example.crm.dynamics.com'
+    process.env.GREENTREE_DATAVERSE_TENANT_ID = 'tenant-id'
+    process.env.GREENTREE_DATAVERSE_CLIENT_ID = 'status-client-id'
+    process.env.GREENTREE_DATAVERSE_CLIENT_SECRET = 'status-client-secret'
+    const patches = []
+    global.fetch = async (url, options = {}) => {
+        if (String(url).includes('login.microsoftonline.com')) return Response.json({ access_token: 'protected-status-token' })
+        if (String(url).includes('/gr_jobassignments?')) return Response.json({ value: [] })
+        if (!options.method) return Response.json({
+            gr_jobid: jobId, _gr_mechanic_value: technicianId,
+            gr_status: statusAutomation._test.JOB_STATUS_COMPLETION_REVIEW,
+            '@odata.etag': 'W/"30"',
+        })
+        if (options.method === 'PATCH') { patches.push(options); return new Response(null, { status: 204 }) }
+        throw new Error(`Unexpected request ${url}`)
+    }
+
+    const response = await service.handleReviewRequest({
+        method: 'POST', headers: { authorization: 'Bearer delegated-office-token' },
+        query: { reviewId: record.reviewId },
+        body: { action: 'completeGreenTreeProcessing', etag: record.etag },
+    })
+
+    assert.equal(response.status, 200)
+    assert.equal(JSON.parse(response.body).operationalStatusWarning, undefined)
+    assert.equal(patches.length, 1)
+    assert.equal(patches[0].headers.Authorization, 'Bearer protected-status-token')
+    assert.notEqual(patches[0].headers.Authorization, 'Bearer delegated-office-token')
 })
 
 test('office review API enforces explicit transitions, immutable evidence and stale ETags', async () => {
@@ -423,6 +533,23 @@ test('simultaneous generation creates one active cycle and additional technician
     assert.equal((await invoke({ method: 'GET', headers: {}, query: { token: primary.body.token } })).status, 200)
 })
 
+test('different first technicians retain separate active links while a resend only targets the same technician', async () => {
+    const first = await generate()
+    const otherSnapshot = snapshot({
+        technicianId: '00000000-0000-4000-8000-000000000004',
+        technicianName: 'Second Technician',
+        technicianEmail: 'second@example.com',
+    })
+    const second = await generate({ snapshot: otherSnapshot })
+    assert.equal(second.response.status, 201)
+    assert.equal((await invoke({ method: 'GET', headers: {}, query: { token: first.body.token } })).status, 200)
+    assert.equal((await generate({ snapshot: otherSnapshot })).response.status, 409)
+    const replacement = await generate({ snapshot: otherSnapshot, replaceActive: true })
+    assert.equal(replacement.response.status, 201)
+    assert.equal((await invoke({ method: 'GET', headers: {}, query: { token: first.body.token } })).status, 200)
+    assert.equal((await invoke({ method: 'GET', headers: {}, query: { token: second.body.token } })).status, 404)
+})
+
 test('retrying an identical photo reuses its blob and reservation', async () => {
     const created = await generate()
     const request = { method: 'POST', headers: {}, body: { action: 'uploadPhoto', token: created.body.token,
@@ -474,13 +601,40 @@ test('hosted processes cannot enable memory storage or bypass office authenticat
     assert.throws(() => require('../api/services/jobCardStorage').getJobCardStore(), /forbidden/)
 })
 
-test('review authorisation rejects a valid office identity outside the reviewer allowlist', async () => {
+test('review authorisation admits only direct or team-derived Full, Coordinator and Office roles', async () => {
     delete process.env.JOB_CARD_LOCAL_DEVELOPMENT
     process.env.DATAVERSE_URL = 'https://example.crm.dynamics.com'
-    process.env.JOB_CARD_REVIEWER_EMAILS = 'georger@liftrucks.co.nz'
+    const identity = { authorization: 'Bearer office', userId: '00000000-0000-4000-8000-000000000020' }
+    const authorise = async (directRoles = [], teamRoles = [], overrides = {}) => {
+        global.fetch = async () => Response.json({
+            fullname: 'Office User',
+            internalemailaddress: 'office@example.com',
+            isdisabled: false,
+            systemuserroles_association: directRoles.map((name) => ({ name })),
+            teammembership_association: teamRoles.length ? [{ teamroles_association: teamRoles.map((name) => ({ name })) }] : [],
+            ...overrides,
+        })
+        return service.test.authorizeReviewer(identity)
+    }
+
+    for (const role of ['System Administrator', 'Service Operations', 'Service Operations - Office Admin']) {
+        assert.equal((await authorise([role]))?.email, 'office@example.com', role)
+    }
+    assert.equal((await authorise([], ['Service Operations - Office Admin']))?.displayName, 'Office User')
+    assert.equal(await authorise(['Service Operations - Job Book Admin']), null)
+    assert.equal(await authorise(['Service Operations - Job Book Admin'], [], { isdisabled: true }), null)
+})
+
+test('review endpoint rejects an authenticated Job Book Admin before returning private evidence', async () => {
+    delete process.env.JOB_CARD_LOCAL_DEVELOPMENT
+    process.env.DATAVERSE_URL = 'https://example.crm.dynamics.com'
     global.fetch = async (url) => String(url).endsWith('/WhoAmI')
         ? Response.json({ UserId: '00000000-0000-4000-8000-000000000020' })
-        : Response.json({ internalemailaddress: 'unapproved@example.com' })
+        : Response.json({
+            internalemailaddress: 'book.admin@example.com',
+            systemuserroles_association: [{ name: 'Service Operations - Job Book Admin' }],
+            teammembership_association: [],
+        })
     assert.equal((await service.handleReviewRequest({ method: 'GET', headers: { 'x-dataverse-authorization': 'Bearer office' }, query: {} })).status, 403)
     assert.equal((await service.handleReviewRequest({ method: 'GET', headers: { 'x-dataverse-authorization': 'Bearer office' }, query: { jobId: '00000000-0000-4000-8000-000000000001' } })).status, 403)
 })
@@ -585,7 +739,7 @@ test('all required submissions move only an Allocated Job to Completion Review',
         jobId: '00000000-0000-4000-8000-000000000001',
         records: [
             { tokenHash: 'primary', technicianId: 'tech-1', assignmentId: '', status: 'pendingReview', createdOn: '2026-10-09T01:00:00Z' },
-            { tokenHash: 'additional', assignmentId: 'assignment-1', status: 'reviewed', createdOn: '2026-10-09T01:01:00Z' },
+            { tokenHash: 'additional', technicianId: 'tech-2', assignmentId: 'assignment-1', status: 'reviewed', createdOn: '2026-10-09T01:01:00Z' },
         ],
         dataverseOrigin: 'https://example.crm.dynamics.com',
         authorization: 'Bearer application-token',
@@ -627,6 +781,109 @@ test('all required submissions move only an Allocated Job to Completion Review',
     assert.equal(protectedWrites, 0)
 })
 
+test('all required submitted Service cards atomically publish provisional maintenance evidence', async () => {
+    const jobId = '00000000-0000-4000-8000-000000000001'
+    const equipmentId = '00000000-0000-4000-8000-000000000002'
+    const technicianId = '00000000-0000-4000-8000-000000000003'
+    const reviewId = '00000000-0000-4000-8000-000000000004'
+    const records = [{
+        tokenHash: 'submitted-service', reviewId, sourceJobId: jobId, equipmentId, technicianId,
+        assignmentId: '', status: 'pendingReview', hourMeter: 4180, hourMeterRecordedDate: '2026-11-27',
+        createdOn: '2026-11-27T01:00:00Z', submittedOn: '2026-11-27T03:00:00Z',
+    }]
+    const calls = []
+    const updated = await statusAutomation.moveJobToCompletionReviewAfterAllRequiredSubmissions({
+        jobId,
+        records,
+        dataverseOrigin: 'https://example.crm.dynamics.com',
+        authorization: 'Bearer application-token',
+        fetchImpl: async (url, options = {}) => {
+            calls.push({ url: String(url), options })
+            if (String(url).includes('/gr_jobassignments?')) return Response.json({ value: [] })
+            if (String(url).includes('/gr_equipments(')) return Response.json({
+                gr_equipmentid: equipmentId,
+                gr_currenthourmeter: 4000,
+                gr_currenthourmeterrecordeddate: '2026-10-01',
+                '@odata.etag': 'W/"9"',
+            })
+            if (String(url).endsWith('/$batch')) return new Response([
+                'HTTP/1.1 204 No Content',
+                'HTTP/1.1 204 No Content',
+            ].join('\r\n'), { status: 200 })
+            return Response.json({
+                gr_jobid: jobId,
+                _gr_mechanic_value: technicianId,
+                _gr_equipment_value: equipmentId,
+                gr_status: statusAutomation._test.JOB_STATUS_ALLOCATED,
+                gr_jobtype: 122830001,
+                gr_servicetype: 122830000,
+                gr_hourmeter: null,
+                gr_hourmeterrecordeddate: null,
+                gr_hourmeterapprovalreference: null,
+                statecode: 0,
+                gr_registrationvoid: false,
+                '@odata.etag': 'W/"8"',
+            })
+        },
+    })
+    assert.equal(updated, true)
+    const batch = calls.find((call) => call.url.endsWith('/$batch'))
+    assert.ok(batch)
+    assert.match(batch.options.body, /"gr_status":122830004/)
+    assert.match(batch.options.body, /"gr_hourmeter":4180/)
+    assert.match(batch.options.body, /"gr_hourmeterrecordeddate":"2026-11-27"/)
+    assert.match(batch.options.body, /"gr_currenthourmeter":4180/)
+    assert.match(batch.options.body, new RegExp(`${reviewId}\\|4180\\|2026-11-27\\|${equipmentId}\\|s`))
+    assert.doesNotMatch(batch.options.body, /gr_completeddate/)
+})
+
+test('conflicting submitted Service meters move to review without changing maintenance evidence', async () => {
+    const id = (suffix) => `00000000-0000-4000-8000-${String(suffix).padStart(12, '0')}`
+    const records = [4180, 4190].map((hourMeter, index) => ({
+        tokenHash: `submitted-${index}`,
+        reviewId: id(index + 4),
+        sourceJobId: id(1),
+        equipmentId: id(2),
+        technicianId: id(index + 10),
+        assignmentId: id(index + 20),
+        status: 'pendingReview',
+        hourMeter,
+        hourMeterRecordedDate: '2026-11-27',
+        createdOn: `2026-11-27T0${index + 1}:00:00Z`,
+    }))
+    const calls = []
+    const updated = await statusAutomation.stageSubmittedServiceEvidence({
+        jobId: id(1),
+        records,
+        dataverseOrigin: 'https://example.crm.dynamics.com',
+        authorization: 'Bearer application-token',
+        expectedJobEtag: 'W/"8"',
+        fetchImpl: async (url, options = {}) => {
+            calls.push({ url: String(url), options })
+            if (options.method === 'PATCH') return new Response(null, { status: 204 })
+            return Response.json({
+                gr_jobid: id(1),
+                _gr_equipment_value: id(2),
+                gr_status: statusAutomation._test.JOB_STATUS_ALLOCATED,
+                gr_jobtype: 122830001,
+                gr_servicetype: 122830000,
+                gr_hourmeter: null,
+                gr_hourmeterrecordeddate: null,
+                gr_hourmeterapprovalreference: null,
+                statecode: 0,
+                gr_registrationvoid: false,
+                '@odata.etag': 'W/"8"',
+            })
+        },
+    })
+
+    assert.equal(updated, true)
+    assert.equal(calls.some((call) => call.url.endsWith('/$batch')), false)
+    assert.equal(calls.some((call) => call.url.includes('/gr_equipments(')), false)
+    const patchCall = calls.find((call) => call.options.method === 'PATCH')
+    assert.deepEqual(JSON.parse(patchCall.options.body), { gr_status: statusAutomation._test.JOB_STATUS_COMPLETION_REVIEW })
+})
+
 test('scheduled reconciliation retries submitted Job Cards and reports blocked Jobs without exposing identifiers', async () => {
     const histories = new Map([
         ['00000000-0000-4000-8000-000000000001', [
@@ -664,12 +921,102 @@ test('scheduled reconciliation retries submitted Job Cards and reports blocked J
         meterApplied: 0,
         meterFailed: 0,
         movedToCompletionReview: 1,
+        completed: 0,
         unchanged: 1,
         failed: 0,
         truncated: false,
     })
     assert.equal(patches.length, 1)
     assert.doesNotMatch(JSON.stringify(result), /00000000|submitted|outstanding/)
+})
+
+test('finished Job Cards atomically complete the Job and advance the linked Equipment meter', async () => {
+    const jobId = '00000000-0000-4000-8000-000000000001'
+    const equipmentId = '00000000-0000-4000-8000-000000000002'
+    const technicianId = '00000000-0000-4000-8000-000000000003'
+    const reviewId = '00000000-0000-4000-8000-000000000004'
+    const records = [{
+        tokenHash: 'processed-card', reviewId, sourceJobId: jobId, equipmentId, technicianId,
+        assignmentId: '', status: 'reviewed', officeStatus: 'processedInGreenTree',
+        hourMeter: 7247, hourMeterRecordedDate: '2026-12-07',
+        createdOn: '2026-12-07T01:00:00Z', outcomeOn: '2026-12-07T03:00:00Z',
+    }]
+    const calls = []
+    const fetchImpl = async (url, options = {}) => {
+        calls.push({ url: String(url), options })
+        if (String(url).includes('/gr_jobassignments?')) return Response.json({ value: [] })
+        if (String(url).includes('/gr_equipments(')) return Response.json({
+            gr_equipmentid: equipmentId,
+            gr_currenthourmeter: 7000,
+            gr_currenthourmeterrecordeddate: '2026-11-20',
+            '@odata.etag': 'W/"30"',
+        })
+        if (String(url).endsWith('/$batch')) return new Response([
+            '--response',
+            'HTTP/1.1 204 No Content',
+            '--response',
+            'HTTP/1.1 204 No Content',
+        ].join('\r\n'), { status: 200 })
+        return Response.json({
+            gr_jobid: jobId,
+            _gr_mechanic_value: technicianId,
+            _gr_equipment_value: equipmentId,
+            gr_status: statusAutomation._test.JOB_STATUS_COMPLETION_REVIEW,
+            gr_jobtype: 122830001,
+            gr_servicetype: 122830002,
+            statecode: 0,
+            gr_registrationvoid: false,
+            '@odata.etag': 'W/"20"',
+        })
+    }
+
+    assert.equal(await statusAutomation.completeJobAfterAllRequiredCardsProcessed({
+        jobId,
+        records,
+        dataverseOrigin: 'https://example.crm.dynamics.com',
+        authorization: 'Bearer application-token',
+        completedOn: '2026-12-07T03:00:00Z',
+        fetchImpl,
+    }), true)
+
+    const batch = calls.find((call) => call.url.endsWith('/$batch'))
+    assert.ok(batch)
+    assert.match(batch.options.body, /PATCH \/api\/data\/v9\.2\/gr_jobs\(00000000-0000-4000-8000-000000000001\)/)
+    assert.match(batch.options.body, /PATCH \/api\/data\/v9\.2\/gr_equipments\(00000000-0000-4000-8000-000000000002\)/)
+    assert.match(batch.options.body, /"gr_status":122830003/)
+    assert.match(batch.options.body, /"gr_hourmeter":7247/)
+    assert.match(batch.options.body, /"gr_currenthourmeter":7247/)
+    assert.match(batch.options.body, /"gr_hourmeterrecordeddate":"2026-12-07"/)
+    assert.match(batch.options.body, /"gr_currenthourmeterrecordeddate":"2026-12-07"/)
+    assert.match(batch.options.body, new RegExp(`${reviewId}\\|7247\\|2026-12-07\\|${equipmentId}`))
+})
+
+test('finished Job Cards retain a newer Equipment meter and reject conflicting latest readings', async () => {
+    const id = (suffix) => `00000000-0000-4000-8000-${String(suffix).padStart(12, '0')}`
+    const record = (review, hours) => ({
+        tokenHash: `card-${review}`, reviewId: id(review), sourceJobId: id(1), equipmentId: id(2), technicianId: id(review + 10),
+        assignmentId: '', status: 'reviewed', hourMeter: hours, hourMeterRecordedDate: '2026-12-07', createdOn: '2026-12-07T01:00:00Z',
+    })
+    assert.throws(() => statusAutomation._test.completionMeter([record(4, 7200), record(5, 7250)]), /different hour-meter readings/)
+
+    const calls = []
+    await statusAutomation.completeReviewedJob({
+        jobId: id(1), records: [record(4, 7200)], dataverseOrigin: 'https://example.crm.dynamics.com',
+        authorization: 'Bearer application-token', expectedJobEtag: 'W/"20"', fetchImpl: async (url, options = {}) => {
+            calls.push({ url: String(url), options })
+            if (String(url).includes('/gr_equipments(')) return Response.json({
+                gr_equipmentid: id(2), gr_currenthourmeter: 7300, gr_currenthourmeterrecordeddate: '2026-12-08', '@odata.etag': 'W/"30"',
+            })
+            if (String(url).endsWith('/$batch')) return new Response('HTTP/1.1 204 No Content', { status: 200 })
+            return Response.json({
+                gr_jobid: id(1), _gr_equipment_value: id(2), gr_status: statusAutomation._test.JOB_STATUS_COMPLETION_REVIEW,
+                gr_jobtype: 122830000, statecode: 0, gr_registrationvoid: false, '@odata.etag': 'W/"20"',
+            })
+        },
+    })
+    const batch = calls.find((call) => call.url.endsWith('/$batch'))
+    assert.equal((batch.options.body.match(/PATCH \/api\/data\/v9\.2\//g) || []).length, 1)
+    assert.doesNotMatch(batch.options.body, /gr_currenthourmeter/)
 })
 
 test('authenticated per-Job history includes Azure lifecycle states without exposing tokens or evidence', async () => {

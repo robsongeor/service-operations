@@ -1,5 +1,32 @@
 # Technician Job Card Submission Architecture
 
+> **Authoritative current workflow.** Use this document for the emailed technician link,
+> Azure-backed evidence lifecycle and Office Job Card review. The Dataverse schema pages
+> [`technician-job-submission-schema.md`](../technician-job-submission-schema.md) and
+> [`job-card-dataverse-schema.md`](../job-card-dataverse-schema.md) describe retained legacy
+> storage only; they are not the design for new submissions.
+
+## Current release position
+
+As at 8 December 2026, V3 continues to use the preserved shared Job Card backend.
+Existing emailed links, private photos and review records remain authoritative. Office recovery
+controls are shown only when that backend returns `officeRecoveryAvailable: true`; meter-date
+capture has the equivalent `meterRecordedDateAvailable: true` capability check. The optional early
+Job-only meter writer and cursor queue paging remain separately feature-flagged. Final all-cards-
+processed completion does not use that early-writer flag: it owns the accepted Job reading,
+Equipment current-meter advancement, and operational completion together. The technician workspace
+remains parked; technicians use one emailed link for one Job/assignment.
+
+For end-to-end mapping, read this page first, then:
+
+- [Technician Job Cards and Office Review — End-to-End Map](../features/TECHNICIAN_JOB_CARD_END_TO_END_MAP.md)
+  for the numbered case catalogue and acceptance walkthroughs;
+- [Multi-technician Job Cards](multi-technician-job-cards.md) for assignment ownership and expected returns;
+- [Office Job Card review](../wiki/Office-Job-Card-Review.md) for the user-facing office process;
+- [Job Card implementation and activation report](../reviews/2026-10-10-job-card-implementation.md)
+  for local-only recovery/meter behavior and rollout gates; and
+- [Current state](../../CURRENT_STATE.md) for the deployed version and enabled flags.
+
 ## Boundary and workflow
 
 Job-level links at `/portal/job/:token` use Azure Table snapshots and private Blob evidence.
@@ -7,11 +34,11 @@ Licensed office generation reads Dataverse using the caller's delegated token th
 `X-Dataverse-Authorization` and a `WhoAmI` check. Authenticated office review may separately read
 current contact/Quote context with the active account's delegated Dataverse token. Anonymous lookup
 and photo upload do not call Dataverse. The technician browser receives no Dataverse credential.
-After saving final evidence, the server currently obtains its application token and attempts an
+After saving final evidence, the server obtains its application token and attempts an
 Allocated → Completion Review update after checking both Azure lifecycles and the current primary/
-active-assignment roster. This is not evidence import or operational completion. Local recovery
-and office-approved meter changes are described in the [implementation report](../reviews/2026-10-10-job-card-implementation.md);
-deployment, assignment concurrency and durable monitoring still require acceptance.
+active-assignment roster. When every current return is subsequently office-processed, the same
+protected server workflow performs operational completion and dated meter promotion. Recovery and
+the optional early Job-only meter path are described in the [implementation report](../reviews/2026-10-10-job-card-implementation.md).
 
 V2-only releases remain compatible with the older shared backend: detail responses must explicitly
 advertise `officeRecoveryAvailable: true` before Resume, correction or technician-return controls
@@ -72,31 +99,42 @@ remain.
 
 ## Review authorization and operational invariants
 
-Review requires a validated delegated identity whose authoritative Dataverse email/domain name
-matches `JOB_CARD_REVIEWER_EMAILS`. Missing configuration denies access. Blob responses are
-authenticated, private/no-store, attachment-only and nosniff; no credentials or Blob URLs are public.
+Review requires a validated delegated identity with direct or team-derived membership in one of
+three Dataverse roles: `System Administrator` for Full Access, `Service Operations` for Service
+Coordinator, or `Service Operations - Office Admin` for Office Admin / Job Card Admin. Job Book
+Admin, Job Book Only, disabled and unrecognised users are denied. Blob responses are authenticated,
+private/no-store, attachment-only and nosniff; no credentials or Blob URLs are public.
 
-Azure submission/review does not change Dataverse Job Card Status, complete a Job, change Completed
-Date, Equipment hours, maintenance or assignments, or create follow-up work/Quotes. With the new
-meter gate enabled, explicit office completion/approval separately updates the Job's meter fields;
-technician submission alone never does so. Original evidence remains unchanged.
-This remains the current boundary while type-specific completion cards are designed. The agreed
-future Service card will carry the Service Type, completion date and classified/dated completion
-meter evidence required by the atomic maintenance workflow. The agreed future WOF card will carry
-the completion date, classified/dated completion meter and new WOF expiry required by the atomic
+Technician submission alone does not change Dataverse Job Card Status, operational completion,
+Equipment hours, maintenance, assignments, follow-up work or Quotes. The office **Mark complete**
+event records its terminal Azure outcome. Once every current required lifecycle is processed, the
+server selects the latest dated submitted meter, verifies Job/Equipment identity and same-day
+consistency, then atomically writes the Job reading and completion plus the Equipment current meter
+when that reading is not older. Original evidence remains unchanged.
+
+Service Type remains an office-owned Job field established before dispatch. A completed classified
+A/B/C Service Job flows through the normal servicing-history resolver without plan-baseline writes;
+Checkover contributes only meter/usage history. The future WOF card will carry the completion date,
+classified/dated meter and new WOF expiry required by the atomic
 inspection/Equipment workflow. These fields extend the same assignment-owned evidence lifecycle;
 they do not authorize a public browser to write Dataverse or directly set Job Status. The deferred
 completion processor and retirement gates are owned by
-[Jobs — Deferred type-specific Job Card completion](jobs.md#deferred-type-specific-job-card-completion).
-The local meter writer uses only dedicated backend `JOB_CARD_METER_DATAVERSE_*` credentials,
+[Jobs — Reviewed Job Card completion](jobs.md#reviewed-job-card-completion).
+The optional early Job-only meter writer uses only dedicated backend `JOB_CARD_METER_DATAVERSE_*` credentials,
 including in scheduled retry; it cannot fall back to the general/GreenTree token. Guard `1.0.2.0`
 binds its role, application and system user to the four-field Job patch. The human reviewer still
 authorizes the action and Azure records attribution. The [writer rollout checklist](../job-card-meter-writer-rollout.md)
-owns live schema, identity, configuration and acceptance gates; this path is not yet deployed.
+records the provisioned schema and owns the remaining identity, configuration, deployment and
+acceptance gates for that optional early-write path. It is not a prerequisite for the terminal
+all-cards completion transaction.
 Submission's separate server-side Completion Review attempt can change `gr_status`; office review
 actions themselves do not. A failed attempt preserves the accepted submission. Local retry discovery
 now includes pending and filed cards and saves continuation progress; verify the actual scheduler,
 shared store, permissions, overlap behavior and alerts before claiming reliable production recovery.
+Authorised office reviewers can also run the bounded retry explicitly from **Reconcile Job statuses**
+in the review queue. The action reuses the same server-owned roster/evidence/ETag checks, reports only
+aggregate moved/completed/failed counts and changes no Job Card evidence. It is recovery for missed
+transitions, not a manual status override.
 Ordinary Job dispatch records delivery through Email Dispatch and does not write legacy Job or
 assignment Card Status. Site Check dispatch retains its existing Sent updates. Future Dataverse
 import requires an explicit authorized office action and the schema/permission gates in the report.
@@ -120,6 +158,15 @@ completed data entry there is the sole final workflow action; its reference is o
 No invoice required action is rejected by the server. Any existing records with that outcome remain
 read-only in Completed with their original audit, not relabelled as GreenTree processing. Further-work
 and safety reports stay prominent but do not block V1 processing.
+
+The same **Mark complete** action requires a valid submitted Date Only whenever hours are supplied;
+there is no separate office meter confirmation or replacement form. After the last current card is
+processed, the server checks the authoritative roster, Job state and Equipment binding. It rejects
+conflicting readings on the latest date, then writes `gr_hourmeter`,
+`gr_hourmeterrecordeddate`, Actual `gr_hourmeterreadingtype`, the bound provenance reference,
+`gr_completeddate`, and Complete status. It also advances the Equipment meter/date in the same
+change set unless Equipment already has a newer dated reading. A missing/invalid date or conflict
+leaves the Job in Completion Review for reconciliation; the server never invents a value.
 
 All changes use explicit server actions and the loaded ETag. Conflict responses preserve the local
 dialog text and require refresh before retry. Activity history is server-authored and bounded.
@@ -148,16 +195,21 @@ protocol for submitted/review/completed queues. The backend returns at most 100 
 `nextCursor`; exact `jobNumber` filtering runs on the server. Native Table continuation can reach
 past 500 records, but it is not an index or a global newest-first query. Other UI filters/sorts
 remain loaded-page-only. The flag stays off until the shared backend is upgraded and verified.
-Open jobs retains bounded dispatch paging. The queue refreshes on focus without replacing an open
-review form; full loaded-page/scroll retention remains to be improved.
+Open jobs automatically follows every verified dispatch continuation on initial load, refresh and
+focus, progressively displaying rows as they arrive until Dataverse reports that the source is
+exhausted. Staff do not need to select Load more, and the former 500-dispatch boundary does not apply
+to this stage. Refreshes never replace an open review form; full loaded-page/scroll retention remains
+to be improved.
 
 The compatible legacy `GET /api/jobcardreviews` protocol accepts `view`, `offset`, and `limit`, returns at most
-100 summaries per request, and exposes `hasMore`/`nextOffset` for visible incremental loading.
+100 summaries per request, and exposes `hasMore`/`nextOffset` for visible incremental loading. The
+Open jobs screen consumes those continuations automatically; other stages retain manual continuation.
 Views are `open`, `submitted`, `review`, and `completed`. Legacy API `active`/`history` requests
 remain compatible; old UI `history` bookmarks open Completed and `active` opens Submitted.
 Offsets advance over source records, not visible matches. An empty stage page can still have more
-records to check; it must not claim the entire queue is empty. Offset is 0–499 and limit is 1–100,
-clamped at the 500-record scan boundary. Overflow at the boundary is labelled and stops Load more.
+records to check; it must not claim the entire queue is empty. Submitted, review and completed offsets
+are 0–499 with limits of 1–100, clamped at the 500-record scan boundary. Open offsets continue in
+100-record increments until all successful dispatches have been checked.
 Azure lifecycle queries sort the same bounded 501-row population before taking each page prefix,
 so changing the page size does not reorder earlier prefixes; this is not a transactional cursor.
 Type/description/Equipment identifiers come from the existing saved
@@ -171,7 +223,9 @@ Loading, empty, no matches, failed refresh and stale retained rows have separate
 valid requested/completed timestamps and a linked numbered Job. Number formats are Auckland
 digits or WJ/HJ/CJ plus digits, without a four/five-digit ceiling. Unnumbered/placeholder Jobs,
 failed/pending sends, generated-but-unsent links and Site Checks are excluded. The query selects
-minimal delivery metadata and expands Job/Equipment/Site/Customer and assignment submission
+only Jobs whose saved GreenTree state is null, not entered or `open`; GreenTree `closed` and
+`finalised` Jobs are filtered by Dataverse before paging and rejected again by the API projection.
+It selects minimal delivery metadata and expands Job/Equipment/Site/Customer and assignment submission
 timestamps; it never reads email bodies/subjects or sends email. Related permissions are read-only.
 Repeat sends are deduplicated by Job + assignment + recipient, newest requested send first.
 Azure accepted/reviewed evidence is checked in batches of at most 20 Job IDs (501-record sentinel
@@ -182,8 +236,9 @@ does not hide a later send cycle. No evidence or operational record is changed b
 Current lifecycle filtering retains expired unsubmitted links in Open jobs as **Expired link — resend
 needed**. Explicit withdrawal/replacement remains distinct. No email is sent by viewing the queue.
 
-Dispatch reads follow only same-origin/same-path continuation links and have finite page/row bounds.
-An access error or incomplete evidence check is an unavailable queue, not an empty queue. Open rows
+Dispatch reads follow only same-origin/same-path continuation links and have a finite per-request
+continuation-page bound. The client keeps requesting verified pages until the source is exhausted;
+a continuation overflow, access error or incomplete evidence check is an unavailable queue, not an empty queue. Open rows
 show **Sent** and **Awaiting submission**, with no fabricated review ID, review link or editing
 controls. Other stages use saved Azure snapshots. Stage/account changes remount data ownership and
 ignore stale responses; keyboard tab focus is restored after the stage changes.

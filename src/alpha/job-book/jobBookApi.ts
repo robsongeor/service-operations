@@ -6,6 +6,9 @@ import { UNIFIED_JOB_RUNTIME, UNIFIED_JOB_WALKTHROUGH, UNIFIED_JOB_SELECT } from
 import { walkthroughJobAction } from '../jobs/services/unifiedJobWalkthroughApi.ts'
 import { runJobWorkflow } from '../jobs/services/jobWorkflowApi.ts'
 import { EXTERNAL_SUPPLIER_ASSIGNMENT_ENABLED } from '../jobs/domain/externalSupplierAssignment.ts'
+import type { JobType } from '../jobs/types/jobType.types.ts'
+import { SERVICE_TYPES, type ServiceType } from '../equipment/servicePlans/equipmentServicePlan.types.ts'
+import { createdOnDayFilter } from './jobBookDateFilters.ts'
 
 const DATAVERSE_URL = import.meta.env?.VITE_DATAVERSE_URL ?? ''
 const EXTERNAL_SUPPLIER_SELECT = EXTERNAL_SUPPLIER_ASSIGNMENT_ENABLED ? ',gr_externalsupplierdetails' : ''
@@ -18,6 +21,37 @@ function trustedNextLink(value?: string) {
     return next.toString()
 }
 
+async function fetchQuotedJobIds(accessToken: string, jobIds: readonly string[], signal?: AbortSignal) {
+    const quotedJobIds = new Set<string>()
+    const uniqueJobIds = [...new Set(jobIds.filter(Boolean).map((jobId) => jobId.toLowerCase()))]
+    for (let start = 0; start < uniqueJobIds.length; start += 40) {
+        const batch = uniqueJobIds.slice(start, start + 40)
+        let nextUrl: string | undefined = `${DATAVERSE_URL}/api/data/v9.2/gr_quotes?$select=_gr_job_value&$filter=${encodeURIComponent(`(${batch.map((jobId) => `_gr_job_value eq ${jobId}`).join(' or ')})`)}`
+        for (let page = 0; nextUrl && page < 20; page++) {
+            const response = await fetch(nextUrl, {
+                cache: 'no-store',
+                signal,
+                headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json', Prefer: 'odata.maxpagesize=100' },
+            })
+            if (!response.ok) throw new Error('Quote links could not be loaded.')
+            const data = await response.json() as { value?: Array<{ _gr_job_value?: string | null }>; '@odata.nextLink'?: string }
+            data.value?.forEach((quote) => { if (quote._gr_job_value) quotedJobIds.add(quote._gr_job_value.toLowerCase()) })
+            nextUrl = trustedNextLink(data['@odata.nextLink'])
+        }
+    }
+    return quotedJobIds
+}
+
+async function addQuotePresence(accessToken: string, rows: JobBookRow[], signal?: AbortSignal) {
+    try {
+        const quotedJobIds = await fetchQuotedJobIds(accessToken, rows.map((row) => row.linkedJobId), signal)
+        return rows.map((row) => ({ ...row, hasQuote: Boolean(row.linkedJobId && quotedJobIds.has(row.linkedJobId.toLowerCase())) }))
+    } catch (cause) {
+        if (cause instanceof DOMException && cause.name === 'AbortError') throw cause
+        return rows
+    }
+}
+
 type JobBookApiRow = {
     '@odata.etag'?: string
     gr_jobid: string
@@ -25,6 +59,8 @@ type JobBookApiRow = {
     gr_jobnumber: string | null
     gr_ordernumber: string | null
     gr_description: string | null
+    gr_jobtype?: JobType | null
+    gr_servicetype?: ServiceType | null
     gr_externalsupplierdetails?: string | null
     gr_gtentered: boolean | null
     gr_greentreestatus?: string | null
@@ -144,33 +180,6 @@ function containsAny(term: string, fields: string[]) {
     return value ? `(${fields.map((field) => `contains(${field},'${value}')`).join(' or ')})` : ''
 }
 
-function aucklandStartOfDay(value: string) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-    if (!match) return ''
-    const target = [Number(match[1]), Number(match[2]), Number(match[3])]
-    let instant = Date.UTC(target[0], target[1] - 1, target[2])
-    const formatter = new Intl.DateTimeFormat('en-NZ', {
-        timeZone: 'Pacific/Auckland', year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
-    })
-    for (let iteration = 0; iteration < 3; iteration++) {
-        const parts = Object.fromEntries(formatter.formatToParts(new Date(instant)).map((part) => [part.type, part.value]))
-        const represented = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second))
-        const wanted = Date.UTC(target[0], target[1] - 1, target[2])
-        instant += wanted - represented
-    }
-    return new Date(instant)
-}
-
-function createdOnDayFilter(value: string) {
-    const start = aucklandStartOfDay(value)
-    if (!start) return ''
-    const nextLocalDate = new Date(`${value}T12:00:00Z`)
-    nextLocalDate.setUTCDate(nextLocalDate.getUTCDate() + 1)
-    const end = aucklandStartOfDay(nextLocalDate.toISOString().slice(0, 10))
-    return end ? `(createdon ge ${start.toISOString()} and createdon lt ${end.toISOString()})` : ''
-}
-
 function combinedFilter(parts: string[]) {
     return parts.filter(Boolean).join(' and ')
 }
@@ -196,18 +205,18 @@ export function intakeJobBookSearchFilter(filters?: JobBookSearchFilters) {
     return combinedFilter([
         createdOnDayFilter(filters.date),
         containsAny(filters.mechanic, ['gr_mechanictext', 'gr_Mechanic/gr_name']),
-        containsAny(filters.equipment, ['gr_fleetsnapshot', 'gr_serialsnapshot', 'gr_makesnapshot', 'gr_modelsnapshot']),
+        containsAny(filters.equipment, ['gr_fleetsnapshot', 'gr_Equipment/gr_alternatefleetnumbers', 'gr_serialsnapshot', 'gr_makesnapshot', 'gr_modelsnapshot']),
         containsAny(filters.customerSite, ['gr_customersnapshot', 'gr_sitesnapshot', 'gr_addresssnapshot']),
         containsAny(filters.search, [
             'gr_jobnumber', 'gr_description', 'gr_customerpo', 'gr_mechanictext', 'gr_Mechanic/gr_name',
-            'gr_fleetsnapshot', 'gr_serialsnapshot', 'gr_makesnapshot', 'gr_modelsnapshot',
+            'gr_fleetsnapshot', 'gr_Equipment/gr_alternatefleetnumbers', 'gr_serialsnapshot', 'gr_makesnapshot', 'gr_modelsnapshot',
             'gr_customersnapshot', 'gr_sitesnapshot', 'gr_addresssnapshot',
         ]),
     ])
 }
 
 export async function fetchRecentJobBookRows(accessToken: string, book: JobBookConfig = JOB_BOOKS.auckland, continuationLink?: string, options: JobBookPageOptions = {}): Promise<JobBookPage> {
-    const select = `gr_jobid,createdon,gr_jobnumber,gr_ordernumber,gr_description${EXTERNAL_SUPPLIER_SELECT},gr_gtentered,gr_greentreestatus,gr_timecloudentered${UNIFIED_JOB_RUNTIME ? UNIFIED_JOB_SELECT : ''}`
+    const select = `gr_jobid,createdon,gr_jobnumber,gr_ordernumber,gr_description,gr_jobtype,gr_servicetype${EXTERNAL_SUPPLIER_SELECT},gr_gtentered,gr_greentreestatus,gr_timecloudentered${UNIFIED_JOB_RUNTIME ? UNIFIED_JOB_SELECT : ''}`
     const expand = 'gr_Equipment($select=gr_equipmentid,gr_fleet,gr_alternatefleetnumbers,gr_serial,gr_make,gr_model),gr_Mechanic($select=gr_mechanicid,gr_name),gr_Site($select=gr_siteid,gr_name,gr_address;$expand=gr_Customer($select=gr_customerid,gr_name)),gr_Contact($select=gr_contactid,gr_name)'
     const filter = managedJobBookSearchFilter(book, options.filters)
     const nextUrl = continuationLink
@@ -221,7 +230,8 @@ export async function fetchRecentJobBookRows(accessToken: string, book: JobBookC
     })
     if (!response.ok) throw new Error('Managed Job Book entries could not be loaded.')
     const data = await response.json() as { value?: JobBookApiRow[]; '@odata.nextLink'?: string }
-    return { records: (data.value ?? []).filter((job) => job.gr_jobnumber && jobNumberBelongsToBook(job.gr_jobnumber, book)).map((job) => mapManagedJobBookRow(job, book)), nextLink: trustedNextLink(data['@odata.nextLink']) }
+    const records = (data.value ?? []).filter((job) => job.gr_jobnumber && jobNumberBelongsToBook(job.gr_jobnumber, book)).map((job) => mapManagedJobBookRow(job, book))
+    return { records: await addQuotePresence(accessToken, records, options.signal), nextLink: trustedNextLink(data['@odata.nextLink']) }
 }
 
 export function mapManagedJobBookRow(job: JobBookApiRow, book: JobBookConfig): JobBookRow {
@@ -252,18 +262,20 @@ export function mapManagedJobBookRow(job: JobBookApiRow, book: JobBookConfig): J
         addressVerified: Boolean(job.gr_Site?.gr_address?.trim()),
         addressNotFoundConfirmed: false,
         customerPo: job.gr_ordernumber?.trim() ?? '',
+        jobType: job.gr_jobtype ?? '',
+        serviceType: job.gr_servicetype ?? SERVICE_TYPES.NONE,
         entered: Boolean(job.gr_gtentered),
         greenTreeStatus: greenTreeJobStatus(job.gr_greentreestatus),
         timecloudEntered: Boolean(job.gr_timecloudentered),
         equipmentConfigured: Boolean(job.gr_Equipment?.gr_fleet?.trim() || job.gr_Equipment?.gr_serial?.trim()),
         equipmentReviewRequired: UNIFIED_JOB_RUNTIME && !job.gr_Equipment,
-        entryStage: job.gr_registrationvoid ? JOB_BOOK_ENTRY_STAGES.VOID : job.gr_coordinatormanaged === false ? JOB_BOOK_ENTRY_STAGES.REGISTERED : JOB_BOOK_ENTRY_STAGES.PROMOTED,
+        entryStage: job.gr_registrationvoid ? JOB_BOOK_ENTRY_STAGES.VOID : job.gr_coordinatormanaged === true ? JOB_BOOK_ENTRY_STAGES.PROMOTED : JOB_BOOK_ENTRY_STAGES.REGISTERED,
         voidReason: job.gr_registrationvoidreason ?? '',
         entrySource: 'dataverse-job',
         linkedJobId: job.gr_jobid,
         intakeRecordId: '',
         etag: job['@odata.etag'] ?? '',
-        coordinatorManaged: job.gr_coordinatormanaged !== false,
+        coordinatorManaged: job.gr_coordinatormanaged === true,
     }
 }
 
@@ -326,6 +338,8 @@ function mapIntakeRow(row: IntakeApiRow, book: JobBookConfig): JobBookRow {
         return {
             ...mapManagedJobBookRow(job, book),
             registeredLedgerId: intakeRecordId, intakeRecordId, ledgerEtag: row['@odata.etag'] ?? '',
+            originalMechanicId: row.gr_Mechanic?.gr_mechanicid ?? '',
+            originalMechanicName: row.gr_Mechanic?.gr_name ?? '',
             allocationSnapshot: { customer: row.gr_customersnapshot ?? '', site: row.gr_sitesnapshot ?? '', address: row.gr_addresssnapshot ?? '', description: row.gr_description },
         }
     }
@@ -354,6 +368,8 @@ function mapIntakeRow(row: IntakeApiRow, book: JobBookConfig): JobBookRow {
         addressVerified: row.gr_addressverified,
         addressNotFoundConfirmed: row.gr_addressnotfoundconfirmed,
         customerPo: row.gr_customerpo ?? '',
+        jobType: '',
+        serviceType: SERVICE_TYPES.NONE,
         entered: row.gr_entered,
         greenTreeStatus: greenTreeJobStatus(row.gr_greentreestatus),
         timecloudEntered: row.gr_timecloudentered,
@@ -369,7 +385,7 @@ function mapIntakeRow(row: IntakeApiRow, book: JobBookConfig): JobBookRow {
 }
 
 const INTAKE_SELECT = 'createdon,gr_jobnumber,gr_stage,gr_voidreason,gr_mechanictext,gr_fleetsnapshot,gr_serialsnapshot,gr_makesnapshot,gr_modelsnapshot,gr_customersnapshot,gr_sitesnapshot,gr_addresssnapshot,gr_addressverified,gr_addressnotfoundconfirmed,gr_description,gr_customerpo,gr_entered,gr_greentreestatus,gr_timecloudentered,gr_equipmentreviewrequired'
-const INTAKE_EXPAND_WITHOUT_CONTACT = 'gr_Mechanic($select=gr_mechanicid,gr_name),gr_Equipment($select=gr_equipmentid),gr_Customer($select=gr_customerid),gr_Site($select=gr_siteid),gr_PromotedJob($select=gr_jobid)'
+const INTAKE_EXPAND_WITHOUT_CONTACT = 'gr_Mechanic($select=gr_mechanicid,gr_name),gr_Equipment($select=gr_equipmentid,gr_alternatefleetnumbers),gr_Customer($select=gr_customerid),gr_Site($select=gr_siteid),gr_PromotedJob($select=gr_jobid)'
 const INTAKE_EXPAND = `${INTAKE_EXPAND_WITHOUT_CONTACT},gr_Contact($select=gr_contactid,gr_name)`
 const INTAKE_CONTACT_LOOKUP_ENABLED = import.meta.env?.VITE_JOB_BOOK_CONTACT_LOOKUP_ENABLED === 'true'
 
@@ -379,7 +395,7 @@ export function jobBookIntakeContactLookupIsAvailable() {
 
 function intakeExpand() {
     const expanded = INTAKE_CONTACT_LOOKUP_ENABLED ? INTAKE_EXPAND : INTAKE_EXPAND_WITHOUT_CONTACT
-    return UNIFIED_JOB_RUNTIME ? `${expanded},gr_registeredjob($select=gr_jobid,createdon,gr_jobnumber,gr_ordernumber,gr_description${EXTERNAL_SUPPLIER_SELECT},gr_gtentered,gr_greentreestatus,gr_timecloudentered${UNIFIED_JOB_SELECT};$expand=gr_Equipment($select=gr_equipmentid,gr_fleet,gr_serial,gr_make,gr_model),gr_Mechanic($select=gr_mechanicid,gr_name),gr_Site($select=gr_siteid,gr_name,gr_address;$expand=gr_Customer($select=gr_customerid,gr_name)),gr_Contact($select=gr_contactid,gr_name))` : expanded
+    return UNIFIED_JOB_RUNTIME ? `${expanded},gr_registeredjob($select=gr_jobid,createdon,gr_jobnumber,gr_ordernumber,gr_description,gr_jobtype,gr_servicetype${EXTERNAL_SUPPLIER_SELECT},gr_gtentered,gr_greentreestatus,gr_timecloudentered${UNIFIED_JOB_SELECT};$expand=gr_Equipment($select=gr_equipmentid,gr_fleet,gr_alternatefleetnumbers,gr_serial,gr_make,gr_model),gr_Mechanic($select=gr_mechanicid,gr_name),gr_Site($select=gr_siteid,gr_name,gr_address;$expand=gr_Customer($select=gr_customerid,gr_name)),gr_Contact($select=gr_contactid,gr_name))` : expanded
 }
 
 export async function fetchJobBookIntakeRows(accessToken: string, book: JobBookConfig = JOB_BOOKS.auckland, continuationLink?: string, options: JobBookPageOptions = {}): Promise<JobBookPage> {
@@ -396,8 +412,9 @@ export async function fetchJobBookIntakeRows(accessToken: string, book: JobBookC
     })
     if (!response.ok) throw new Error('Job Book Intake entries could not be loaded.')
     const data = await response.json() as { value?: IntakeApiRow[]; '@odata.nextLink'?: string }
+    const records = (data.value ?? []).map((row) => mapIntakeRow(row, book))
     return {
-        records: (data.value ?? []).map((row) => mapIntakeRow(row, book)),
+        records: await addQuotePresence(accessToken, records, options.signal),
         nextLink: trustedNextLink(data['@odata.nextLink']),
     }
 }

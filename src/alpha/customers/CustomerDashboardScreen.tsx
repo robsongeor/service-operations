@@ -29,11 +29,13 @@ import { resolveEffectiveServicePlans } from '../equipment/servicePlans/serviceP
 import { calculateEquipmentUsageForecast } from '../equipment/servicePlans/equipmentUsageForecast'
 import { SERVICE_TYPE_OPTIONS } from '../equipment/servicePlans/equipmentServicePlan.types'
 import { MAINTENANCE_PROFILES } from '../equipment/servicePlans/maintenanceConfiguration'
+import { EQUIPMENT_SERVICING_STATUSES } from '../equipment/types/equipmentServicingStatus'
 import CustomerDrawer, { type CustomerDraft, type CustomerDrawerTab } from './CustomerDrawer'
 import { customerContactsFromSiteLinks, type CustomerContact } from './customerContact.types'
 import { usePurchaseOrderRecipients } from './usePurchaseOrderRecipients'
 import CustomerJobsTab from './CustomerJobsTab'
 import CustomerQuotesTab from './CustomerQuotesTab'
+import CustomerServicingTab from './CustomerServicingTab'
 import SearchableSelect from '../shared/searchable-select/SearchableSelect'
 import MetricStrip, { type MetricStripItem } from '../shared/metric-strip/MetricStrip'
 import PageHeader from '../shared/page-header/PageHeader'
@@ -56,6 +58,9 @@ import {
 import './CustomerDashboardScreen.css'
 import { useQuoteEditorOverlay } from '../quotes/QuoteEditorOverlayContext'
 import { useOperationalScreenReady } from '../shared/data/OperationalScreenPerformanceContext'
+import { useServiceCoordination } from '../jobs/hooks/useServiceCoordination'
+import { SERVICE_COORDINATION_BRANCH_ENABLED } from '../jobs/domain/serviceCoordinationConfig'
+import { buildCustomerCoordinatedJobInput } from './customerJobCreation'
 
 const dateFormatter = new Intl.DateTimeFormat('en-NZ', { dateStyle: 'medium' })
 const CUSTOMER_DASHBOARD_AUTO_EXPAND_SITE_LIMIT = 2
@@ -92,15 +97,16 @@ export default function CustomerDashboardScreen({ readOnly = false }: { readOnly
     const [relationshipQuery, setRelationshipQuery] = useState('')
     const retainedCreatedCustomer = useRef<Customer | null>(null)
     const signedInUser = getSignedInUserInfo(activeAccount)
+    const serviceCoordination = useServiceCoordination()
     const viewStorageKey = signedInUser ? getCustomerDashboardViewStateKey(signedInUser.storageId) : null
     const bulkImportAllowed = !readOnly && canUseBulkEquipmentImport(signedInUser)
     const [selectedCustomerId, setSelectedCustomerId] = useState(() => viewStorageKey
         ? restoreCustomerDashboardSelection(viewStorageKey)
         : '')
-    const [activeTab, setActiveTab] = useState<'sites' | 'jobs' | 'quotes' | 'contacts' | 'info'>('sites')
+    const [activeTab, setActiveTab] = useState<'sites' | 'servicing' | 'jobs' | 'quotes' | 'contacts' | 'info'>('sites')
     const customerData = useCustomerDashboardData(selectedCustomerId, {
         loadQuotes: activeTab === 'quotes' && access.canViewQuotes,
-        loadManagementData: !readOnly,
+        loadManagementData: !readOnly || activeTab === 'servicing',
     })
     const {
         customers,
@@ -116,6 +122,8 @@ export default function CustomerDashboardScreen({ readOnly = false }: { readOnly
         deleteSiteInductionDocument,
         downloadSiteInductionDocument,
         updateEquipment,
+        updateEquipmentServicingStatuses,
+        updateEquipmentMaintenanceProfiles,
         loadEquipmentServicePlans,
         createEquipment: createDashboardEquipment,
         createCustomer: createDashboardCustomer,
@@ -376,7 +384,7 @@ export default function CustomerDashboardScreen({ readOnly = false }: { readOnly
     const maintenanceByEquipment = useMemo(() => new Map(customerEquipment.map((item) => {
         const plans = resolveEffectiveServicePlans(servicePlans.filter((plan) =>
             plan._gr_equipment_value?.toLowerCase() === item.gr_equipmentid.toLowerCase(),
-        ), item)
+        ), item, operationalJobs)
         const forecast = calculateEquipmentUsageForecast(item, operationalJobs)
         return [item.gr_equipmentid, {
             plans,
@@ -425,7 +433,8 @@ export default function CustomerDashboardScreen({ readOnly = false }: { readOnly
     const customerQuotes = customerData.quotes
     const lastJob = [...customerJobs].sort((a, b) => b.createdon.localeCompare(a.createdon))[0]
 
-    const maintenanceCounts = customerEquipment.reduce((counts, item) => {
+    const maintenanceCounts = customerEquipment.filter((item) =>
+        item.gr_servicingstatus === EQUIPMENT_SERVICING_STATUSES.ACTIVE).reduce((counts, item) => {
         const status = maintenanceByEquipment.get(item.gr_equipmentid)?.primary?.status ?? null
         if (status === 'Due Soon') counts.dueSoon += 1
         if (status === 'Overdue' || status === 'Due') counts.overdue += 1
@@ -520,6 +529,14 @@ export default function CustomerDashboardScreen({ readOnly = false }: { readOnly
         siteId: record.gr_Site?.gr_siteid ?? '',
         customerId: record.gr_Site?.gr_Customer?.gr_customerid ?? selectedCustomerId,
     })
+
+    const createCustomerJob = useCallback((input: Parameters<typeof createJob>[0]) => createJob(
+        buildCustomerCoordinatedJobInput(
+            input,
+            serviceCoordination.context?.branch.value,
+            SERVICE_COORDINATION_BRANCH_ENABLED,
+        ),
+    ), [createJob, serviceCoordination.context?.branch.value])
 
     const openJobCreate = async (initialValues: JobCreateInitialValues) => {
         setPendingJobCreateInitialValues(initialValues)
@@ -722,6 +739,7 @@ export default function CustomerDashboardScreen({ readOnly = false }: { readOnly
 
             <nav className="customer-dashboard-tabs" aria-label="Customer sections" role="tablist">
                 <button type="button" role="tab" aria-selected={activeTab === 'sites'} className={activeTab === 'sites' ? 'active' : ''} onClick={() => setActiveTab('sites')}>Sites <span>{customerSites.length}</span></button>
+                <button type="button" role="tab" aria-selected={activeTab === 'servicing'} className={activeTab === 'servicing' ? 'active' : ''} onClick={() => setActiveTab('servicing')}>Servicing <span>{customerEquipment.length}</span></button>
                 <button type="button" role="tab" aria-selected={activeTab === 'jobs'} className={activeTab === 'jobs' ? 'active' : ''} onClick={() => setActiveTab('jobs')}>Jobs <span>{customerJobs.length}</span></button>
                 {access.canViewQuotes && <button type="button" role="tab" aria-selected={activeTab === 'quotes'} className={activeTab === 'quotes' ? 'active' : ''} onClick={() => setActiveTab('quotes')}>Quotes <span>{customerQuotes.length}</span></button>}
                 <button type="button" role="tab" aria-selected={activeTab === 'contacts'} className={activeTab === 'contacts' ? 'active' : ''} onClick={() => setActiveTab('contacts')}>Contacts <span>{customerContacts.length}</span></button>
@@ -909,7 +927,18 @@ export default function CustomerDashboardScreen({ readOnly = false }: { readOnly
                         </div>
                     </article>
                 })}
-            </section> : activeTab === 'jobs' ? <CustomerJobsTab
+            </section> : activeTab === 'servicing' ? <CustomerServicingTab
+                key={selectedCustomer.gr_customerid}
+                customerName={selectedCustomer.gr_name}
+                equipment={customerEquipment}
+                maintenanceByEquipment={maintenanceByEquipment}
+                canManage={access.canEditEquipmentDetails}
+                canManageProfiles={access.canEditEquipment}
+                isSaving={isSaving}
+                onOpenEquipment={!readOnly ? (record) => { clearSaveError(); void openEquipment(record) } : undefined}
+                onUpdateStatuses={updateEquipmentServicingStatuses}
+                onUpdateProfiles={updateEquipmentMaintenanceProfiles}
+            /> : activeTab === 'jobs' ? <CustomerJobsTab
                 customerName={selectedCustomer.gr_name}
                 jobs={customerJobs}
                 isLoading={isJobsLoading}
@@ -1142,7 +1171,7 @@ export default function CustomerDashboardScreen({ readOnly = false }: { readOnly
             onLoadSiteContacts={loadSiteContactsForEditor}
             onLoadEquipment={loadEquipmentForEditor}
             onLoadEquipmentServicePlans={loadEquipmentServicePlansForEditor}
-            onCreateJob={createJob}
+            onCreateJob={createCustomerJob}
             onCreateScheduleOption={createScheduleOption}
             onClose={() => setCreatingJobInitialValues(null)}
         />}

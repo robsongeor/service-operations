@@ -12,9 +12,10 @@ import { JOB_TYPE_OPTIONS, JOB_TYPES, type JobType } from '../jobs/types/jobType
 import type { JobCardOfficeStatus, JobCardReviewQueueView, JobCardQueueItem } from './jobCardReview.types'
 import { DEFAULT_REVIEW_QUEUE_VIEW, REVIEW_STAGE_TABS, OFFICE_STATUS_LABELS, filterAndSortReviews, formatReviewDate, formatReviewTime, readReviewQueueView, reviewAdministratorOptions, reviewFilterOptions, reviewQueueParams, queueItemDate, queueItemId, type ReviewAttention, type ReviewQueueView, type ReviewSortColumn } from './jobCardReviewQueueModel'
 import './JobCardReviewQueue.css'
+import GreenTreeLabourStatus from './GreenTreeLabourStatus'
 import { JOB_CARD_CURSOR_QUEUE_ENABLED } from './jobCardReviewApi'
 
-type Props = { items: JobCardQueueItem[]; busy: boolean; error: string; truncated: boolean; canLoadMore?: boolean; refresh: () => void; loadMore?: () => void; queueView?: JobCardReviewQueueView }
+type Props = { items: JobCardQueueItem[]; busy: boolean; error: string; truncated: boolean; canLoadMore?: boolean; refresh: () => void; loadMore?: () => void; queueView?: JobCardReviewQueueView; reconcileStatuses?: () => void; reconcilingStatuses?: boolean; reconciliationFeedback?: string }
 const types = JOB_TYPE_OPTIONS.filter((option) => option.value !== JOB_TYPES.SITE_CHECK).map((option) => ({ value: String(option.value), label: option.label }))
 const attentionOptions: { value: ReviewAttention; label: string }[] = [
     { value: 'all', label: 'All' }, { value: 'required', label: 'Needs attention' },
@@ -27,7 +28,7 @@ const stageCopy = {
     completed: { title: 'Completed Job Cards', description: 'GreenTree data entry complete. Historical outcomes retain their original labels.', empty: 'No completed review history is loaded.' },
 }
 
-export default function JobCardReviewQueue({ items, busy, error, truncated, canLoadMore = truncated, refresh, loadMore = refresh, queueView = 'submitted' }: Props) {
+export default function JobCardReviewQueue({ items, busy, error, truncated, canLoadMore = truncated, refresh, loadMore = refresh, queueView = 'submitted', reconcileStatuses, reconcilingStatuses = false, reconciliationFeedback = '' }: Props) {
     const [params, setParams] = useSearchParams()
     const location = useLocation()
     const focusStage = (location.state as { reviewStageFocus?: string } | null)?.reviewStageFocus
@@ -53,7 +54,8 @@ export default function JobCardReviewQueue({ items, busy, error, truncated, canL
     const reset = () => setParams({ view: queueView }, { replace: true })
     const rows = filterAndSortReviews(items, view)
     const filtered = reviewQueueParams({ ...view, sort: DEFAULT_REVIEW_QUEUE_VIEW.sort }).size > 0
-    const count = error ? 'Refresh needed' : busy && !items.length ? 'Loading…' : `${rows.length} of ${items.length}${truncated ? '+' : ''} shown`
+    const loadingAllOpen = open && busy && items.length > 0 && truncated
+    const count = error ? 'Refresh needed' : busy && !items.length ? 'Loading…' : loadingAllOpen ? `${items.length} loaded…` : `${rows.length} of ${items.length}${truncated ? '+' : ''} shown`
     const returnTo = `/job-card-reviews${params.size ? `?${params.toString()}` : ''}`
     const reviewTo = (reviewId: string) => `${returnTo}${returnTo.includes('?') ? '&' : '?'}review=${encodeURIComponent(reviewId)}`
     const statuses: JobCardOfficeStatus[] = completed ? ['processedInGreenTree', 'noInvoiceRequired', 'legacyReviewed'] : ['inReview', 'needsClarification', 'onHold']
@@ -64,7 +66,11 @@ export default function JobCardReviewQueue({ items, busy, error, truncated, canL
     const sortHeading = (column: ReviewSortColumn, label: string) => <th scope="col" aria-sort={view.sort.column === column ? view.sort.direction : 'none'}><TableSortButton label={`Sort by ${label.toLowerCase()}`} active={view.sort.column === column} direction={view.sort.direction} onClick={() => changeSort(column)}>{label}</TableSortButton></th>
 
     return <main className="review-queue-page">
-        <PageHeader title="Job Card reviews" subtitle="Track sent jobs, technician submissions and office processing" actions={<button className="review-queue-refresh" type="button" onClick={refresh} disabled={busy}>{busy ? 'Refreshing…' : 'Refresh'}</button>} />
+        <PageHeader title="Job Card reviews" subtitle="Track sent jobs, technician submissions and office processing" actions={<div className="review-queue-header-actions">
+            {reconcileStatuses && <button type="button" onClick={reconcileStatuses} disabled={busy || reconcilingStatuses}>{reconcilingStatuses ? 'Reconciling…' : 'Reconcile Job statuses'}</button>}
+            <button className="review-queue-refresh" type="button" onClick={refresh} disabled={busy}>{busy ? 'Refreshing…' : 'Refresh'}</button>
+        </div>} />
+        {reconciliationFeedback && <div className="review-queue-reconciliation-feedback" role="status">{reconciliationFeedback}</div>}
         <TablePanel className="review-queue-panel">
             <div className="review-queue-stage-tabs"><DrawerTabs tabs={REVIEW_STAGE_TABS} activeTab={queueView} onChange={setQueueView} ariaLabel="Job Card workflow" /></div>
             {JOB_CARD_CURSOR_QUEUE_ENABLED && !open && <form className="review-exact-job-search" onSubmit={(event) => { event.preventDefault(); const value = String(new FormData(event.currentTarget).get('jobNumber') || '').trim().toUpperCase(); const next = paramsFor({ ...view, search: '' }); next.delete('review'); if (value) next.set('jobNumber', value); else next.delete('jobNumber'); setParams(next, { replace: true }) }}><label>Find exact Job in this queue (all saved records)<input key={params.get('jobNumber') || ''} name="jobNumber" defaultValue={params.get('jobNumber') || ''} placeholder="e.g. 147247" pattern="([A-Za-z]{1,2})?[0-9]{1,20}" /></label><button type="submit" disabled={busy}>Find Job</button></form>}
@@ -81,27 +87,28 @@ export default function JobCardReviewQueue({ items, busy, error, truncated, canL
                     <button type="button" className="review-queue-reset" disabled={!filtered} onClick={reset}>Reset to Default</button>
                 </div>
                 {error && <div className="review-queue-message error" role="alert"><strong>Reviews could not be refreshed.</strong> {error} {items.length ? 'Previously loaded rows remain below and may be out of date.' : 'This does not mean the queue is empty.'} <button type="button" disabled={busy} onClick={refresh}>Try again</button></div>}
-                {truncated && <div className="review-queue-message" role="status">{canLoadMore ? 'More records are available to check for this stage.' : 'The safe scan limit has been reached; this is not the complete history.'} Search, filters and sorting apply to the loaded rows. {canLoadMore && <button type="button" disabled={busy} onClick={loadMore}>{busy ? 'Loading…' : 'Load more'}</button>}</div>}
+                {loadingAllOpen && <div className="review-queue-message" role="status">Loading the remaining open jobs… {items.length} loaded so far. Search, filters and sorting will use the complete list when loading finishes.</div>}
+                {truncated && !loadingAllOpen && (!open || !canLoadMore) && <div className="review-queue-message" role="status">{canLoadMore ? 'More records are available to check for this stage.' : 'The safe scan limit has been reached; this is not the complete history.'} Search, filters and sorting apply to the loaded rows. {!open && canLoadMore && <button type="button" disabled={busy} onClick={loadMore}>{busy ? 'Loading…' : 'Load more'}</button>}</div>}
                 <div className="review-queue-scroll" role="region" aria-label={`${copy.title} table`} tabIndex={0} aria-busy={busy}>
                     <table className={`operations-table review-queue-table${open ? ' review-queue-open-table' : ''}`}>
                         <caption className="operations-visually-hidden">{copy.description}</caption>
-                        <thead><tr>{sortHeading('job', 'Job')}{sortHeading('submitted', open ? 'Sent' : 'Submitted')}<th scope="col">Type</th><th scope="col">{open ? 'Progress' : 'Office state'}</th><th scope="col">Equipment</th>{sortHeading('customer', 'Customer / site')}<th scope="col">Work required</th>{sortHeading('technician', 'Technician')}{!open && <><th scope="col">{completed ? 'Outcome / administrator' : 'Last handled by'}</th><th scope="col">{completed ? 'GreenTree reference' : 'Reported attention'}</th>{sortHeading('photos', 'Photos')}<th scope="col"><span className="operations-visually-hidden">Open review</span></th></>}</tr></thead>
+                        <thead><tr>{sortHeading('job', 'Job')}{sortHeading('submitted', open ? 'Sent' : 'Submitted')}<th scope="col">Type</th><th scope="col">{open ? 'Progress' : 'Office state'}</th><th scope="col">Equipment</th>{sortHeading('customer', 'Customer / site')}<th scope="col">Work required</th>{sortHeading('technician', 'Technician')}<th scope="col">GreenTree labour</th>{!open && <><th scope="col">{completed ? 'Outcome / administrator' : 'Last handled by'}</th><th scope="col">{completed ? 'GreenTree reference' : 'Reported attention'}</th>{sortHeading('photos', 'Photos')}<th scope="col"><span className="operations-visually-hidden">Open review</span></th></>}</tr></thead>
                         <tbody>
                             {rows.map((item) => <tr key={queueItemId(item)} data-attention={item.safetyIssueIdentified ? 'safety' : item.furtherWorkRequired ? 'further' : 'none'}>
                                 <td>{item.reviewId ? <Link className="review-queue-job-link" to={reviewTo(item.reviewId)} state={{ reviewQueueReturnTo: returnTo }}>{item.jobNumber}</Link> : <strong>{item.jobNumber}</strong>}</td>
                                 <td><time dateTime={queueItemDate(item)}>{formatReviewDate(queueItemDate(item))}</time><small>{formatReviewTime(queueItemDate(item))}</small></td>
                                 <td><JobTypeBadge jobType={item.jobType} /></td><td><span className={`review-office-status ${item.officeStatus || 'awaitingSubmission'}`}>{item.officeStatus ? OFFICE_STATUS_LABELS[item.officeStatus] : 'linkExpired' in item && item.linkExpired ? 'Expired link — resend needed' : 'Awaiting submission'}</span></td>
                                 <td><strong>{item.fleetNumber || item.equipmentSerial || 'Not recorded'}</strong><small>{item.equipmentDisplayName || 'Equipment not recorded'}</small></td>
-                                <td><strong>{item.customerName || 'Customer not recorded'}</strong><small>{item.siteName || 'Site not recorded'}</small></td><td><p className="review-queue-description" title={item.workRequired}>{item.workRequired || 'No description recorded'}</p></td><td>{item.technicianName || 'Not recorded'}</td>
+                                <td><strong>{item.customerName || 'Customer not recorded'}</strong><small>{item.siteName || 'Site not recorded'}</small></td><td><p className="review-queue-description" title={item.workRequired}>{item.workRequired || 'No description recorded'}</p></td><td>{item.technicianName || 'Not recorded'}</td><td><GreenTreeLabourStatus labour={item.greenTreeLabour} compact /></td>
                                 {!open && <><td><strong>{(completed ? item.outcomeBy : item.officeActionBy)?.displayName || 'Unassigned'}</strong>{completed && item.outcomeOn && <small>{formatReviewDate(item.outcomeOn)} {formatReviewTime(item.outcomeOn)}</small>}</td>
                                     <td>{completed ? item.greentreeReference || '—' : <div className="review-queue-flags">{item.safetyIssueIdentified && <span className="safety">Safety issue</span>}{item.furtherWorkRequired && <span className="further">Further work</span>}{!item.safetyIssueIdentified && !item.furtherWorkRequired && <span className="none">No flags</span>}</div>}</td><td>{item.photoCount}</td>
                                     <td>{item.reviewId && <Link className="review-queue-open" to={reviewTo(item.reviewId)} state={{ reviewQueueReturnTo: returnTo }} aria-label={`Open Job ${item.jobNumber} submitted by ${item.technicianName || 'unknown technician'}`}>Open <span aria-hidden="true">→</span></Link>}</td></>}
                             </tr>)}
-                            {!rows.length && <tr><td className="review-queue-empty" colSpan={open ? 8 : 12}>{busy && !items.length ? <span role="status">Loading {copy.title.toLowerCase()}…</span> : error && !items.length ? 'The review queue is unavailable. Try again above.' : filtered ? <>No records match these filters. <button type="button" onClick={reset}>Clear filters</button></> : truncated ? 'No matching records in the pages checked so far. See the loading notice above.' : copy.empty}</td></tr>}
+                            {!rows.length && <tr><td className="review-queue-empty" colSpan={open ? 9 : 13}>{busy && !items.length ? <span role="status">Loading {copy.title.toLowerCase()}…</span> : error && !items.length ? 'The review queue is unavailable. Try again above.' : filtered ? <>No records match these filters. <button type="button" onClick={reset}>Clear filters</button></> : truncated ? 'No matching records in the pages checked so far. See the loading notice above.' : copy.empty}</td></tr>}
                         </tbody>
                     </table>
                 </div>
-                <footer className="review-queue-footer"><span>{open ? 'Successful sends · one row per Job and technician assignment' : 'Saved submission details · newest first by default'}</span><span>{open ? 'Staged jobs are not included.' : 'Office workflow does not change operational Job status.'}</span></footer>
+                <footer className="review-queue-footer"><span>{open ? 'Successful sends · one row per Job and technician assignment' : 'Saved submission details · newest first by default'}</span><span>{open ? 'Staged jobs are not included.' : 'The last processed required card completes the operational Job.'}</span></footer>
             </section>
         </TablePanel>
     </main>

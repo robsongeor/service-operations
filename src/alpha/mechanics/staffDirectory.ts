@@ -18,6 +18,10 @@ export function staffDepartmentLabel(value?: number | null) {
     return STAFF_DEPARTMENT_OPTIONS.find((option) => option.value === value)?.label ?? 'Service'
 }
 
+export function staffDirectoryName(staff: { gr_name: string; gr_surname?: string | null }) {
+    return [staff.gr_name.trim(), staff.gr_surname?.trim()].filter(Boolean).join(' ')
+}
+
 export function canBeAssignedJobs(staff: { statecode?: number; gr_jobassignmentenabled?: boolean | null }) {
     return staff.statecode !== 1 && staff.gr_jobassignmentenabled !== false
 }

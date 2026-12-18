@@ -9,9 +9,13 @@ const { listOpenJobs } = require('./jobCardOpenJobs')
 const { reviewPage } = require('./jobCardReviewPaging')
 const { readExpectedReturns } = require('./jobCardExpectedReturns')
 const { coordinationSummary } = require('./jobCardCoordinationSummary')
+const { enrichGreenTreeJobLabourSafely } = require('./greenTreeJobLabourRead')
 const {
     allRequiredTechnicianSubmissionsReceived,
+    allRequiredJobCardsProcessed,
+    completeJobAfterAllRequiredCardsProcessed,
     moveJobToCompletionReviewAfterAllRequiredSubmissions,
+    reconcilePendingCompletionReviews,
     returnJobToUnallocatedAfterFinalWithdrawal,
 } = require('./jobOperationalStatusAutomation')
 
@@ -24,6 +28,11 @@ const MAX_PARTS = 100
 const PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/heic', 'image/heif'])
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/
 const GUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+const JOB_CARD_REVIEWER_DATAVERSE_ROLES = new Set([
+    'system administrator',
+    'service operations',
+    'service operations - office admin',
+])
 const PILOT_RECIPIENTS = new Set([
     'mou@liftrucks.co.nz',
     'ricardo@liftrucks.co.nz',
@@ -400,7 +409,8 @@ async function handlePublicPost(request) {
 function reviewSummary(record) {
     return {
         reviewId: record.reviewId, jobNumber: record.jobNumber, customerName: record.customerName || undefined,
-        siteName: record.siteName || undefined, technicianName: record.technicianName || undefined, submittedOn: record.submittedOn,
+        siteName: record.siteName || undefined, technicianName: record.technicianName || undefined,
+        technicianId: record.technicianId || undefined, submittedOn: record.submittedOn,
         safetyIssueIdentified: Boolean(record.safetyIssueIdentified), furtherWorkRequired: Boolean(record.furtherWorkRequired),
         photoCount: record.photoCount || 0, notificationStatus: record.notificationStatus,
         jobType: Number.isInteger(record.jobType) ? record.jobType : undefined,
@@ -429,6 +439,11 @@ function reviewDetails(record) {
     }
 }
 
+async function reviewDetailsWithLabour(record, authorization) {
+    const [details] = await enrichGreenTreeJobLabourSafely({ items: [reviewDetails(record)], origin: dataverseOrigin(), authorization })
+    return details
+}
+
 function historySummary(record) {
     return {
         reviewId: record.reviewId, assignmentId: record.assignmentId || undefined,
@@ -443,13 +458,19 @@ function historySummary(record) {
 
 async function authorizeReviewer(identity) {
     if (isLocalDevelopment()) return identity
-    const allowed = (process.env.JOB_CARD_REVIEWER_EMAILS || '').split(',').map((email) => email.trim().toLowerCase()).filter(Boolean)
-    if (!GUID_PATTERN.test(identity.userId) || !allowed.length) return null
-    const userResponse = await fetch(`${dataverseOrigin()}/api/data/v9.2/systemusers(${identity.userId})?$select=fullname,internalemailaddress,domainname`, { headers: { Authorization: identity.authorization, Accept: 'application/json' } })
+    if (!GUID_PATTERN.test(identity.userId)) return null
+    const select = '$select=fullname,internalemailaddress,domainname,isdisabled'
+    const expand = '$expand=systemuserroles_association($select=name),teammembership_association($select=teamid;$expand=teamroles_association($select=name))'
+    const userResponse = await fetch(`${dataverseOrigin()}/api/data/v9.2/systemusers(${identity.userId})?${select}&${expand}`, { headers: { Authorization: identity.authorization, Accept: 'application/json' } })
     if (!userResponse.ok) return null
     const user = await userResponse.json()
-    const email = [user.internalemailaddress, user.domainname].find((value) => typeof value === 'string' && allowed.includes(value.trim().toLowerCase()))
-    return email ? { ...identity, displayName: String(user.fullname || email).trim(), email: email.trim().toLowerCase() } : null
+    const directRoles = Array.isArray(user.systemuserroles_association) ? user.systemuserroles_association : []
+    const teamRoles = (Array.isArray(user.teammembership_association) ? user.teammembership_association : [])
+        .flatMap((team) => Array.isArray(team?.teamroles_association) ? team.teamroles_association : [])
+    const admitted = [...directRoles, ...teamRoles].some((role) => JOB_CARD_REVIEWER_DATAVERSE_ROLES.has(String(role?.name || '').trim().toLowerCase()))
+    if (user.isdisabled === true || !admitted) return null
+    const email = [user.internalemailaddress, user.domainname].find((value) => typeof value === 'string' && value.trim())?.trim().toLowerCase() || ''
+    return { ...identity, displayName: String(user.fullname || email || identity.userId).trim(), email }
 }
 
 async function handleReviewRequest(request) {
@@ -473,6 +494,24 @@ async function handleReviewRequest(request) {
     }
     const reviewer = await authorizeReviewer(identity)
     if (!reviewer) return jsonResponse(403, { error: 'Job Card reviewer access is required.' })
+    if (request.method === 'POST' && request.body?.action === 'reconcileOperationalStatuses') {
+        const hasReviewTarget = Object.values(request.query || {}).some((value) => value != null && String(value).trim())
+        const bodyKeys = Object.keys(request.body || {})
+        if (hasReviewTarget || bodyKeys.length !== 1 || bodyKeys[0] !== 'action') {
+            return jsonResponse(400, { error: 'Operational reconciliation does not accept a review item or additional fields.' })
+        }
+        try {
+            const statusToken = await getGreenTreeDataverseApplicationToken()
+            const result = await reconcilePendingCompletionReviews({
+                store: getJobCardStore(),
+                dataverseOrigin: dataverseOrigin(),
+                authorization: `Bearer ${statusToken}`,
+            })
+            return jsonResponse(200, result)
+        } catch {
+            return jsonResponse(503, { error: 'Operational Job status reconciliation is unavailable. No Job Card evidence was changed.' })
+        }
+    }
     const reviewId = typeof request.query?.reviewId === 'string' ? request.query.reviewId.trim() : ''
     const photoId = typeof request.query?.photoId === 'string' ? request.query.photoId.trim() : ''
     const jobId = typeof request.query?.jobId === 'string' ? request.query.jobId.trim() : ''
@@ -503,16 +542,22 @@ async function handleReviewRequest(request) {
             if (view === 'open' || requestedLimit < 1 || requestedLimit > 100 || offset !== 0 || (jobNumber && !/^(?:[A-Z]{1,2})?\d{1,20}$/.test(jobNumber))) return jsonResponse(400, { error: 'The cursor queue query is invalid.' })
             try {
                 const page = await reviewPage(getJobCardStore(), { view, limit: requestedLimit, cursor: request.query.cursor, jobNumber })
-                return jsonResponse(200, { items: page.records.map(reviewSummary), view, hasMore: Boolean(page.nextCursor), nextCursor: page.nextCursor, truncated: Boolean(page.nextCursor) })
+                const items = await enrichGreenTreeJobLabourSafely({ items: page.records.map(reviewSummary), origin: dataverseOrigin(), authorization: identity.authorization })
+                return jsonResponse(200, { items, view, hasMore: Boolean(page.nextCursor), nextCursor: page.nextCursor, truncated: Boolean(page.nextCursor) })
             } catch (error) { return jsonResponse(error.statusCode === 400 ? 400 : 503, { error: error.statusCode === 400 ? error.message : 'The review page could not be loaded. Retry this page.' }) }
         }
         if (request.query?.paging || request.query?.cursor || request.query?.jobNumber) return jsonResponse(400, { error: 'Cursor paging is required for this query.' })
-        if (offset >= 500 || requestedLimit < 1 || requestedLimit > 100) return jsonResponse(400, { error: 'The review query is outside the supported range.' })
-        const limit = Math.min(requestedLimit, 500 - offset)
+        if (!Number.isSafeInteger(offset) || offset > Number.MAX_SAFE_INTEGER - 101 || requestedLimit < 1 || requestedLimit > 100) return jsonResponse(400, { error: 'The review query is outside the supported range.' })
         if (view === 'open') {
-            try { return jsonResponse(200, await listOpenJobs({ origin: dataverseOrigin(), authorization: identity.authorization, store: getJobCardStore(), offset, limit })) }
+            try {
+                const page = await listOpenJobs({ origin: dataverseOrigin(), authorization: identity.authorization, store: getJobCardStore(), offset, limit: requestedLimit })
+                page.items = await enrichGreenTreeJobLabourSafely({ items: page.items, origin: dataverseOrigin(), authorization: identity.authorization })
+                return jsonResponse(200, page)
+            }
             catch { return jsonResponse(503, { error: 'Open jobs could not be verified. Check access to Email Dispatch, Jobs and submission history, then retry.' }) }
         }
+        if (offset >= 500) return jsonResponse(400, { error: 'The review query is outside the supported range.' })
+        const limit = Math.min(requestedLimit, 500 - offset)
         const records = ['history', 'completed'].includes(view)
             ? await getJobCardStore().listHistory(offset + limit + 1)
             : await getJobCardStore().listActive(offset + limit + 1)
@@ -520,7 +565,8 @@ async function handleReviewRequest(request) {
             view === 'submitted' ? item.officeStatus === 'pending' : view === 'review' ? ['inReview', 'needsClarification', 'onHold'].includes(item.officeStatus) : true)
         const truncated = records.length > offset + limit
         const hasMore = truncated && offset + limit < 500
-        return jsonResponse(200, { items, view, hasMore, nextOffset: hasMore ? offset + limit : undefined, truncated, scanLimitReached: truncated && !hasMore })
+        const enrichedItems = await enrichGreenTreeJobLabourSafely({ items, origin: dataverseOrigin(), authorization: identity.authorization })
+        return jsonResponse(200, { items: enrichedItems, view, hasMore, nextOffset: hasMore ? offset + limit : undefined, truncated, scanLimitReached: truncated && !hasMore })
     }
     if (!GUID_PATTERN.test(reviewId)) return jsonResponse(404, { error: 'The review item was not found.' })
     const record = await getJobCardStore().getByReviewId(reviewId)
@@ -568,17 +614,17 @@ async function handleReviewRequest(request) {
         return { status: 200, isRaw: true, headers: { 'Content-Type': downloaded.mimeType, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': `attachment; filename="photo"; filename*=UTF-8''${encodeURIComponent(photo.fileName).replace(/'/g, '%27')}` }, body: downloaded.data }
     }
     if (request.method === 'POST' && request.body?.action === 'retryNotification') {
-        if (record.notificationStatus === 'sent') return jsonResponse(200, reviewDetails(record))
-        return jsonResponse(200, reviewDetails(await notifyReview(record) || record))
+        if (record.notificationStatus === 'sent') return jsonResponse(200, await reviewDetailsWithLabour(record, identity.authorization))
+        return jsonResponse(200, await reviewDetailsWithLabour(await notifyReview(record) || record, identity.authorization))
     }
     if (request.method === 'POST' && request.body?.action === 'markReviewed') {
         return jsonResponse(400, { error: 'Mark reviewed has been replaced by an explicit office outcome.' })
     }
     if (request.method === 'POST' && request.body?.action === 'retryMeterSync') {
-        if (!meterApprovalEnabled()) return jsonResponse(503, { error: 'Hour-meter approval has not been enabled on this backend.' })
+        if (!meterApprovalEnabled()) return jsonResponse(503, { error: 'Automatic Job Card meter processing has not been enabled on this backend.' })
         if (Object.keys(request.body).some((key) => !['action', 'etag'].includes(key)) || request.body.etag !== record.etag) return jsonResponse(409, { error: 'Refresh this card before retrying the meter update.' })
-        if (!record.meterApprovalJson || !['pending', 'failed'].includes(record.meterSyncStatus)) return jsonResponse(400, { error: 'No pending approved meter update is available.' })
-        return jsonResponse(200, reviewDetails(await synchronizeMeter(record)))
+        if (!record.meterApprovalJson || !['pending', 'failed'].includes(record.meterSyncStatus)) return jsonResponse(400, { error: 'No pending processed meter update is available.' })
+        return jsonResponse(200, await reviewDetailsWithLabour(await synchronizeMeter(record), identity.authorization))
     }
     if (request.method === 'POST') {
         if (typeof request.body?.etag !== 'string' || request.body.etag !== record.etag) return jsonResponse(409, { code: 'conflict', error: 'Another administrator changed this review. Refresh it before retrying.' })
@@ -592,9 +638,30 @@ async function handleReviewRequest(request) {
             if (error?.statusCode) return jsonResponse(error.statusCode, { code: error.code, error: error.message })
             throw error
         }
-        return jsonResponse(200, reviewDetails(updated))
+        let operationalStatusWarning
+        if (request.body?.action === 'completeGreenTreeProcessing') {
+            try {
+                const records = await getJobCardStore().listByJobId(record.sourceJobId, 501)
+                const allProcessed = allRequiredJobCardsProcessed(records)
+                if (allProcessed) {
+                    const statusToken = await getGreenTreeDataverseApplicationToken()
+                    await completeJobAfterAllRequiredCardsProcessed({
+                        jobId: record.sourceJobId,
+                        records,
+                        dataverseOrigin: dataverseOrigin(),
+                        authorization: `Bearer ${statusToken}`,
+                        completedOn: updated.outcomeOn || new Date().toISOString(),
+                    })
+                }
+            } catch (error) {
+                operationalStatusWarning = error instanceof Error
+                    ? `The Job Card outcome was saved, but operational completion needs attention: ${error.message}`
+                    : 'The Job Card outcome was saved, but the Job could not be changed to Complete automatically. Refresh the Job and reconcile its operational status.'
+            }
+        }
+        return jsonResponse(200, { ...await reviewDetailsWithLabour(updated, identity.authorization), operationalStatusWarning })
     }
-    return jsonResponse(200, reviewDetails(record))
+    return jsonResponse(200, await reviewDetailsWithLabour(record, identity.authorization))
 }
 
 async function synchronizeMeter(record) {
@@ -614,5 +681,5 @@ async function synchronizeMeter(record) {
 
 module.exports = {
     generate, handlePublicGet, handlePublicPost, handleReviewRequest, jsonResponse,
-    test: { generateToken, hashToken, publicDetails, validateSubmission, validatePhotoUpload, pilotRecipientEnabled, reset: resetJobCardStore },
+    test: { generateToken, hashToken, publicDetails, validateSubmission, validatePhotoUpload, pilotRecipientEnabled, authorizeReviewer, reset: resetJobCardStore },
 }

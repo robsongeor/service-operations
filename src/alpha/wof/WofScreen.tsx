@@ -21,6 +21,7 @@ import { equipmentIdentifierSearchValues } from '../equipment/identifiers/altern
 import { useEquipmentJobHistory } from '../equipment/hooks/useEquipmentJobHistory'
 import { useOperationalScreenReady } from '../shared/data/OperationalScreenPerformanceContext'
 import { buildWofTableClipboard, copyWofTable } from './utils/wofTableClipboard'
+import WofWorkloadPlanner from './components/WofWorkloadPlanner'
 
 const tabs: { value: WofTab; label: string }[] = [
     { value: 'all', label: 'All' }, { value: 'due-soon', label: 'Due Soon' }, { value: 'expired', label: 'Expired' },
@@ -40,6 +41,7 @@ export default function WofScreen({ accountId }: { accountId: string }) {
         saveEquipmentMaintenanceHistory, deleteEquipment, clearEquipmentSaveError,
     } = useWof()
     useOperationalScreenReady('WOF', !loading)
+    const [screenView, setScreenView] = useState<'register' | 'planner'>('register')
     const [tab, setTab] = useState<WofTab>('all')
     const [search, setSearch] = useState('')
     const [jobEquipment, setJobEquipment] = useState<Equipment | null>(null)
@@ -189,17 +191,17 @@ export default function WofScreen({ accountId }: { accountId: string }) {
             eyebrow="Compliance Operations"
             title="WOF Management"
             subtitle="Monitor expiry, create WOF Jobs, and complete compliance administration from one queue."
-            actions={<PageSettingsButton active={settingsOpen} visibleLabel="Settings" title="WOF Table Settings" onClick={() => { setDueSoonDraft(String(preferences.dueSoonDays)); setSettingsError(''); setCopyStatus(null); setSettingsOpen(true) }} />}
+            actions={<><div className="wof-header-view-switch" role="tablist" aria-label="WOF workspace view"><button type="button" role="tab" aria-selected={screenView === 'register'} className={screenView === 'register' ? 'active' : ''} onClick={() => setScreenView('register')}>WOF register</button><button type="button" role="tab" aria-selected={screenView === 'planner'} className={screenView === 'planner' ? 'active' : ''} onClick={() => setScreenView('planner')}>52-week planner</button></div><PageSettingsButton active={settingsOpen} visibleLabel="Settings" title="WOF Table Settings" onClick={() => { setDueSoonDraft(String(preferences.dueSoonDays)); setSettingsError(''); setCopyStatus(null); setSettingsOpen(true) }} /></>}
         />
         {deleteMessage && <div className="wof-success" role="status">{deleteMessage}</div>}
         {detailLoadError && <div className="wof-state error" role="alert"><p>{detailLoadError}</p><button type="button" onClick={() => setDetailLoadError('')}>Dismiss</button></div>}
         {editingInspectionId && <div className="wof-state" role="status">Loading WOF details…</div>}
         {loadingJobEquipmentId && <div className="wof-state" role="status">Loading WOF Job details…</div>}
         {loadingEquipmentId && <div className="wof-state" role="status">Loading Equipment details…</div>}
-        <div className="wof-controls"><div className="wof-tabs" role="tablist" aria-label="WOF views">{tabs.map((item) => <button key={item.value} type="button" role="tab" aria-selected={tab === item.value} className={tab === item.value ? 'active' : ''} onClick={() => setTab(item.value)}>{item.label} <span>{tabCounts[item.value]}</span></button>)}</div><input type="search" aria-label="Search WOF records" placeholder="Search equipment, REGO, customer or job…" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+        {screenView === 'register' && <div className="wof-controls"><div className="wof-tabs" role="tablist" aria-label="WOF register filters">{tabs.map((item) => <button key={item.value} type="button" role="tab" aria-selected={tab === item.value} className={tab === item.value ? 'active' : ''} onClick={() => setTab(item.value)}>{item.label} <span>{tabCounts[item.value]}</span></button>)}</div><input type="search" aria-label="Search WOF records" placeholder="Search equipment, REGO, customer or job…" value={search} onChange={(event) => setSearch(event.target.value)} /></div>}
         {loading && <div className="wof-state">Loading WOF records…</div>}
         {error && <div className="wof-state error"><p>{error}</p><button type="button" onClick={() => void reload()}>Try again</button></div>}
-        {!loading && !error && <div className="wof-table-wrap"><table><thead><tr><th>Equipment</th><th>REGO</th><th><button type="button" onClick={() => changeSort('customer')}>Customer <JobsTableSortIcon active={preferences.sort.key === 'customer'} direction={preferences.sort.direction} /></button></th><th>Site</th><th><button type="button" onClick={() => changeSort('expiry')}>WOF Expiry <JobsTableSortIcon active={preferences.sort.key === 'expiry'} direction={preferences.sort.direction} /></button></th><th>Workflow Status</th><th>Schedule / Job</th><th>Action</th></tr></thead><tbody>{rows.map(({ equipment: item, inspection, schedule, customer, site, workflow }) => {
+        {!loading && !error && screenView === 'register' && <div className="wof-table-wrap"><table><thead><tr><th>Equipment</th><th>REGO</th><th><button type="button" onClick={() => changeSort('customer')}>Customer <JobsTableSortIcon active={preferences.sort.key === 'customer'} direction={preferences.sort.direction} /></button></th><th>Site</th><th><button type="button" onClick={() => changeSort('expiry')}>WOF Expiry <JobsTableSortIcon active={preferences.sort.key === 'expiry'} direction={preferences.sort.direction} /></button></th><th>Workflow Status</th><th>Schedule / Job</th><th>Action</th></tr></thead><tbody>{rows.map(({ equipment: item, inspection, schedule, customer, site, workflow }) => {
             const ready = wofNeedsAdministration(workflow)
             const activeJob = ['job-created', 'scheduled', 'inspection-complete', 'ready-to-issue'].includes(workflow)
             const action = wofCanCreateJob(workflow)
@@ -209,6 +211,7 @@ export default function WofScreen({ accountId }: { accountId: string }) {
                     : <button type="button" className="wof-row-action subtle" onClick={() => void openEquipment(item.gr_equipmentid)}>Edit</button>
             return <tr key={item.gr_equipmentid}><td><button type="button" className="wof-equipment-link" aria-label={`Open equipment ${item.gr_fleet || item.gr_serial || 'record'}`} onClick={() => void openEquipment(item.gr_equipmentid)}><strong>{item.gr_fleet || item.gr_serial || 'Unnamed equipment'}</strong><small>{[item.gr_make, item.gr_model, item.gr_serial && `S/N ${item.gr_serial}`].filter(Boolean).join(' · ') || 'No equipment details'}</small></button></td><td>{item.gr_registrationnumber || '—'}</td><td>{customer || 'No customer recorded'}</td><td>{site || 'No site recorded'}</td><td>{formatWofDateOnly(item.gr_currentwofexpiry) || 'No expiry recorded'}</td><td><span className={`wof-workflow ${workflow}`}>{WOF_WORKFLOW_LABELS[workflow]}</span>{workflow === 'scheduled' && schedule?.gr_scheduledate && <small>Scheduled – {formatWofDateOnly(schedule.gr_scheduledate)}</small>}{ready && <button type="button" className="wof-admin-link" onClick={() => inspection && void openInspection(inspection)}>Update inspection and expiry</button>}</td><td><strong>{inspection?.gr_Job?.gr_jobnumber || 'No active Job'}</strong><small>{inspection?.gr_Job ? getJobStatusLabel(inspection.gr_Job.gr_status) : '—'}</small></td><td>{action}</td></tr>
         })}{rows.length === 0 && <tr><td colSpan={8} className="wof-empty">No WOF records match this view.</td></tr>}</tbody></table></div>}
+        {!loading && !error && screenView === 'planner' && <WofWorkloadPlanner rows={baseRows} />}
         {jobEquipment && <JobCreateDrawer mechanics={mechanics} equipmentList={equipment} sites={sites} customers={customers} siteContacts={siteContacts} servicePlans={servicePlans} initialValues={{ equipmentId: jobEquipment.gr_equipmentid, siteId: jobEquipment.gr_Site?.gr_siteid, customerId: jobEquipment.gr_Site?.gr_Customer?.gr_customerid, jobType: JOB_TYPES.WOF, description: `WOF inspection – ${jobEquipment.gr_fleet || jobEquipment.gr_serial || jobEquipment.gr_registrationnumber || 'Equipment'}` }} jobTypeOptions={JOB_TYPE_OPTIONS.filter((option) => option.value === JOB_TYPES.WOF)} onSearchEquipment={searchEquipmentForEditor} onSearchCustomers={searchCustomersForEditor} onLoadCustomerSites={loadCustomerSitesForEditor} onLoadSiteContacts={loadSiteContactsForEditor} onLoadEquipment={loadEquipmentForEditor} onLoadEquipmentServicePlans={loadEquipmentServicePlans} onCreateCustomer={async (input) => (await createCustomer(input)).gr_customerid} onCreateSite={async (input) => (await createSite(input)).gr_siteid} onCreateContact={createContact} onCreateEquipment={createJobEquipment} onCreateJob={async (job) => {
             const selected = equipment.find((item) => item.gr_equipmentid === job.equipmentId)
             if (!selected) throw new Error('Select Equipment before creating a WOF Job.')

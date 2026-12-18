@@ -26,8 +26,10 @@ const networkLinks = [
     { title: 'Equipment', detail: 'Fleet records and maintenance', path: '/equipment', icon: 'E' },
     { title: 'Equipment Map', detail: 'Assigned Site locations', path: '/equipment-map', icon: 'M' },
     { title: 'WOF', detail: 'Road-compliance work', path: '/wof', icon: 'W' },
+    { title: 'REGO', detail: 'Registration renewal queue', path: '/rego', icon: 'R' },
     { title: 'Staff', detail: 'Technicians and contact details', path: '/staff', icon: 'S' },
     { title: 'Pricing', detail: 'Reusable quote items and rates', path: '/pricing', icon: '$' },
+    { title: 'Servicing pricing', detail: 'Packaged servicing by equipment family', path: '/service-pricing', icon: 'SP' },
 ]
 
 function newZealandGreeting() {

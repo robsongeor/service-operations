@@ -2,6 +2,7 @@ import type { EquipmentComplianceStatus } from '../../equipment/compliance/equip
 import type { MaintenanceProfile, PowerType, ServiceProgramme } from '../../equipment/servicePlans/maintenanceConfiguration'
 import type { EquipmentOwnershipType } from '../../equipment/types/equipmentOwnership.types'
 import type { EquipmentSiteCheckAvailability } from '../../equipment/types/equipmentSiteCheckAvailability.types'
+import type { EquipmentServicingStatus } from '../../equipment/types/equipmentServicingStatus'
 
 export type Equipment = {
     '@odata.etag'?: string
@@ -16,6 +17,7 @@ export type Equipment = {
     gr_currenthourmeter?: number | null
     gr_currenthourmeterrecordeddate?: string | null
     gr_servicetrackingenabled?: boolean | null
+    gr_servicingstatus?: EquipmentServicingStatus | null
     gr_registrationnumber?: string | null
     gr_compliancestatus?: EquipmentComplianceStatus | null
     gr_wofrequired?: boolean | null

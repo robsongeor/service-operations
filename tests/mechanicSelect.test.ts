@@ -29,6 +29,12 @@ test('Mechanic search matches name, email, and phone, with whitespace and case n
     assert.equal(mechanicSelectOptions(mechanics, 'missing').length, 1)
 })
 
+test('Job technician choices keep the display name short when Staff has a separate surname', () => {
+    const options = mechanicSelectOptions([staff('a', 'Anura', { gr_surname: 'Sirimal' })], '')
+    assert.equal(options[1].name, 'Anura')
+    assert.ok(options.every((option) => !option.name.includes('Sirimal')))
+})
+
 test('Only active assignable staff can be selected; legacy assignment flags remain compatible', () => {
     const mechanics = [
         staff('inactive', 'Inactive', { statecode: 1 }),

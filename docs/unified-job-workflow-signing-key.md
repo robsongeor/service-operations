@@ -1,7 +1,12 @@
 # Unified Job workflow — signing-key custody
 
-Status: primary local key used for the production `1.0.23.0` deployment on 21 October 2026; recovery
+Status: primary local key used for the production `1.0.33.0` deployment on 4 December 2026; recovery
 backup remains required.
+
+Production is `1.0.33.0` for the Job classification API and accumulated guard corrections. The
+live package has SHA-256
+`c01ec7e9b0de3a8bcd9e1dec0ddf25d75c3dc04ecbd2b23a95f442d251fa94d6`.
+Local source and the deployed signed package both declare `1.0.33.0`.
 
 ## Current custody record
 
@@ -10,12 +15,12 @@ backup remains required.
 - Access: George's Windows account and `SYSTEM`, Full Control, inheritance disabled.
 - Generation: 2,048-bit Microsoft Strong Cryptographic Provider signature key, created locally with
   `scripts/new-unified-job-workflow-signing-key.ps1`.
-- Assembly identity: `ServiceOperations.UnifiedJobWorkflow`, version `1.0.23.0`, public key token
+- Assembly identity: `ServiceOperations.UnifiedJobWorkflow`, version `1.0.33.0`, public key token
   `0edea2881bb8578c`.
-- Deployed package: `%LOCALAPPDATA%\ServiceOperations\Packages\ServiceOperations.UnifiedJobWorkflow-1.0.23-20261021-equipment-location-r3`.
-- Assembly SHA-256: `f7bdff77da57116000914806f0120f49d16378f2500b51f09f7aa540183bd5e6`.
+- Deployed package: `.tmp/unified-job-workflow-1.0.33-equipment-drawer-access` (local reviewed release artifact).
+- Assembly SHA-256: `c01ec7e9b0de3a8bcd9e1dec0ddf25d75c3dc04ecbd2b23a95f442d251fa94d6`.
 - All earlier packages are superseded for the active assembly.
-- Deployment performed: 14 restricted-access and 15 number-invariant steps live; all 29 verified.
+- Deployment performed: all 35 registered workflow steps remain enabled with one shared secure configuration.
 - Open custody gate: nominate a backup owner, create protected recovery storage and prove recovery with
   a test build. The PC-local copy alone is not sufficient production recovery.
 
@@ -55,7 +60,7 @@ reviewed Dataverse replacement path.
 
 - requires an existing `.snk` path outside the repository;
 - refuses to overwrite an existing DLL or manifest;
-- compiles the exact five reviewed source files (current local source version `1.0.2.0`, not deployed);
+- compiles the exact five reviewed source files (current live/source version `1.0.30.0`);
 - requires a non-empty public key token;
 - writes the signed DLL and a companion JSON manifest containing the public token, assembly hash,
   source hashes and plugin type list;

@@ -3,14 +3,16 @@ const GUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const normalize = (value) => String(value || '').trim().toLowerCase()
 const allocatedNumber = (value) => /^(?:WJ|HJ|CJ)?\d+$/i.test(String(value || '').trim()) && /[1-9]/.test(value)
 const dispatchKey = (row) => [normalize(row._gr_job_value), normalize(row._gr_jobassignment_value), normalize(row.gr_recipientemail)].join(':')
+const greenTreeJobIsOpen = (job) => !['closed', 'finalised'].includes(normalize(job?.gr_greentreestatus))
+const ACTIVE_GREENTREE_JOB_FILTER = "(gr_Job/gr_greentreestatus eq null or (gr_Job/gr_greentreestatus ne 'closed' and gr_Job/gr_greentreestatus ne 'finalised'))"
 
 async function readDispatches(origin, authorization, limit) {
     const url = new URL('/api/data/v9.2/gr_emaildispatchs', origin)
     url.searchParams.set('$select', 'gr_emaildispatchid,_gr_job_value,_gr_jobassignment_value,gr_recipientname,gr_recipientemail,gr_emailsent,gr_requestedon,gr_completedon')
-    url.searchParams.set('$filter', 'gr_emailsent eq true and _gr_job_value ne null')
+    url.searchParams.set('$filter', `gr_emailsent eq true and _gr_job_value ne null and ${ACTIVE_GREENTREE_JOB_FILTER}`)
     url.searchParams.set('$orderby', 'gr_requestedon desc,gr_emaildispatchid desc')
     url.searchParams.set('$top', String(limit))
-    url.searchParams.set('$expand', 'gr_Job($select=gr_jobid,gr_jobnumber,gr_jobtype,gr_description,gr_techniciansubmissionsubmittedon,gr_jobcardsubmittedon;$expand=gr_Equipment($select=gr_fleet,gr_make,gr_model,gr_serial),gr_Site($select=gr_name;$expand=gr_Customer($select=gr_name))),gr_JobAssignment($select=gr_jobassignmentid,_gr_job_value,gr_submittedon)')
+    url.searchParams.set('$expand', 'gr_Job($select=gr_jobid,gr_jobnumber,gr_jobtype,gr_description,gr_techniciansubmissionsubmittedon,gr_jobcardsubmittedon,gr_greentreestatus,_gr_mechanic_value;$expand=gr_Equipment($select=gr_fleet,gr_make,gr_model,gr_serial),gr_Site($select=gr_name;$expand=gr_Customer($select=gr_name))),gr_JobAssignment($select=gr_jobassignmentid,_gr_job_value,_gr_mechanic_value,gr_submittedon)')
     const rows = []
     const visited = new Set()
     let next = url.href
@@ -76,6 +78,7 @@ async function listOpenJobs({ origin, authorization, store, offset, limit }) {
             || !Number.isFinite(Date.parse(dispatch.gr_requestedon)) || !Number.isFinite(Date.parse(dispatch.gr_completedon))
             || normalize(dispatch.gr_Job?.gr_jobid) !== normalize(dispatch._gr_job_value)
             || !allocatedNumber(dispatch.gr_Job?.gr_jobnumber) || dispatch.gr_Job?.gr_jobtype === 122830004
+            || !greenTreeJobIsOpen(dispatch.gr_Job)
             || hasLegacySubmission(dispatch)) continue
         candidates.push(dispatch)
     }
@@ -98,16 +101,17 @@ async function listOpenJobs({ origin, authorization, store, offset, limit }) {
             dispatchId: row.gr_emaildispatchid, sourceJobId: row._gr_job_value,
             jobNumber: job.gr_jobnumber.trim(), sentOn: row.gr_completedon,
             linkExpired: Boolean(cycle && (cycle.status === 'expired' || Date.parse(cycle.expiresOn) <= Date.now())),
-            technicianName: row.gr_recipientname || 'Technician', jobType: job.gr_jobtype,
+            technicianName: row.gr_recipientname || 'Technician',
+            technicianId: row.gr_JobAssignment?._gr_mechanic_value || job._gr_mechanic_value || undefined,
+            jobType: job.gr_jobtype,
             customerName: job.gr_Site?.gr_Customer?.gr_name, siteName: job.gr_Site?.gr_name,
             workRequired: job.gr_description, fleetNumber: equipment?.gr_fleet, equipmentSerial: equipment?.gr_serial,
             equipmentDisplayName: [equipment?.gr_make, equipment?.gr_model].filter(Boolean).join(' '),
             safetyIssueIdentified: false, furtherWorkRequired: false, photoCount: 0, officeActivities: [], isTerminal: false,
         }
     })
-    const truncated = dispatches.length > offset + limit
-    const hasMore = truncated && offset + limit < 500
-    return { items, view: 'open', hasMore, nextOffset: hasMore ? offset + limit : undefined, truncated, scanLimitReached: truncated && !hasMore }
+    const hasMore = dispatches.length > offset + limit
+    return { items, view: 'open', hasMore, nextOffset: hasMore ? offset + limit : undefined, truncated: hasMore, scanLimitReached: false }
 }
 
-module.exports = { listOpenJobs, wasSubmitted, cycleForDispatch, cycleIsOpen }
+module.exports = { listOpenJobs, wasSubmitted, cycleForDispatch, cycleIsOpen, greenTreeJobIsOpen }

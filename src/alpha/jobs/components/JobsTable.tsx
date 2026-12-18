@@ -7,6 +7,7 @@ import JobTypeTabs from './JobTypeTabs'
 import {
     canonicalJobStatus,
     getJobStatusLabel,
+    JOB_STATUSES,
     JOB_STATUS_OPTIONS,
     JOB_STATUS_PRIORITY,
     type JobStatus,
@@ -32,8 +33,9 @@ import JobQuickActions from './JobQuickActions'
 import type { JobEmailDeliveryState, JobEmailDraft } from '../services/jobEmail'
 import { buildJobBookSpreadsheetRow, copyNumberedJobBookSpreadsheetRow } from '../utils/jobBookClipboard'
 import { EXTERNAL_SUPPLIER_ASSIGNMENT_ENABLED } from '../domain/externalSupplierAssignment'
-import { OPERATING_BRANCH_LABELS } from '../types/operatingBranch.types'
-import type { CoordinationView, JobCardProgressSummary } from '../types/serviceCoordination.types'
+import type { JobCardProgressSummary } from '../types/serviceCoordination.types'
+import type { JobAssignment, JobAssignmentInput } from '../types/jobAssignment.types'
+import type { JobEmailDispatch } from '../types/emailDispatch.types'
 
 type Props = {
     unifiedWorklist?: boolean
@@ -46,7 +48,6 @@ type Props = {
     onToggleStatus: (status: JobStatus) => void
     onResetToDefault: () => void
     resetToDefaultDisabled: boolean
-    onStatusChange: (jobId: string, status: JobStatus) => Promise<boolean | void>
     onJobFieldsChange: (
         jobId: string,
         fields: {
@@ -57,6 +58,12 @@ type Props = {
         }
     ) => Promise<void>
     onEmailTechnician: (job: Job, draft: JobEmailDraft) => Promise<void>
+    loadJobAssignments: (jobId: string, signal?: AbortSignal) => Promise<JobAssignment[]>
+    loadJobEmailDispatches: (jobId: string, signal?: AbortSignal) => Promise<JobEmailDispatch[]>
+    onCreateAssignment: (assignment: JobAssignmentInput) => Promise<void>
+    onEmailAssignment: (job: Job, assignment: JobAssignment, draft?: JobEmailDraft) => Promise<void>
+    onDeleteAssignment: (assignmentId: string) => Promise<void>
+    onWithdrawAssignment: (assignmentId: string) => Promise<void>
     emailDeliveryStates: Record<string, JobEmailDeliveryState>
     onEditJob: (job: Job) => void
     onOpenJobCard: (job: Job) => void
@@ -65,9 +72,9 @@ type Props = {
     officeUpdates: JobOfficeUpdate[]
     scheduleOptions: JobScheduleOption[]
     stickyThroughColumnId: JobsStickyThroughColumnId | null
-    coordinationView?: CoordinationView
     watchedJobIds?: ReadonlySet<string>
     onToggleWatch?: (job: Job) => Promise<void>
+    onStopManaging?: (job: Job) => Promise<void>
     progressSummaries?: Readonly<Record<string, JobCardProgressSummary>>
     progressUnavailable?: boolean
 }
@@ -89,9 +96,14 @@ export default function JobsTable({
     onToggleStatus,
     onResetToDefault,
     resetToDefaultDisabled,
-    onStatusChange,
     onJobFieldsChange,
     onEmailTechnician,
+    loadJobAssignments,
+    loadJobEmailDispatches,
+    onCreateAssignment,
+    onEmailAssignment,
+    onDeleteAssignment,
+    onWithdrawAssignment,
     emailDeliveryStates,
     onEditJob,
     onOpenJobCard,
@@ -100,9 +112,9 @@ export default function JobsTable({
     officeUpdates,
     scheduleOptions,
     stickyThroughColumnId,
-    coordinationView = 'branch',
     watchedJobIds = new Set<string>(),
     onToggleWatch,
+    onStopManaging,
     progressSummaries = {},
     progressUnavailable = false,
 }: Props) {
@@ -159,7 +171,6 @@ export default function JobsTable({
         try {
             await onEmailTechnician(job, draft)
             setCopyFeedback({ message: `Job Card email queued for ${draft.recipientEmail}.`, isError: false })
-            setEmailComposerJob(null)
         } finally {
             setEmailingJobId(null)
         }
@@ -464,6 +475,8 @@ export default function JobsTable({
                             const mechanicEmail = job.gr_Mechanic?.gr_email?.trim() ?? ''
                             const canEmailTechnician = !job.gr_registrationvoid && Boolean(job.gr_jobnumber?.trim()) && Boolean(job.gr_Mechanic) && isValidTechnicianEmail(mechanicEmail)
                             const emailDelivery = emailDeliveryStates[job.gr_jobid]
+                            const workflowException = ['closed', 'finalised'].includes(String(job.gr_greentreestatus || '').trim().toLowerCase())
+                                && canonicalJobStatus(job.gr_status) !== JOB_STATUSES.COMPLETE
                             const emailTooltip = job.gr_registrationvoid ? 'Void entries cannot be sent.' : !job.gr_jobnumber?.trim() ? 'Allocate a Job number before emailing job details.' : !job.gr_Mechanic
                                 ? 'Assign a technician before emailing job details.'
                                 : !isValidTechnicianEmail(mechanicEmail)
@@ -484,9 +497,6 @@ export default function JobsTable({
                                         : onAllocateNumber && !job.gr_registrationvoid
                                             ? <button type="button" className="jobs-table-allocate-number" onClick={() => onAllocateNumber(job)}>Allocate</button>
                                             : <span className="jobs-table-job-number" title="Job number pending allocation.">—</span>}
-                                    {coordinationView === 'watchlist' && job.gr_operatingbranch !== null && job.gr_operatingbranch !== undefined && (
-                                        <small className="jobs-branch-badge">{OPERATING_BRANCH_LABELS[job.gr_operatingbranch]}</small>
-                                    )}
                                 </td>
 
                                 <td {...stickyProps('created')} className={stickyProps('created').className ? `${stickyProps('created').className} jobs-table-date` : 'jobs-table-date'}>
@@ -574,21 +584,10 @@ export default function JobsTable({
                                 </td>
 
                                 <td {...stickyProps('status')}>
-                                    <select
-                                        disabled={Boolean(job.gr_registrationvoid)}
-                                        className="jobs-table-select jobs-table-status"
-                                        data-status={canonicalJobStatus(job.gr_status)}
-                                        aria-label="Job status"
-                                        value={canonicalJobStatus(job.gr_status)}
-                                        onChange={async (event) => {
-                                            try { await onStatusChange(job.gr_jobid, Number(event.target.value) as JobStatus) }
-                                            catch (error) { window.alert(error instanceof Error ? error.message : 'The job status could not be updated.') }
-                                        }}
-                                    >
-                                        {JOB_STATUS_OPTIONS.map((status) => (
-                                            <option key={status.value} value={status.value}>{status.label}</option>
-                                        ))}
-                                    </select>
+                                    <div className="jobs-table-status-summary">
+                                        <span className="jobs-table-status-label" data-status={canonicalJobStatus(job.gr_status)}>{getJobStatusLabel(job.gr_status)}</span>
+                                        {workflowException && <small>GreenTree {job.gr_greentreestatus} · workflow incomplete</small>}
+                                    </div>
                                 </td>
 
                                 <td {...stickyProps('order')}>
@@ -629,6 +628,15 @@ export default function JobsTable({
                                             onClick={() => { void onToggleWatch(job).catch((error) => window.alert(error instanceof Error ? error.message : 'The watchlist could not be updated.')) }}
                                         >
                                             {watchedJobIds.has(job.gr_jobid.toLowerCase()) ? 'Watching' : 'Watch'}
+                                        </button>}
+                                        {onStopManaging && Boolean(job.gr_jobnumber?.trim()) && !job.gr_registrationvoid && <button
+                                            type="button"
+                                            className="jobs-stop-managing-action"
+                                            aria-label={`Stop managing Job ${job.gr_jobnumber}`}
+                                            title="Keep this Job in the Job Book but remove it from Service Coordination."
+                                            onClick={() => { void onStopManaging(job).catch((error) => window.alert(error instanceof Error ? error.message : 'The Job could not be removed from Service Coordination.')) }}
+                                        >
+                                            Stop managing
                                         </button>}
                                         {unifiedWorklist && job.gr_registrationvoid && <span className="jobs-table-muted">Void</span>}
                                         {!unifiedWorklist && <input
@@ -693,6 +701,17 @@ export default function JobsTable({
         </TablePanel>
         {emailComposerJob && <JobEmailComposer
             job={emailComposerJob}
+            mechanics={mechanics}
+            loadAssignments={loadJobAssignments}
+            loadDispatches={loadJobEmailDispatches}
+            onCreateAssignment={onCreateAssignment}
+            onSendAssignment={onEmailAssignment}
+            onDeleteAssignment={onDeleteAssignment}
+            onWithdrawAssignment={onWithdrawAssignment}
+            onWithdrawPrimaryTechnician={async () => {
+                await onJobFieldsChange(emailComposerJob.gr_jobid, { 'gr_Mechanic@odata.bind': null })
+                setEmailComposerJob((current) => current?.gr_jobid === emailComposerJob.gr_jobid ? { ...current, gr_Mechanic: undefined } : current)
+            }}
             onCancel={() => setEmailComposerJob(null)}
             onSend={(draft) => sendEmail(emailComposerJob, draft)}
         />}

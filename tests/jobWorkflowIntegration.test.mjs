@@ -30,10 +30,11 @@ test.after(async () => { globalThis.window = originalWindow; globalThis.fetch = 
 
 test('gated Admin dispatch queues only through the guarded Custom API', async () => {
     const requests = []
+    let actionCalls = 0
     globalThis.fetch = async (url, options) => {
         requests.push({ url: String(url), method: options?.method ?? 'GET', body: options?.body && JSON.parse(String(options.body)) })
         if (String(url).includes('/gr_jobs(')) return Response.json(job)
-        if (String(url).endsWith('/gr_QueueInitialJobDispatch')) return Response.json({ DispatchId: id(9), WasReplay: false })
+        if (String(url).endsWith('/gr_QueueInitialJobDispatch')) return Response.json({ DispatchId: id(9), WasReplay: actionCalls++ > 0 })
         if (String(url).includes('/gr_emaildispatchs(')) return Response.json({ gr_emailsent: true })
         throw new Error(`Unexpected request ${url}`)
     }
@@ -45,6 +46,8 @@ test('gated Admin dispatch queues only through the guarded Custom API', async ()
     assert.match(action.body.Body, /Safe note/)
     assert.equal(requests.some((request) => request.method === 'POST' && request.url.endsWith('/gr_emaildispatchs')), false)
     await queued.confirmDelivery()
+    assert.equal(actionCalls, 2)
+    assert.equal(requests.some((request) => request.method === 'PATCH'), false)
 })
 
 test('uncertain guarded dispatch retry reuses the same request and rendered body', async () => {
@@ -90,27 +93,24 @@ test('confirmed delivery moves Staging, including the legacy value, to Allocated
     assert.equal(await markJobAllocatedAfterConfirmedDelivery('token', id(1)), false)
 })
 
-test('a confirmed email status failure is retried without queuing another email', async () => {
+test('a confirmed Admin email status failure replays the guarded request without queuing another email', async () => {
     const stagedJob = { ...job, gr_status: 122830001 }
     let dispatchCalls = 0
-    let statusPatchAttempts = 0
     globalThis.fetch = async (url, options = {}) => {
         const method = options.method || 'GET'
         if (String(url).endsWith('/gr_QueueInitialJobDispatch')) {
             dispatchCalls += 1
-            return Response.json({ DispatchId: id(11), WasReplay: false })
+            if (dispatchCalls === 2) return new Response(null, { status: 500 })
+            return Response.json({ DispatchId: id(11), WasReplay: dispatchCalls > 1 })
         }
         if (String(url).includes('/gr_emaildispatchs(')) return Response.json({ gr_emailsent: true })
         if (String(url).includes('/gr_jobs(') && method === 'GET') return Response.json(stagedJob)
-        if (String(url).includes('/gr_jobs(') && method === 'PATCH') {
-            statusPatchAttempts += 1
-            return statusPatchAttempts === 1 ? new Response(null, { status: 500 }) : new Response(null, { status: 204 })
-        }
         throw new Error(`Unexpected request ${url}`)
     }
+    const attempt = { requestId: id(11) }
     const queued = await queuePrimaryJobDispatch('token', stagedJob, draft, {
         hostname: 'app.example.invalid', assignedRecipientOnly: true, verifyCurrentJob: true,
-        dispatchAttempt: { requestId: id(11) },
+        dispatchAttempt: attempt,
     })
     await assert.rejects(queued.confirmDelivery(), (error) => {
         assert.equal(error.name, 'ConfirmedDeliveryStatusError')
@@ -118,9 +118,12 @@ test('a confirmed email status failure is retried without queuing another email'
         assert.match(error.message, /do not resend/)
         return true
     })
-    assert.equal(await markJobAllocatedAfterConfirmedDelivery('token', id(1)), true)
-    assert.equal(dispatchCalls, 1)
-    assert.equal(statusPatchAttempts, 2)
+    const retried = await queuePrimaryJobDispatch('token', stagedJob, draft, {
+        hostname: 'app.example.invalid', assignedRecipientOnly: true, verifyCurrentJob: true,
+        dispatchAttempt: attempt,
+    })
+    await retried.confirmDelivery()
+    assert.equal(dispatchCalls, 4)
 })
 
 test('production unified worklist is server-filtered, bounded and explicitly paged', async () => {
@@ -135,7 +138,7 @@ test('production unified worklist is server-filtered, bounded and explicitly pag
     assert.equal(first.next, next)
     const initial = new URL(requests[0].url)
     assert.equal(initial.pathname, '/api/data/v9.2/gr_jobs')
-    assert.equal(initial.searchParams.get('$filter'), "((gr_coordinatormanaged eq true or gr_coordinatormanaged eq null) and gr_registrationvoid ne true) and (gr_greentreestatus eq null or (gr_greentreestatus ne 'closed' and gr_greentreestatus ne 'finalised'))")
+    assert.equal(initial.searchParams.get('$filter'), "(gr_registrationvoid ne true) and gr_coordinatormanaged eq true and (gr_greentreestatus eq null or (gr_greentreestatus ne 'closed' and gr_greentreestatus ne 'finalised'))")
     assert.match(initial.searchParams.get('$select'), /gr_coordinatormanaged/)
     assert.equal(requests[0].headers.Prefer, 'odata.maxpagesize=100')
     await fetchUnifiedJobsPage('token', 'operational', first.next)
@@ -143,7 +146,7 @@ test('production unified worklist is server-filtered, bounded and explicitly pag
 })
 
 test('production worklist filters preserve tab meaning and reject untrusted paging', async () => {
-    const activeGreenTree = "(gr_greentreestatus eq null or (gr_greentreestatus ne 'closed' and gr_greentreestatus ne 'finalised'))"
+    const activeGreenTree = "gr_coordinatormanaged eq true and (gr_greentreestatus eq null or (gr_greentreestatus ne 'closed' and gr_greentreestatus ne 'finalised'))"
     assert.equal(unifiedJobsServerFilter('all'), activeGreenTree)
     assert.match(unifiedJobsServerFilter('priority'), /gr_status eq 122830001 or gr_status eq 122830005 or gr_status eq 122830000 or gr_status eq 122830002/)
     assert.match(unifiedJobsServerFilter('priority'), /gr_jobnumber eq null/)
@@ -151,6 +154,7 @@ test('production worklist filters preserve tab meaning and reject untrusted pagi
         assert.match(unifiedJobsServerFilter(scope, new Date('2026-10-07T00:00:00Z')), /gr_greentreestatus eq null/)
         assert.match(unifiedJobsServerFilter(scope, new Date('2026-10-07T00:00:00Z')), /gr_greentreestatus ne 'closed'/)
         assert.match(unifiedJobsServerFilter(scope, new Date('2026-10-07T00:00:00Z')), /gr_greentreestatus ne 'finalised'/)
+        assert.match(unifiedJobsServerFilter(scope, new Date('2026-10-07T00:00:00Z')), /gr_coordinatormanaged eq true/)
     }
     assert.match(unifiedJobsServerFilter('deferred'), /gr_status eq 122830004 and gr_registrationvoid ne true/)
     assert.match(unifiedJobsServerFilter('recent-complete', new Date('2026-10-07T00:00:00Z')), /gr_status eq 122830003 and gr_completeddate ge 2026-07-09 and gr_registrationvoid ne true/)
@@ -158,9 +162,15 @@ test('production worklist filters preserve tab meaning and reject untrusted pagi
     assert.match(unifiedJobsServerFilter('staging'), /gr_jobnumber eq null and gr_registrationvoid ne true/)
     assert.match(unifiedJobsServerFilter('unnumbered'), /gr_jobnumber eq null and gr_registrationvoid ne true/)
     assert.match(unifiedJobsServerFilter(122830004), /gr_jobtype eq 122830004 and gr_registrationvoid ne true/)
+    const exceptions = unifiedJobsServerFilter('workflow-exceptions', new Date('2026-10-07T00:00:00Z'), 122830003)
+    assert.match(exceptions, /gr_status ne 122830003/)
+    assert.match(exceptions, /gr_greentreestatus eq 'closed' or gr_greentreestatus eq 'finalised'/)
+    assert.match(exceptions, /gr_coordinatormanaged eq true/)
+    assert.match(exceptions, /gr_operatingbranch eq 122830003/)
+    assert.doesNotMatch(exceptions, /gr_greentreestatus eq null/)
     assert.equal(
         unifiedJobsServerFilter('operational', new Date('2026-10-07T00:00:00Z'), 122830003),
-        "(((gr_coordinatormanaged eq true or gr_coordinatormanaged eq null) and gr_registrationvoid ne true) and (gr_greentreestatus eq null or (gr_greentreestatus ne 'closed' and gr_greentreestatus ne 'finalised'))) and gr_operatingbranch eq 122830003",
+        "((gr_registrationvoid ne true) and gr_coordinatormanaged eq true and (gr_greentreestatus eq null or (gr_greentreestatus ne 'closed' and gr_greentreestatus ne 'finalised'))) and gr_operatingbranch eq 122830003",
     )
     assert.throws(() => unifiedJobsServerFilter('all', new Date(), 99), /operating branch is invalid/i)
     globalThis.fetch = async () => Response.json({ value: [], '@odata.nextLink': 'https://attacker.invalid/api/data/v9.2/gr_jobs?$skiptoken=x' })
@@ -188,6 +198,14 @@ test('unified Job creation omits the number field entirely', () => {
         status: 122830001, serviceType: 122830000, siteId: id(3), operatingBranch: 122830003,
     })
     assert.equal(branchPayload.gr_operatingbranch, 122830003)
+})
+
+test('Service Coordination creation explicitly stamps managed membership', () => {
+    const payload = buildJobCreatePayload({
+        jobNumber: '', orderNumber: '', description: 'Managed work', jobType: 122830000,
+        status: 122830001, serviceType: 122830000, siteId: id(3), coordinatorManaged: true,
+    })
+    assert.equal(payload.gr_coordinatormanaged, true)
 })
 
 test('unified WOF corrections never submit the Job number field', async () => {

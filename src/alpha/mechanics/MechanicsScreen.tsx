@@ -7,7 +7,7 @@ import { useMechanics, useStaffJobs } from './hooks/useMechanics'
 import type { MechanicInput } from './services/mechanicsApi'
 import './MechanicsScreen.css'
 import { getQualificationStatus } from '../wof/utils/wofRules'
-import { canBeAssignedJobs, staffDepartmentLabel } from './staffDirectory.ts'
+import { canBeAssignedJobs, staffDepartmentLabel, staffDirectoryName } from './staffDirectory.ts'
 
 const createdDate = new Intl.DateTimeFormat('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' })
 
@@ -56,7 +56,7 @@ export default function MechanicsScreen() {
             if (!showInactive && mechanic.statecode !== 0) return false
             if (staffView === 'assignable' && !canBeAssignedJobs(mechanic)) return false
             if (staffView === 'office' && canBeAssignedJobs(mechanic)) return false
-            return !query || [mechanic.gr_name, mechanic.gr_phone, mechanic.gr_email, mechanic.gr_camnumber, mechanic.gr_rego, mechanic.gr_region]
+            return !query || [mechanic.gr_name, mechanic.gr_surname, mechanic.gr_greentreeemployeecode, mechanic.gr_phone, mechanic.gr_email, mechanic.gr_camnumber, mechanic.gr_rego, mechanic.gr_region]
                 .some((value) => value?.toLowerCase().includes(query))
         })
     }, [mechanics, search, showInactive, staffView])
@@ -137,9 +137,9 @@ export default function MechanicsScreen() {
                                         key={mechanic.gr_mechanicid}
                                         onClick={() => setSelectedId(mechanic.gr_mechanicid)}
                                     >
-                                        <span className="mechanic-avatar">{initials(mechanic.gr_name)}</span>
+                                        <span className="mechanic-avatar">{initials(staffDirectoryName(mechanic))}</span>
                                         <span className="mechanic-card-copy">
-                                            <strong>{mechanic.gr_name}</strong>
+                                            <strong>{staffDirectoryName(mechanic)}</strong>
                                             <small>{mechanic.statecode !== 0
                                                 ? 'Inactive'
                                                 : canBeAssignedJobs(mechanic)
@@ -164,15 +164,16 @@ export default function MechanicsScreen() {
                             <>
                                 <header className="mechanic-detail-header">
                                     <div className="mechanic-detail-person">
-                                        <span className="mechanic-avatar large">{initials(selectedMechanic.gr_name)}</span>
+                                        <span className="mechanic-avatar large">{initials(staffDirectoryName(selectedMechanic))}</span>
                                         <div>
                                             <div className="mechanic-name-line">
-                                                <h2>{selectedMechanic.gr_name}</h2>
+                                                <h2>{staffDirectoryName(selectedMechanic)}</h2>
                                                 <span className={selectedMechanic.statecode === 0 ? 'mechanic-state active' : 'mechanic-state'}>
                                                     {selectedMechanic.statecode === 0 ? 'Active' : 'Inactive'}
                                                 </span>
                                             </div>
                                             <p>{staffDepartmentLabel(selectedMechanic.gr_department)} · {selectedMechanic.gr_phone || 'No phone'} · {selectedMechanic.gr_email || 'No email'}</p>
+                                            {selectedMechanic.gr_greentreeemployeecode && <p>GreenTree employee code: {selectedMechanic.gr_greentreeemployeecode}</p>}
                                         </div>
                                     </div>
                                     <div className="mechanic-detail-actions">

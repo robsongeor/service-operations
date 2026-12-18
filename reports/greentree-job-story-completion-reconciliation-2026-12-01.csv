@@ -1,0 +1,101 @@
+Job Number,Job ID,Equipment Fleet,Current Status,Completed Date,Completion Date Source,Current Hours,SMR Reading,Classification,GreenTree Field,SMR Text,Will Complete Job,Eligibility,Reason
+132308,0747236c-169d-f111-b8dc-6045bde57026,CompositeDevelopment,122830003,2024-11-18,GreenTree complete date,,,decimal-smr,JCJobCard,SMR 809.4 Hours,No,blocked,GreenTree story classification: decimal-smr.
+145335,daa8d1e1-7985-f111-ab0f-0022489917ff,Cam65,122830004,2026-09-25,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+145460,1e3e998e-fa89-f111-ab10-0022489917ff,Cam67,122830004,2026-07-29,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+145824,052501f3-f794-f111-8075-6045bde57026,ITUS,122830004,2026-08-26,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+145938,e3a8c57a-b996-f111-8075-6045bde57026,FN0861,122830004,2026-11-12,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+146056,1287cf3d-509b-f111-b8db-6045bde57026,FN1577,122830004,2026-09-07,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+146083,ee3325ae-769b-f111-b8db-6045bde57026,Cam88,122830004,2026-09-01,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+146208,231ed6f5-749f-f111-b8dc-6045bde57026,Monarch2,122830004,2026-09-10,GreenTree complete date,,,decimal-smr,JCJobCard,SMR 10099.6 Hours,Yes,blocked,GreenTree story classification: decimal-smr.
+146232,c4f0dcd3-7e9f-f111-b8dc-6045bde57026,FN2019,122830004,2026-09-14,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+146284,8a45b332-b996-f111-8075-6045bde57026,Cam53,122830004,2026-10-23,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+146347,ea705dd5-74a5-f111-b8de-6045bde57026,FN2348,122830001,2026-11-09,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+146364,20af20e9-90a5-f111-b8de-6045bde57026,FN1933,122830004,2026-10-21,GreenTree complete date,,,conflicting-smr,JCJobCard,SMR 1320 Hours,Yes,blocked,GreenTree story classification: conflicting-smr.
+146425,5837c606-66a6-f111-b8de-6045bde57026,DIC NZ 2,122830004,2026-09-17,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+146533,8f059fd5-07ab-f111-aaac-6045bde57026,Sky Metal Recyclers2,122830004,2026-09-25,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+146563,c76accfd-44ab-f111-aaac-6045bde57026,ABCPrint,122830004,2026-09-17,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+146629,d2171e6a-c5ac-f111-aaac-6045bde57026,Cam58,122830004,2026-10-07,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+146638,ec9e92da-60ad-f111-aaac-6045bde57026,Superfreight12,122830004,2026-10-29,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+146677,938d0e0e-cdaf-f111-aaac-6045bde57026,FN2441,122830004,2026-10-02,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+146700,80c9720c-f4af-f111-aaac-6045bde57026,FN0591,122830004,2026-11-03,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+146703,992f99d2-f3af-f111-aaac-6045bde57026,FN1748,122830004,2026-11-09,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+146891,88bf859b-e0b6-f111-aaac-6045bde57026,FN1600,122830001,2026-11-03,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+147072,44bd123b-d6bd-f111-aaad-6045bde57026,UE1926,122830004,2026-10-14,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+147080,fdc1feca-e9bd-f111-aaad-6045bde57026,ChantProductions,122830003,2026-10-09,GreenTree complete date,,,no-smr,,,No,blocked,GreenTree story classification: no-smr.
+147082,10018885-afbe-f111-aaaf-0022489918aa,VisyboardVFL00977,122830001,2026-10-29,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+147216,013a18a3-95c2-f111-aaad-6045bde73762,FN1873,122830000,2026-11-13,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+147240,709c8081-cfc3-f111-aaad-6045bde73762,ServiceFoods44,122830004,2026-10-13,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+147309,026ecfc1-b2c6-f111-aaad-6045bde73762,AirLiq1,122830004,2026-10-28,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+147403,d50e2d5f-a6c2-f111-aaad-6045bde73762,FN1305,122830001,2026-11-16,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+147492,b42e29fe-3a7d-49e5-90c4-5a2e927bd4a5,FN2554,122830001,2026-11-24,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+147497,3ecb3b76-1993-4a02-913c-b6202f325aa6,Cam79,122830001,2026-11-06,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+147555,54604bcd-834e-475b-af9f-f6dc2d901c77,FN2456,122830001,2026-10-28,GreenTree complete date,,,decimal-smr,JCJobCard,SMR 813.6 Hours,Yes,blocked,GreenTree story classification: decimal-smr.
+147584,30699a8b-90ce-f111-a059-6045bde73762,FN1108,122830000,2026-10-29,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+147585,873bc97b-90ce-f111-a059-6045bde73762,FN1591,122830000,2026-10-29,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+147667,2c3bbcc8-d5f6-4b66-98d8-f2fc7775f415,SDAluminium#5,122830000,2026-11-13,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+147670,b42c6fce-04e1-4297-b2a5-924f0f948a95,FN2450,122830001,2026-11-10,GreenTree complete date,,,decimal-smr,JCJobCard,SMR 53.7 Hours,Yes,blocked,GreenTree story classification: decimal-smr.
+147701,59ab4e32-8ddf-4458-97f2-3d3fc1edeeb3,Cam69,122830001,2026-11-13,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+147742,05953db0-b9d7-f111-a05b-6045bde73762,FN1231,122830000,2026-11-04,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+147746,acc58198-bd08-44f6-9abf-30824fb82929,FN1827,122830000,2026-11-09,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+147747,4c923718-fb28-484e-8807-e9da72fc3290,FN1828,122830000,2026-11-09,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+147755,b7b1586b-654e-45d9-87da-3019c92d1bcf,CardinalManitou,122830000,2026-12-01,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+147774,62f384b4-02d8-f111-a05b-6045bde73762,FN2464,122830000,2026-11-24,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+147776,ef288ed4-02d8-f111-a05b-6045bde73762,FN1579,122830000,2026-11-04,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+147868,1d3a2558-6bb1-4e77-9587-8a4db91b32c7,VFL01299 - VisyGlobalLogi#06,122830001,2026-11-17,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+147917,71a5a0ed-a58e-4554-8678-2de7725f8f4f,Ettason 3,122830003,2026-11-19,Dataverse completed date,,,no-smr,,,No,blocked,GreenTree story classification: no-smr.
+147944,6fc7841d-269b-4df8-82f0-873fe09c0d05,FN1977,122830001,2026-11-18,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+147947,1e3e88ff-00de-f111-84e8-6045bde73762,FN1977,122830000,2026-11-20,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+147960,59fa53b9-b7d7-f111-a05b-6045bde73762,Jadcup3,122830000,2026-11-12,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148081,1ef1e639-b255-4020-8f3d-9de49d722469,FN2316,122830000,2026-11-17,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148101,891e2b1d-3ea3-4229-abe3-6aab6c140401,Envirowaste#7,122830001,2026-11-18,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148110,bb306a5b-1d76-4e97-b569-321cf2002822,ChatfieldMarine,122830000,2026-11-30,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148146,74cecb87-5f27-45a5-a8e9-751996654a13,FN2298,122830001,2026-11-26,GreenTree complete date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148157,d259032a-c934-49ea-b61b-8ab8693e9db2,FN2138,122830000,2026-11-19,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148158,2644709e-502a-42a4-bc4c-b0b251ce98e3,FN2155,122830000,2026-11-19,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148205,29c3bed8-abd6-45b0-bf8a-b3106a460224,FN2504,122830001,2026-12-01,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148214,5f43679e-2073-46f8-adf8-972c541f1e29,BabyFactory,122830000,2026-11-23,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148225,32688259-a900-4fcc-844f-9af123c5f5d3,FN2309,122830000,2026-11-23,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148226,d07ae139-c27f-4e02-bbfb-cb8a53ec4f61,FN2291,122830000,2026-11-23,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148231,24089ee2-b9e6-f111-84e7-7ced8d342e87,FN2501,122830000,2026-11-23,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148232,6f9588f9-b9e6-f111-84e7-7ced8d342e87,FN2502,122830000,2026-11-23,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148233,5deb1c49-bae6-f111-84e7-7ced8d342e87,FN2503,122830000,2026-11-23,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148234,85dba97f-bae6-f111-84e7-7ced8d342e87,FN2610,122830000,2026-11-30,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148235,5223bf93-bae6-f111-84e7-7ced8d342e87,FN2739,122830000,2026-11-30,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148255,d4100bbb-77e7-f111-84e7-7ced8d342e87,FN2675,122830000,2026-11-24,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148271,e0f56265-1f4d-4c5c-ab41-50f53abb5b6d,FN1692,122830000,2026-11-24,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148277,4f5624b2-35df-4bda-aeeb-94ae5c890ad5,FN2374,122830000,2026-11-24,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148279,d087360f-f8a9-4121-a2a0-e3e2af2bc040,FN2338,122830001,2026-11-26,GreenTree complete date,,,decimal-smr,JCJobCard,SMR 4418.4 Hours,Yes,blocked,GreenTree story classification: decimal-smr.
+148283,55681c47-ea71-4c0b-92c7-dd971d67a556,FN2298,122830001,2026-11-24,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148313,9d66af4d-1a72-4865-8271-aa6f3f5f6a01,FN2241,122830000,2026-11-26,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148323,27d9a488-dca4-4526-bc81-7f882dfe9e22,FN2738,122830000,2026-11-26,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148344,cbde7341-8ce9-4a8c-855b-58702c3edf20,FN2211,122830000,2026-11-26,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148345,61fc6f0b-38e9-f111-84e7-7ced8d342e87,FN1912,122830001,2026-11-26,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148356,c3c216c6-d4e9-f111-84e7-7ced8d342e87,FN1612,122830000,2026-11-27,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148357,6f6e5fb8-e3e9-f111-84e7-7ced8d342e87,Rubber Track,122830000,2026-11-30,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148360,be7ba096-ff6b-48e4-9c0a-c90c3a28c223,FN2577,122830001,2026-11-27,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148369,2a9bc893-308d-4d1e-8bb8-f043fd9fefcb,FN2359,122830000,2026-11-30,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148386,7ed83833-c21a-4e22-a0ff-7c2bb296ab2e,FN1758,122830000,2026-11-30,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148388,af2af5c2-75ec-f111-84e7-7ced8d342e87,FN1728,122830000,2026-12-01,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148392,d72a0840-74ec-f111-84e7-7ced8d342e87,FN2018,122830000,2026-12-01,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148393,64dd29a5-dde9-f111-84e7-7ced8d342e87,FN2542,122830000,2026-12-01,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148398,76dbecc2-73ec-f111-84e7-7ced8d342e87,FN2410,122830000,2026-12-01,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148399,025ecfb0-73ec-f111-84e7-7ced8d342e87,FN1493,122830000,2026-12-01,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+DQ45-D,232201a2-c7b0-f111-aaac-6045bde57026,CardinalHubtex,122830004,,,,,not-found,,,Yes,blocked,GreenTree exact lookup: not-found.
+MT1840,6871ed0d-cbb0-f111-aaac-6045bde57026,CardinalManitou,122830004,,,,,not-found,,,Yes,blocked,GreenTree exact lookup: not-found.
+148413,1d116d34-fdec-f111-84e7-7ced8d342e87,FN2487,122830000,2026-12-01,GreenTree modified date,,,no-smr,,,Yes,blocked,GreenTree story classification: no-smr.
+148419,d9794c02-73ec-f111-84e7-7ced8d342e87,FN1934,122830000,,,,,not-found,,,Yes,blocked,GreenTree exact lookup: not-found.
+148420,4f25b5f4-72ec-f111-84e7-7ced8d342e87,FN1725,122830000,,,,,not-found,,,Yes,blocked,GreenTree exact lookup: not-found.
+148421,20c683eb-72ec-f111-84e7-7ced8d342e87,FN1724,122830000,,,,,not-found,,,Yes,blocked,GreenTree exact lookup: not-found.
+148422,064181cf-72ec-f111-84e7-7ced8d342e87,FN1654,122830000,,,,,not-found,,,Yes,blocked,GreenTree exact lookup: not-found.
+,b0a08413-45ec-f111-84e7-7ced8d342e87,FN2520,122830001,,,,,missing-job-number,,,Yes,blocked,Job has no Job Number.
+,2e9c0931-44ec-f111-84e7-7ced8d342e87,FN2536,122830001,,,,,missing-job-number,,,Yes,blocked,Job has no Job Number.
+,8dcdc729-44ec-f111-84e7-7ced8d342e87,FN2535,122830001,,,,,missing-job-number,,,Yes,blocked,Job has no Job Number.
+,04ec8b0a-44ec-f111-84e7-7ced8d342e87,FN1664,122830001,,,,,missing-job-number,,,Yes,blocked,Job has no Job Number.
+,ebb0e7fa-43ec-f111-84e7-7ced8d342e87,FN1326,122830001,,,,,missing-job-number,,,Yes,blocked,Job has no Job Number.
+,5ec0f3f5-3dec-f111-84e7-7ced8d342e87,FN2662,122830001,,,,,missing-job-number,,,Yes,blocked,Job has no Job Number.
+,633124e7-3dec-f111-84e7-7ced8d342e87,FN1091,122830001,,,,,missing-job-number,,,Yes,blocked,Job has no Job Number.
+,8f222b23-dde9-f111-84e7-7ced8d342e87,FN2560,122830001,,,,,missing-job-number,,,Yes,blocked,Job has no Job Number.
+,e846cd09-dde9-f111-84e7-7ced8d342e87,FN2562,122830001,,,,,missing-job-number,,,Yes,blocked,Job has no Job Number.
+,c523fb8d-dbe9-f111-84e7-7ced8d342e87,FN2606,122830001,,,,,missing-job-number,,,Yes,blocked,Job has no Job Number.
+,3240b41f-d6e9-f111-84e7-7ced8d342e87,FN0857,122830001,,,,,missing-job-number,,,Yes,blocked,Job has no Job Number.
+,da348dcb-25cb-f111-a05a-6045bde73762,SDAluminium#1,122830001,,,,,missing-job-number,,,Yes,blocked,Job has no Job Number.

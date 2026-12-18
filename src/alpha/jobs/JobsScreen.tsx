@@ -26,12 +26,15 @@ import { useOperationalScreenReady } from '../shared/data/OperationalScreenPerfo
 import { useJobCardProgress, useServiceCoordination } from './hooks/useServiceCoordination'
 import { JOB_CARD_PROGRESS_SUMMARY_ENABLED, SERVICE_COORDINATION_BRANCH_ENABLED, SERVICE_COORDINATION_WATCHLIST_ENABLED } from './domain/serviceCoordinationConfig'
 import ServiceCoordinationViews from './components/ServiceCoordinationViews'
+import { applicationAccessFromEnvironment } from '../../auth/applicationAccess'
+import { runJobWorkflow } from './services/jobWorkflowApi'
 
 export default function JobsScreen() {
     const navigate = useNavigate()
     const quoteEditor = useQuoteEditorOverlay()
     const [searchParams, setSearchParams] = useSearchParams()
     const activeAccount = useActiveMsalAccount()
+    const { canManageJobs } = applicationAccessFromEnvironment(activeAccount)
     const signedInUser = getSignedInUserInfo(activeAccount)
     const storageKey = signedInUser ? getJobsViewStateKey(signedInUser.storageId) : null
     const defaultViewStorageKey = signedInUser ? getJobsDefaultViewKey(signedInUser.storageId) : null
@@ -58,14 +61,15 @@ export default function JobsScreen() {
             ? 'branch'
             : viewState.coordinationView
     const branchWorklistActive = activeCoordinationView !== 'watchlist'
-    const completedArchiveRequested = branchWorklistActive && viewState.visibleStatuses.length === 1
+    const completedArchiveRequested = branchWorklistActive && activeCoordinationView !== 'exceptions' && viewState.visibleStatuses.length === 1
         && viewState.visibleStatuses[0] === JOB_STATUSES.COMPLETE
     const branchScopeReady = !SERVICE_COORDINATION_BRANCH_ENABLED || Boolean(coordination.context?.branch)
     const unifiedWorklist = useUnifiedJobWorklist(completedArchiveRequested, {
         enabled: branchScopeReady,
-        operatingBranch: SERVICE_COORDINATION_BRANCH_ENABLED && activeCoordinationView === 'branch'
+        operatingBranch: SERVICE_COORDINATION_BRANCH_ENABLED && (activeCoordinationView === 'branch' || activeCoordinationView === 'exceptions')
             ? coordination.context?.branch.value
             : undefined,
+        workflowExceptions: activeCoordinationView === 'exceptions',
     })
     const watchedJobs = useMemo(() => coordination.watches.map((item) => item.job), [coordination.watches])
     const coordinatedJobs = useMemo(() => {
@@ -80,10 +84,10 @@ export default function JobsScreen() {
         scheduleOptions,
         servicePlans,
         officeUpdates,
-        createJob, updateJob, deleteJob, updateJobStatus, updateJobFields,
+        createJob, updateJob, deleteJob, updateJobFields,
         updateJobCardStatus,
         sendPrimaryJobEmail, queuePrimaryJobEmail, emailDeliveryStates, sendAssignmentJobEmail, retryConfirmedDeliveryStatus,
-        createJobAssignment, deleteJobAssignment,
+        createJobAssignment, deleteJobAssignment, withdrawJobAssignment,
         createContactForSite, createEquipment, createSite, createCustomer,
         updateEquipment, setupEquipmentMaintenance, saveEquipmentMaintenanceHistory, deleteEquipment,
         isEquipmentSaving, equipmentSaveError, clearEquipmentSaveError,
@@ -92,7 +96,7 @@ export default function JobsScreen() {
         updateJobOfficeAttention,
         completionRequest, isCompletingJob, completionError, completeStandardJob, completeServiceJob, completeWofJob, cancelJobCompletion,
         jobsCacheStatus, jobsRealtimeStatus,
-        referenceDataStatus, referenceDataError, prepareJobReferenceData, loadJobQuotes, loadJobAssignments,
+        referenceDataStatus, referenceDataError, prepareJobReferenceData, loadJobQuotes, loadJobAssignments, loadJobEmailDispatches,
         searchEquipmentForEditor, searchCustomersForEditor,
         loadCustomerSitesForEditor, loadSiteContactsForEditor, loadEquipmentForEditor,
         loadEquipmentServicePlansForEditor,
@@ -156,6 +160,20 @@ export default function JobsScreen() {
         if (!equipment) return
         clearEquipmentSaveError()
         setEditingEquipment(equipment)
+    }
+
+    const stopManagingJob = async (job: Job) => {
+        const jobNumber = job.gr_jobnumber?.trim()
+        if (!canManageJobs) throw new Error('Your current access does not permit this workflow action.')
+        if (!jobNumber) throw new Error('Unnumbered drafts stay in Service Coordination. Delete the draft instead if it is no longer required.')
+        if (!window.confirm(`Stop managing Job ${jobNumber}? It will remain in the Auckland Job Book, but will leave Service Coordination and personal watchlists.`)) return
+        await runJobWorkflow(await unifiedWorklist.getAccessToken(), {
+            kind: 'unmanage',
+            jobId: job.gr_jobid,
+            jobEtag: job['@odata.etag'] ?? '',
+        })
+        if (editingJob?.gr_jobid.toLowerCase() === job.gr_jobid.toLowerCase()) setEditingJob(null)
+        await Promise.all([unifiedWorklist.reload(true), coordination.reload()])
     }
 
     useEffect(() => {
@@ -294,13 +312,17 @@ export default function JobsScreen() {
                 <span role="alert">{progress.error}</span>
             </section>}
 
-            {(SERVICE_COORDINATION_BRANCH_ENABLED || SERVICE_COORDINATION_WATCHLIST_ENABLED) && <ServiceCoordinationViews
+            {UNIFIED_JOB_RUNTIME && <ServiceCoordinationViews
                 view={activeCoordinationView}
                 branchLabel={coordination.context?.branch.label}
                 allBranchesEnabled={SERVICE_COORDINATION_BRANCH_ENABLED}
                 watchlistEnabled={SERVICE_COORDINATION_WATCHLIST_ENABLED}
                 onChange={(coordinationView) => setViewState((current) => ({ ...current, coordinationView }))}
             />}
+            {activeCoordinationView === 'exceptions' && <aside className="jobs-workflow-exception-notice" role="note">
+                <strong>GreenTree closed, workflow incomplete</strong>
+                <span>These Jobs stay out of the normal worklist but still need their operational status or classification reconciled.</span>
+            </aside>}
 
             {referenceDataStatus === 'error' && (
                 <div className="jobs-reference-data-state jobs-reference-data-error" role="alert">
@@ -336,9 +358,11 @@ export default function JobsScreen() {
             ) : displayedJobs.length === 0 ? (
                 <section className="jobs-data-state">
                     <div>
-                        <h2>{activeCoordinationView === 'watchlist' ? 'No watched jobs' : 'No jobs found'}</h2>
+                        <h2>{activeCoordinationView === 'watchlist' ? 'No watched jobs' : activeCoordinationView === 'exceptions' ? 'No workflow exceptions' : 'No jobs found'}</h2>
                         <p>{activeCoordinationView === 'watchlist'
                             ? 'Jobs you watch will remain here until you remove them.'
+                            : activeCoordinationView === 'exceptions'
+                                ? 'No managed Jobs in this branch are GreenTree-closed while still operationally incomplete.'
                             : activeCoordinationView === 'all'
                                 ? 'There are no Jobs in the current All branches view.'
                                 : 'There are no Jobs in your home branch.'}</p>
@@ -349,9 +373,9 @@ export default function JobsScreen() {
                     unifiedWorklist={UNIFIED_JOB_RUNTIME}
                     onAllocateNumber={UNIFIED_JOB_RUNTIME ? setAllocationJob : undefined}
                     jobs={filteredJobs}
-                    coordinationView={activeCoordinationView}
                     watchedJobIds={coordination.watchedJobIds}
                     onToggleWatch={SERVICE_COORDINATION_WATCHLIST_ENABLED ? coordination.toggleWatch : undefined}
+                    onStopManaging={canManageJobs ? stopManagingJob : undefined}
                     progressSummaries={progress.summaries}
                     progressUnavailable={JOB_CARD_PROGRESS_SUMMARY_ENABLED && Boolean(progress.error)}
                     signedInUserName={signedInUser?.displayName ?? ''}
@@ -361,14 +385,14 @@ export default function JobsScreen() {
                     onToggleStatus={toggleStatus}
                     onResetToDefault={resetToDefault}
                     resetToDefaultDisabled={currentMatchesDefault}
-                    onStatusChange={async (jobId, status) => {
-                        if (status === JOB_STATUSES.COMPLETE) {
-                            await prepareJobReferenceData()
-                        }
-                        return updateJobStatus(jobId, status)
-                    }}
                     onJobFieldsChange={updateJobFields}
                     onEmailTechnician={queuePrimaryJobEmail}
+                    loadJobAssignments={loadJobAssignments}
+                    loadJobEmailDispatches={loadJobEmailDispatches}
+                    onCreateAssignment={createJobAssignment}
+                    onEmailAssignment={sendAssignmentJobEmail}
+                    onDeleteAssignment={deleteJobAssignment}
+                    onWithdrawAssignment={withdrawJobAssignment}
                     emailDeliveryStates={emailDeliveryStates}
                     onEditJob={(job) => openJob(job)}
                     onOpenJobCard={(job) => openJob(job, 'jobcard')}
@@ -479,6 +503,7 @@ export default function JobsScreen() {
                     existingJobs={jobs}
                     onCreateJob={(input) => createJob({
                         ...input,
+                        coordinatorManaged: true,
                         ...(SERVICE_COORDINATION_BRANCH_ENABLED && coordination.context?.branch
                             ? { operatingBranch: coordination.context.branch.value }
                             : {}),

@@ -9,6 +9,10 @@ import {
 } from '../src/alpha/customers/customerJobs.ts'
 import type { Job } from '../src/alpha/jobs/types/job.types.ts'
 import { JOB_STATUSES } from '../src/alpha/jobs/types/jobStatus.types.ts'
+import { buildCustomerCoordinatedJobInput } from '../src/alpha/customers/customerJobCreation.ts'
+import { JOB_TYPES } from '../src/alpha/jobs/types/jobType.types.ts'
+import { SERVICE_TYPES } from '../src/alpha/equipment/servicePlans/equipmentServicePlan.types.ts'
+import { OPERATING_BRANCHES } from '../src/alpha/jobs/types/operatingBranch.types.ts'
 
 const jobs: Job[] = [
     {
@@ -79,4 +83,27 @@ test('Fleet Cost Centre CSV rejects missing columns, incomplete rows, and confli
     assert.throws(() => parseFleetCostCentresCsv('Machine,Area\r\nFN2433,Vault\r\n'), /Fleet and Cost Centre/)
     assert.throws(() => parseFleetCostCentresCsv('Fleet,Cost Centre\r\nFN2433,\r\n'), /row 2/)
     assert.throws(() => parseFleetCostCentresCsv('Fleet,Cost Centre\r\nFN2433,Vault\r\nFN2433,Export\r\n'), /conflicting/)
+})
+
+test('Customer Dashboard Jobs enter the V3 managed worklist for the signed-in regional branch', () => {
+    const input = {
+        jobNumber: '',
+        orderNumber: '',
+        description: 'A Service – FN1848',
+        jobType: JOB_TYPES.SERVICE,
+        status: JOB_STATUSES.UNALLOCATED,
+        serviceType: SERVICE_TYPES.A,
+        equipmentId: 'equipment-1',
+        siteId: 'site-1',
+    }
+
+    assert.deepEqual(buildCustomerCoordinatedJobInput(input, OPERATING_BRANCHES.AUCKLAND, true), {
+        ...input,
+        coordinatorManaged: true,
+        operatingBranch: OPERATING_BRANCHES.AUCKLAND,
+    })
+    assert.throws(
+        () => buildCustomerCoordinatedJobInput(input, undefined, true),
+        /Service Coordination region could not be resolved/,
+    )
 })

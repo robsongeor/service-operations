@@ -7,7 +7,7 @@ import type {
 import { useOperationalDataClient } from './OperationalDataClientContext'
 import './OperationalDataDiagnostics.css'
 
-const SCREENS: OperationalScreenName[] = ['Jobs', 'Customer Dashboard', 'Equipment', 'Scheduling', 'WOF']
+const SCREENS: OperationalScreenName[] = ['Jobs', 'Customer Dashboard', 'Equipment', 'Scheduling', 'WOF', 'REGO']
 
 function queryScreen(family: string): OperationalScreenName | 'Shared / other' {
     if (family.startsWith('customer-dashboard:')) return 'Customer Dashboard'

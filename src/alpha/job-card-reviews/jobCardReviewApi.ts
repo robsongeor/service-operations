@@ -1,4 +1,4 @@
-import type { JobCardHistory, JobCardOfficeAction, JobCardRequestSummary, JobCardReview, JobCardReviewQueue, JobCardReviewApiView, JobCardMeterApprovalInput } from './jobCardReview.types'
+import type { JobCardHistory, JobCardOfficeAction, JobCardOperationalReconciliation, JobCardRequestSummary, JobCardReview, JobCardReviewQueue, JobCardReviewApiView, JobCardQueueItem } from './jobCardReview.types'
 
 export class JobCardReviewApiError extends Error {
     readonly status: number
@@ -40,6 +40,35 @@ export async function fetchJobCardReviews(accessToken: string, view: JobCardRevi
     return readJson<JobCardReviewQueue>(response)
 }
 
+const queueItemKey = (item: JobCardQueueItem) => 'dispatchId' in item ? item.dispatchId : item.reviewId
+
+export async function fetchAllOpenJobCardReviews(accessToken: string, onPage?: (queue: JobCardReviewQueue) => void) {
+    let items: JobCardQueueItem[] = []
+    let offset = 0
+    let cursor: string | undefined
+    const continuations = new Set<string>()
+
+    while (true) {
+        const page = await fetchJobCardReviews(accessToken, 'open', offset, 100, cursor)
+        const known = new Set(items.map(queueItemKey))
+        items = [...items, ...page.items.filter((item) => {
+            const key = queueItemKey(item)
+            if (known.has(key)) return false
+            known.add(key)
+            return true
+        })]
+        const aggregate = { ...page, items }
+        onPage?.(aggregate)
+
+        if (!page.hasMore || (page.nextOffset == null && !page.nextCursor)) return aggregate
+        const continuation = `${page.nextOffset ?? ''}:${page.nextCursor ?? ''}`
+        if (continuations.has(continuation)) throw new Error('Open jobs paging did not advance. Refresh and try again.')
+        continuations.add(continuation)
+        offset = page.nextOffset ?? offset
+        cursor = page.nextCursor
+    }
+}
+
 export async function fetchJobCardHistory(accessToken: string, jobId: string) {
     const response = await fetch(`/api/jobcardreviews?jobId=${encodeURIComponent(jobId)}`, { cache: 'no-store', headers: headers(accessToken) })
     return readJson<JobCardHistory>(response)
@@ -64,7 +93,7 @@ export async function fetchJobCardReview(accessToken: string, reviewId: string) 
     return readJson<JobCardReview>(response)
 }
 
-export async function updateJobCardOfficeReview(accessToken: string, reviewId: string, payload: { action: JobCardOfficeAction | 'retryMeterSync'; etag: string; note?: string; greentreeReference?: string; meterApproval?: JobCardMeterApprovalInput }) {
+export async function updateJobCardOfficeReview(accessToken: string, reviewId: string, payload: { action: JobCardOfficeAction | 'retryMeterSync'; etag: string; note?: string; greentreeReference?: string }) {
     const response = await fetch(`/api/jobcardreviews/${encodeURIComponent(reviewId)}`, {
         method: 'POST', headers: { ...headers(accessToken), 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
     })
@@ -86,4 +115,13 @@ export async function retryJobCardNotification(accessToken: string, reviewId: st
         method: 'POST', headers: { ...headers(accessToken), 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'retryNotification' }),
     })
     return readJson<JobCardReview>(response)
+}
+
+export async function reconcileJobCardOperationalStatuses(accessToken: string) {
+    const response = await fetch('/api/jobcardreviews', {
+        method: 'POST',
+        headers: { ...headers(accessToken), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reconcileOperationalStatuses' }),
+    })
+    return readJson<JobCardOperationalReconciliation>(response)
 }

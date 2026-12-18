@@ -13,10 +13,10 @@ const menuItems = [
     { label: 'Customers', shortLabel: 'C', path: '/customers' },
     { label: 'Staff', shortLabel: 'S', path: '/staff' },
     { label: 'Equipment', shortLabel: 'E', path: '/equipment' },
-    { label: 'Maintenance Booking', shortLabel: 'MB', path: '/maintenance-booking' },
-    { label: 'Greentree Review', shortLabel: 'GT', path: '/equipment/greentree-test' },
+    { label: 'Servicing', shortLabel: 'SV', path: '/servicing' },
     { label: 'Equipment Map', shortLabel: 'M', path: '/equipment-map' },
     { label: 'WOF', shortLabel: 'W', path: '/wof' },
+    { label: 'REGO', shortLabel: 'R', path: '/rego' },
     { label: 'Service coordination', shortLabel: 'SC', path: '/jobs' },
     { label: 'Job Import', shortLabel: 'JI', path: '/job-import' },
     { label: 'Equipment Photos', shortLabel: 'P', path: '/equipment-photos' },
@@ -28,6 +28,7 @@ const menuItems = [
     { label: 'Quotes', shortLabel: 'Q', path: '/quotes' },
     { label: 'Chargeable Invoices', shortLabel: 'I', path: '/chargeable-invoices' },
     { label: 'Pricing', shortLabel: '$', path: '/pricing' },
+    { label: 'Servicing pricing', shortLabel: 'SP', path: '/service-pricing' },
 ]
 
 export default function Sidebar({ access }: { access: ApplicationAccess }) {
@@ -35,7 +36,7 @@ export default function Sidebar({ access }: { access: ApplicationAccess }) {
     const activeAccount = useActiveMsalAccount()
     const isAdmin = isServiceOperationsAdministrator(getSignedInUserInfo(activeAccount))
     const allowedMenuItems = access.mode === 'full'
-        ? menuItems
+        ? menuItems.filter((item) => item.path !== '/service-pricing' || access.canManageServicePricing)
         : access.mode === 'service-coordinator'
             ? menuItems.filter((item) => SERVICE_COORDINATOR_NAVIGATION_PATHS.includes(item.path as typeof SERVICE_COORDINATOR_NAVIGATION_PATHS[number]))
             : access.mode === 'job-card-admin'
@@ -45,6 +46,7 @@ export default function Sidebar({ access }: { access: ApplicationAccess }) {
                 : menuItems.filter((item) => item.path === '/job-book')
     const visibleMenuItems = isAdmin && access.mode === 'full'
         ? [
+            { label: 'Analytics', shortLabel: 'AN', path: '/analytics' },
             ...allowedMenuItems,
             { label: 'Checklist Admin', shortLabel: 'A', path: '/site-checks/checklists' },
         ]
@@ -85,8 +87,6 @@ export default function Sidebar({ access }: { access: ApplicationAccess }) {
                     </NavLink>
                 ))}
             </nav>
-
-            <div className="sidebar-spacer" />
 
             <SidebarFooter />
         </aside>

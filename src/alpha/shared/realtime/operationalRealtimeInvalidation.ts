@@ -16,6 +16,7 @@ export function realtimeQueryDependsOn(
             || (key[0] === 'equipment' && key[2] === 'jobs')
             || key[0] === 'customer-dashboard'
             || key[0] === 'job-map'
+            || key[0] === 'servicing'
             || (key[0] === 'staff' && (key[1] === 'open-job-allocations-v1' || key[2] === 'jobs-v1'))
             || key[0] === 'wof'
             || key[0] === 'quotes'
@@ -26,6 +27,7 @@ export function realtimeQueryDependsOn(
             key[0] === 'equipment'
             || key[0] === 'customer-dashboard'
             || key[0] === 'job-map'
+            || key[0] === 'servicing'
             || key[0] === 'quotes'
             || key[0] === 'quote'
             || (key[0] === 'wof' && key[1] === 'inspections-v1')

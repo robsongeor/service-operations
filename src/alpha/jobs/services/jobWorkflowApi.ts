@@ -5,6 +5,11 @@ export type ManageJobBookJobCommand = Readonly<{
     jobId: string
     jobEtag: string
 }>
+export type UnmanageJobBookJobCommand = Readonly<{
+    kind: 'unmanage'
+    jobId: string
+    jobEtag: string
+}>
 export type VoidRegisteredJobBookEntryCommand = Readonly<{
     kind: 'void'
     book: JobBookKey
@@ -23,7 +28,7 @@ export type QueueInitialJobDispatchCommand = Readonly<{
     subject: string
     body: string
 }>
-export type JobWorkflowCommand = ManageJobBookJobCommand | VoidRegisteredJobBookEntryCommand | QueueInitialJobDispatchCommand
+export type JobWorkflowCommand = ManageJobBookJobCommand | UnmanageJobBookJobCommand | VoidRegisteredJobBookEntryCommand | QueueInitialJobDispatchCommand
 export type JobWorkflowResult = Readonly<{
     jobId: string
     ledgerId?: string
@@ -47,6 +52,12 @@ export class JobWorkflowError extends Error {
 const GUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i
 const EMPTY_ID = '00000000-0000-0000-0000-000000000000'
 const unknownResult = () => new JobWorkflowError('unknown', 'The change could not be confirmed. Reload the Job and regional entry before trying again.')
+const hasUnsupportedControlCharacter = (value: string) => [...value].some((character) => character.charCodeAt(0) < 32 && !['\t', '\r', '\n'].includes(character))
+const safeServerMessage = (value: unknown) => {
+    if (typeof value !== 'string') return ''
+    const message = value.replace(/^\[JOB_WORKFLOW_[A-Z_]+\]\s*/, '').trim()
+    return message && message.length <= 500 && !hasUnsupportedControlCharacter(message) ? message : ''
+}
 
 function id(value: string) {
     if (typeof value !== 'string' || !GUID.test(value) || value === EMPTY_ID) throw new JobWorkflowError('invalid', 'A valid saved record ID is required.')
@@ -60,15 +71,13 @@ function version(value: string) {
 function reason(value: string) {
     if (typeof value !== 'string') throw new JobWorkflowError('invalid', 'Enter a Void reason.')
     const result = value.trim()
-    const unsupported = [...result].some((character) => character.charCodeAt(0) < 32 && !['\t', '\r', '\n'].includes(character))
-    if (!result || result.length > 1000 || unsupported) throw new JobWorkflowError('invalid', 'Enter a Void reason of at most 1,000 characters.')
+    if (!result || result.length > 1000 || hasUnsupportedControlCharacter(result)) throw new JobWorkflowError('invalid', 'Enter a Void reason of at most 1,000 characters.')
     return result
 }
 function boundedText(value: string, maximum: number, label: string) {
     if (typeof value !== 'string') throw new JobWorkflowError('invalid', `Enter a valid ${label}.`)
     const result = value.trim()
-    const unsupported = [...result].some((character) => character.charCodeAt(0) < 32 && !['\t', '\r', '\n'].includes(character))
-    if (!result || result.length > maximum || unsupported) throw new JobWorkflowError('invalid', `Enter a valid ${label} of at most ${maximum.toLocaleString()} characters.`)
+    if (!result || result.length > maximum || hasUnsupportedControlCharacter(result)) throw new JobWorkflowError('invalid', `Enter a valid ${label} of at most ${maximum.toLocaleString()} characters.`)
     return result
 }
 function email(value: string) {
@@ -78,8 +87,8 @@ function email(value: string) {
 }
 
 export function buildJobWorkflowAction(command: JobWorkflowCommand) {
-    if (!command || !['manage', 'void', 'dispatch'].includes(command.kind)) throw new JobWorkflowError('invalid', 'Select a supported Job workflow action.')
-    const allowed = command.kind === 'manage'
+    if (!command || !['manage', 'unmanage', 'void', 'dispatch'].includes(command.kind)) throw new JobWorkflowError('invalid', 'Select a supported Job workflow action.')
+    const allowed = command.kind === 'manage' || command.kind === 'unmanage'
         ? ['kind', 'jobId', 'jobEtag']
         : command.kind === 'void'
             ? ['kind', 'book', 'jobId', 'ledgerId', 'jobEtag', 'ledgerEtag', 'reason']
@@ -102,7 +111,7 @@ export function buildJobWorkflowAction(command: JobWorkflowCommand) {
         parameters.Body = boundedText(command.body, 100000, 'email body')
     }
     return {
-        action: command.kind === 'manage' ? 'gr_ManageJobBookJob' : command.kind === 'void' ? 'gr_VoidRegisteredJobBookEntry' : 'gr_QueueInitialJobDispatch',
+        action: command.kind === 'manage' ? 'gr_ManageJobBookJob' : command.kind === 'unmanage' ? 'gr_UnmanageJobBookJob' : command.kind === 'void' ? 'gr_VoidRegisteredJobBookEntry' : 'gr_QueueInitialJobDispatch',
         parameters: Object.freeze(parameters),
     }
 }
@@ -128,6 +137,8 @@ export function createJobWorkflowClient(options: { apiUrl: string; enabled: bool
             if (response.status === 401 || response.status === 403 || code === 'FORBIDDEN') throw new JobWorkflowError('rejected', 'Your current access does not permit this workflow action.')
             if (code === 'INVALID' || code === 'NOT_FOUND') throw new JobWorkflowError('rejected', 'This Job is no longer eligible for the requested workflow action. Reload and review it.')
             if (code === 'INCONSISTENT' || code === 'CONFIGURATION' || response.status === 404) throw new JobWorkflowError('rejected', 'The Job and regional entry need administrator setup or reconciliation.')
+            const serverMessage = safeServerMessage(message)
+            if (response.status === 400 && serverMessage) throw new JobWorkflowError('rejected', serverMessage)
             throw unknownResult()
         }
         try {
@@ -144,6 +155,7 @@ export function createJobWorkflowClient(options: { apiUrl: string; enabled: bool
                 (expectedLedger !== undefined && (typeof result.LedgerRowVersion !== 'string' || !/^[0-9]+$/.test(result.LedgerRowVersion))) ||
                 typeof result.CoordinatorManaged !== 'boolean' || typeof result.RegistrationVoid !== 'boolean' || typeof result.WasReplay !== 'boolean' ||
                 (command.kind === 'manage' && (!result.CoordinatorManaged || result.RegistrationVoid)) ||
+                (command.kind === 'unmanage' && (result.CoordinatorManaged || result.RegistrationVoid)) ||
                 (command.kind === 'void' && (result.CoordinatorManaged || !result.RegistrationVoid))) throw unknownResult()
             return {
                 jobId: expectedJob,

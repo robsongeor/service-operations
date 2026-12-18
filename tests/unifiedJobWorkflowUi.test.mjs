@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 import { readFileSync } from 'node:fs'
 
-let server, Registration, Create, Table, Provider, EquipmentDrawer, detailsPatch, changedDetailsPatch
+let server, Registration, Create, Table, Provider, EquipmentDrawer, detailsPatch, servicingStatusPatch
 const originalWindow = globalThis.window
 const originalFetch = globalThis.fetch
 const values = new Map()
@@ -23,7 +23,7 @@ test.before(async () => {
     EquipmentDrawer = (await server.ssrLoadModule('/src/alpha/equipment/components/EquipmentDrawer.tsx')).default
     const equipmentDetails = await server.ssrLoadModule('/src/alpha/equipment/services/equipmentDetailsApi.ts')
     detailsPatch = equipmentDetails.equipmentDetailsPatch
-    changedDetailsPatch = equipmentDetails.changedEquipmentDetailsPatch
+    servicingStatusPatch = equipmentDetails.equipmentServicingStatusPatch
     Provider = (await server.ssrLoadModule('/src/alpha/shared/data/OperationalDataClientProvider.tsx')).OperationalDataClientProvider
 })
 test.after(async () => { globalThis.window = originalWindow; globalThis.fetch = originalFetch; await server?.close() })
@@ -34,7 +34,8 @@ test('coordination tabs filter a progressively loaded worklist without becoming 
     const source = readFileSync(new URL('../src/alpha/jobs/hooks/useUnifiedJobWorklist.ts', import.meta.url), 'utf8')
     assert.match(source, /export function useUnifiedJobWorklist\(loadCompletedArchive = false, options:/)
     assert.match(source, /fetchUnifiedJobsPage\(token, scope, cursor, undefined, options\.operatingBranch\)/)
-    assert.match(source, /fetchScope\(token, 'priority', current\)/)
+    assert.match(source, /fetchScope\(token, options\.workflowExceptions \? 'workflow-exceptions' : 'priority', current\)/)
+    assert.match(source, /if \(!UNIFIED_JOB_WALKTHROUGH && !options\.workflowExceptions\)/)
     assert.match(source, /Promise\.all\(\[\s*fetchScope\(token, 'deferred', current\),\s*fetchScope\(token, 'recent-complete', current\)/)
     assert.match(source, /if \(loadCompletedArchive && !busy && !backgroundBusy\) void loadArchive\(\)/)
     assert.doesNotMatch(source, /scope: JobTypeFilter|\[getAccessToken, scope\]/)
@@ -42,30 +43,35 @@ test('coordination tabs filter a progressively loaded worklist without becoming 
 
 test('allocation confirms permanence, all four regions and independent coordinator membership', () => {
     const html = renderRegistration()
-    for (const label of ['Auckland', 'Waikato', 'Hastings', 'Christchurch']) assert.match(html, new RegExp(`>${label}</option>`))
+    for (const label of ['Auckland', 'Waikato', 'Hastings', 'Christchurch']) assert.match(html, new RegExp(`aria-label="Allocate number from ${label} Job Book"[^>]*>${label}</button>`))
     assert.match(html, /Confirm Job Number allocation/)
     assert.match(html, /permanent regional Job Number/)
-    assert.match(html, /Select regional Job Book/)
-    assert.match(html, /class="primary" disabled="">Allocate number/)
-    assert.match(html, /does not send an email, enter GreenTree or add the Job to Operational/)
+    assert.match(html, /role="group" aria-label="Select regional Job Book"/)
+    assert.doesNotMatch(html, />Allocate number<\/button>/)
+    assert.match(html, /Job remains in Service Coordination/)
+    assert.match(html, /does not send an email, enter GreenTree or change its operational status/)
     assert.doesNotMatch(html, /Retry same request/)
+    const source = readFileSync(new URL('../src/alpha/jobs/components/JobRegistrationDialog.tsx', import.meta.url), 'utf8')
+    assert.match(source, /onClick=\{\(\) => \{ setBook\(key\); void save\(key\) \}\}/)
 })
 test('retained allocation can be retried after refresh even when its number is now visible', () => {
     storage.setItem('job-registration-attempt.v1.undefined.allocation', JSON.stringify({ kind: 'allocate', requestId: id(2), jobId: id(1), etag: 'W/"11"', book: 'waikato' }))
     const html = renderRegistration({ job: { ...job, gr_jobnumber: 'WJ910001' } })
-    assert.match(html, /<select disabled/)
-    assert.match(html, /value="waikato" selected/)
+    assert.match(html, /class="selected" aria-pressed="true" aria-label="Allocate number from Waikato Job Book" disabled="">Waikato<\/button>/)
+    assert.equal((html.match(/disabled=""/g) ?? []).length >= 4, true)
     assert.match(html, /across closing or reloading this tab/)
     assert.match(html, /class="primary">Retry same request/)
     const other = renderRegistration({ job: { ...job, gr_jobid: id(3) } })
     assert.match(other, /class="primary" disabled="">Retry same request/)
 })
-test('numbered and Void Jobs cannot start another allocation; Manage does not create another record', () => {
-    assert.match(renderRegistration({ job: { ...job, gr_jobnumber: '1' } }), /class="primary" disabled="">Allocate number/)
-    assert.match(renderRegistration({ job: { ...job, gr_registrationvoid: true } }), /class="primary" disabled="">Allocate number/)
+test('numbered and Void Jobs cannot start another allocation; Service Coordination membership does not create another record', () => {
+    for (const blocked of [renderRegistration({ job: { ...job, gr_jobnumber: '1' } }), renderRegistration({ job: { ...job, gr_registrationvoid: true } })]) {
+        assert.equal((blocked.match(/aria-label="Allocate number from [^"]+ Job Book"[^>]*disabled=""/g) ?? []).length, 4)
+        assert.doesNotMatch(blocked, />Allocate number<\/button>/)
+    }
     const html = renderRegistration({ mode: 'manage' })
     assert.match(html, /No new Job or number is created/)
-    assert.match(html, /Add to Operational/)
+    assert.match(html, /Add to Service Coordination/)
     assert.doesNotMatch(html, /<select/)
 })
 test('Staging reuses the create drawer without exposing numbering or scheduling', () => {
@@ -101,7 +107,7 @@ function renderWorklist(rows, tab) {
     }))
 }
 
-test('Service Coordination treats every Dataverse Job as operational while retaining type and status filters', () => {
+test('Service Coordination table retains type and status filters for its server-managed worklist', () => {
     const rows = [
         { ...job, gr_jobid: id(10), gr_description: 'Managed site check', gr_coordinatormanaged: true, gr_jobtype: 122830004 },
         { ...job, gr_jobid: id(11), gr_description: 'Unnumbered staging' },
@@ -132,13 +138,15 @@ test('Service Coordination treats every Dataverse Job as operational while retai
     assert.doesNotMatch(legacy, /Allocate job number|Manage job|>Edit</)
 })
 
-test('Service Coordination has one operational edit path and no Manage job action', () => {
+test('Service Coordination has one operational edit path and a coordinator-only stop-managing action', () => {
     const screen = readFileSync(new URL('../src/alpha/jobs/JobsScreen.tsx', import.meta.url), 'utf8')
     const table = readFileSync(new URL('../src/alpha/jobs/components/JobsTable.tsx', import.meta.url), 'utf8')
     assert.doesNotMatch(screen, /JobCorrectionsDrawer|workflowJob|mode="manage"/)
     assert.match(screen, /\{editingJob && \(\s*<JobEditDrawer/)
     assert.doesNotMatch(table, /Manage job|onManageJob|!isCoordinatorManaged/)
     assert.doesNotMatch(table, /unifiedWorklist && !isCoordinatorManaged/)
+    assert.match(screen, /onStopManaging=\{canManageJobs \? stopManagingJob : undefined\}/)
+    assert.match(table, /Stop managing/)
 })
 
 test('restricted Equipment editor includes road compliance but excludes maintenance, ownership and deletion', () => {
@@ -180,20 +188,17 @@ test('Jobs retain the selected sort regardless of whether they have a number', (
     assert.ok(html.indexOf('Newest unnumbered') < html.indexOf('Older unnumbered'))
 })
 test('Equipment correction payload includes road compliance, excludes unrelated fields and rejects unsaved Sites', () => {
-    const input = { fleet: ' F1 ', alternateFleetNumbers: '', make: ' Make ', model: 'Model', serial: 'Serial', siteId: id(92), registrationNumber: 'ABC123', complianceStatus: 122830000, wofRequired: true, currentWofExpiry: '2030-01-01', regoExpiry: '2029-12-01', maintenanceProfile: 9, ownershipType: 3 }
+    const input = { fleet: ' F1 ', alternateFleetNumbers: '', make: ' Make ', model: 'Model', serial: 'Serial', siteId: id(92), registrationNumber: 'ABC123', complianceStatus: 122830000, wofRequired: true, currentWofExpiry: '2030-01-01', regoExpiry: '2029-12-01', maintenanceProfile: 9, ownershipType: 3, servicingStatus: 122830001 }
     const patch = detailsPatch(input)
-    assert.deepEqual(Object.keys(patch).sort(), ['gr_fleet','gr_alternatefleetnumbers','gr_make','gr_model','gr_serial','gr_registrationnumber','gr_compliancestatus','gr_wofrequired','gr_currentwofexpiry','gr_regoexpiry','gr_Site@odata.bind'].sort())
+    assert.deepEqual(Object.keys(patch).sort(), ['gr_fleet','gr_alternatefleetnumbers','gr_make','gr_model','gr_serial','gr_registrationnumber','gr_compliancestatus','gr_wofrequired','gr_currentwofexpiry','gr_regoexpiry','gr_servicingstatus','gr_Site@odata.bind'].sort())
     assert.equal(patch.gr_fleet, 'F1')
     assert.equal(patch.gr_registrationnumber, 'ABC123')
     assert.equal(patch.gr_wofrequired, true)
+    assert.equal(patch.gr_servicingstatus, 122830001)
     assert.throws(() => detailsPatch({ ...input, siteId: 'prototype-site' }), /saved Site/)
 })
 
-test('Equipment correction sends only changed WOF and REGO fields', () => {
-    const siteId = id(92)
-    const input = { fleet: 'FN2346', alternateFleetNumbers: '', make: 'Komatsu', model: 'FD25T-17', serial: '366515', siteId, registrationNumber: 'QHD211', complianceStatus: 122830000, wofRequired: true, currentWofExpiry: '2027-03-08', regoExpiry: '2027-12-17' }
-    const original = { gr_equipmentid: id(91), gr_fleet: 'FN2346', gr_alternatefleetnumbers: null, gr_make: 'Komatsu', gr_model: 'FD25T-17', gr_serial: '366515', gr_registrationnumber: 'QHD211', gr_compliancestatus: 122830000, gr_wofrequired: true, gr_currentwofexpiry: '2026-03-08T00:00:00Z', gr_regoexpiry: '2027-12-17', gr_Site: { gr_siteid: siteId } }
-    assert.deepEqual(changedDetailsPatch(original, input), { gr_currentwofexpiry: '2027-03-08' })
-    assert.deepEqual(changedDetailsPatch({ ...original, gr_registrationnumber: 'OLD123' }, { ...input, registrationNumber: '' }), { gr_registrationnumber: null, gr_currentwofexpiry: '2027-03-08' })
-    assert.deepEqual(changedDetailsPatch({ ...original, gr_currentwofexpiry: '2027-03-08' }, input), {})
+test('Customer servicing bulk status uses the bounded Equipment field contract', () => {
+    assert.deepEqual(servicingStatusPatch(122830001), { gr_servicingstatus: 122830001 })
+    assert.throws(() => servicingStatusPatch(999), /valid Servicing Status/)
 })

@@ -9,7 +9,7 @@ See the [audit](../reviews/2026-10-10-application-audit.md) for current release 
 1. Recheck imports, route references, tests, scripts, CSS and runtime/configuration selection at
    the commit being changed. This snapshot can become stale.
 2. For a data/backend feature, inventory real records, active links, scheduled consumers,
-   application identities and **both V1 and V2** deployments read-only. Source searches alone
+   application identities and **both V2 and V3/yellow-cliff** deployments read-only. Source searches alone
    cannot prove there are no consumers.
 3. Define the replacement, evidence-retention policy, user-visible behavior, rollback and owner.
    Obtain explicit approval for data deletion or cloud changes; avoid combining those with source cleanup.
@@ -25,7 +25,7 @@ See the [audit](../reviews/2026-10-10-application-audit.md) for current release 
 
 | Candidate | Source evidence | Removal procedure / what would break |
 | --- | --- | --- |
-| `src/alpha/job-api-test/JobApiTestScreen.tsx` and its CSS | No current route/import consumer found | Recheck repository-wide references, remove screen and only exclusively owned CSS, build both variants. Do not delete shared API helpers used by GreenTree review |
+| `src/alpha/job-api-test/JobApiTestScreen.tsx` and its CSS | No current route/import consumer found | Recheck repository-wide references, remove the screen and only its exclusively owned CSS, then build both variants. |
 | `src/alpha/test-screen/TestScreen.tsx` | No current route/import consumer found | Check developer scripts/deep links, then remove isolated screen. Its imported shared services are not thereby obsolete |
 | `src/alpha/customers/CustomerOpenJobsTab.tsx` | Current dashboard uses `CustomerJobsTab`; no importer of old tab found | Remove after checking tests and open-Job filtering replacement; test Customer Jobs navigation and status filters |
 | `src/alpha/customers/SiteMaintenanceSettingsDrawer.tsx` | No current importer found | Remove component only after recheck. **Keep its CSS:** `SiteSettingsDrawer` and Site Check schedule settings import it. Move/rename shared styles first if cleaning filenames |
@@ -37,11 +37,13 @@ file is not enough. None of these candidates justify a Dataverse table deletion.
 
 ## Active compatibility features — not safe to remove now
 
-### V2 → V1 Job Card bridge
+### V2 → authoritative yellow-cliff Job Card bridge
 
-The V2 workflow sets `VITE_JOB_CARD_SHARED_BACKEND=v1-production`; marked requests are proxied
-to fixed V1 endpoints. V1 owns the configured links, submissions, private evidence and reviews.
-Deleting V1, its storage/settings, the proxy or its headers now can break existing technician
+The V2 workflow sets the legacy compatibility value
+`VITE_JOB_CARD_SHARED_BACKEND=v1-production`; marked requests are proxied to fixed yellow-cliff
+endpoints. The yellow-cliff frontend is now V3, but its preserved backend owns the configured links,
+submissions, private evidence and reviews. Deleting yellow-cliff, its storage/settings, the proxy or
+its headers now can break existing technician
 links, photos and office reviews. Simply clearing the flag is not a migration.
 
 Before retirement:
@@ -67,25 +69,26 @@ portal to call Dataverse as a shortcut.
 
 ### Legacy `ServiceOperations.JobBookOnly` role
 
-The restricted-user cleanup is recorded as complete for the reviewed eight-user cohort; this
-audit did not re-enumerate live assignments. Compatibility remains in client routes, scripts and
-tests. Removing an assignment is different from deleting the Entra role definition or a Dataverse role.
+The restricted-user cleanup is recorded as complete for the reviewed 13-user roster. A fresh
+21 October audit found no restricted Admin retaining the obsolete application role, but compatibility
+remains in client routes, scripts and tests. Removing an assignment is different from deleting the
+Entra role definition or a Dataverse role.
 
-Check all direct/group assignments, effective mixed roles, V1 consumers, tokens/session refresh
+Check all direct/group assignments, effective mixed roles, V2/V3 consumers, tokens/session refresh
 and the replacement JobBookAdmin access. Migrate assignments and verify named users first; then
 remove fallback code/tests/configuration in a separate change. Deleting the role prematurely can
 deny access to forgotten users. Removing Entra assignments does not remove Dataverse permissions.
 
 ### Separate regional books and registration/numbering compatibility
 
-Regional-book flags are false in V2, but staging tables, historical ledgers, migration tools and
-V1 workflows remain dependencies. Numbering invariant guards are recorded registered but disabled
-for V1 compatibility. Do not equate a disabled guard or feature flag with obsolete functionality.
+Regional-book flags outside Auckland are false in V2/V3, but staging tables, historical ledgers,
+migration tools and Auckland workflows remain dependencies. All 15 numbering invariant guards are
+enabled and verified. Do not equate a disabled regional feature flag with obsolete schema or data.
 
 Read-only inventory number allocations, uniqueness, linked/promoted/voided entries and each live
 writer. Rehearse migration and counter seeding; compare counts and exact numbers. Stop incompatible
 writers before enabling stricter invariants. Deleting ledgers or turning guards off risks duplicate
-or reused job numbers; enabling them prematurely can reject V1 saves. Use the dedicated migration
+or reused job numbers; changing them incompatibly can reject current saves. Use the dedicated migration
 and deployment runbooks, with backups and rollback, rather than deleting feature folders.
 
 ### `Unconfirmed`, `WAITING_FOR_PARTS`, and coordinator-managed data
@@ -108,7 +111,7 @@ and deployment runbooks, with backups and rollback, rather than deleting feature
 | `JobsTableSortIcon` compatibility wrapper | Migrate WOF and Quotes imports to the shared owner, test sorting/accessibility, then remove wrapper |
 | Custom mechanic/equipment selectors | Extend shared selector contracts for portal placement, async search, action rows and focus first; migrate with keyboard tests. Deleting them loses supplier/unknown-equipment or drawer behavior |
 | `JobBookPrototypeScreen` name | Live `/job-book` route. Rename imports/tests/docs only; it is not an unused prototype |
-| `GreentreeEquipmentTestScreen` name | Live `/equipment/greentree-test` review route. Review operational consumers before any removal |
+| `GreentreeEquipmentTestScreen` and Maintenance Booking | Removed 1 December 2026 after repository-wide consumer review; replaced by `/servicing`. |
 | `/mechanics` route and `mechanics` filenames | Route is a Staff compatibility redirect; Dataverse still uses mechanic schema. Preserve deep links or announce migration. Never rename/delete schema as a UI-label cleanup |
 | `realtime-api` old handler directories | v4 `src/functions` wrappers still require handlers in the older directory layout. Migrate imports/runtime deployment before deleting them; otherwise Functions fail to load |
 | Direct Add Site header button | Removed from Customer header intentionally. Shared inline Site creation and existing Site settings remain in use; do not delete those capabilities with the button |

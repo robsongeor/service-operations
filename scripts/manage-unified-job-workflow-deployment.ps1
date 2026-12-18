@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Provision', 'Verify', 'AssignPilot', 'UpdateAssembly')]
+    [ValidateSet('Provision', 'Verify', 'AssignPilot', 'UpdateAssembly', 'UpdateAssemblyAndApis', 'RepairApiResponseTypes')]
     [string]$Mode = 'Verify',
     [string]$EnvironmentUrl = 'https://org0d4246d7.crm6.dynamics.com',
     [string]$SolutionUniqueName = 'ServiceOperationsNew',
@@ -26,7 +26,10 @@ $contract = Get-Content -LiteralPath (Join-Path $repository 'dataverse\job-regis
 $packageManifestPath = if ($PackageDirectory) { Join-Path $PackageDirectory 'ServiceOperations.UnifiedJobWorkflow.manifest.json' } else { '' }
 $assemblyPath = if ($PackageDirectory) { Join-Path $PackageDirectory 'ServiceOperations.UnifiedJobWorkflow.dll' } else { '' }
 $provision = $Mode -eq 'Provision'
-$updateAssembly = $Mode -eq 'UpdateAssembly'
+$updateAssemblyAndApis = $Mode -eq 'UpdateAssemblyAndApis'
+$updateAssembly = $Mode -in @('UpdateAssembly', 'UpdateAssemblyAndApis')
+$repairApiResponseTypes = $Mode -eq 'RepairApiResponseTypes'
+$apiProvision = $provision -or $updateAssemblyAndApis
 
 function Require([bool]$Condition, [string]$Message) { if (-not $Condition) { throw $Message } }
 function New-Label([string]$Text) { [Microsoft.Xrm.Sdk.Label]::new($Text, 1033) }
@@ -223,16 +226,56 @@ function Ensure-PluginTypes($Service, $Assembly, $Manifest) {
     foreach($typeName in $Manifest.pluginTypes){$rows=@(Find-Exactly $Service 'plugintype' 'typename' ([string]$typeName) @('plugintypeid','typename','pluginassemblyid'));Require($rows.Count -le 1) "Multiple plugin types: $typeName";if(-not $rows.Count){if(-not $provision){throw "Missing plugin type: $typeName"};$entity=[Microsoft.Xrm.Sdk.Entity]::new('plugintype');$entity['typename']=[string]$typeName;$entity['name']=[string]$typeName;$entity['friendlyname']=[string]$typeName;$entity['pluginassemblyid']=$Assembly.ToEntityReference();$id=$Service.Create($entity);$rows=@($Service.Retrieve('plugintype',$id,[Microsoft.Xrm.Sdk.Query.ColumnSet]::new('plugintypeid','typename','pluginassemblyid')));Write-Host "Registered plugin type $typeName"};$assemblyReference=[Microsoft.Xrm.Sdk.EntityReference]$rows[0]['pluginassemblyid'];Require($assemblyReference.Id -eq $Assembly.Id) "Plugin type assembly conflict: $typeName";$map[[string]$typeName]=$rows[0]}
     $map
 }
-function ParameterType([string]$Description) { if($Description -match '^Guid'){12}elseif($Description -match '^Boolean'){0}else{10} }
+function ParameterType([string]$Description) { if($Description -match '^Guid'){12}elseif($Description -match '^Boolean'){0}elseif($Description -match '^Integer'){7}else{10} }
 function Ensure-ApiChildren($Service, [guid]$ApiId, $Api, [bool]$Response) {
     $table=if($Response){'customapiresponseproperty'}else{'customapirequestparameter'};$expected=if($Response){@($Api.responses)}else{@($Api.requests)}
     $columns=if($Response){@('name','uniquename','type')}else{@('name','uniquename','type','isoptional')}
     $query=[Microsoft.Xrm.Sdk.Query.QueryExpression]::new($table);$query.ColumnSet=[Microsoft.Xrm.Sdk.Query.ColumnSet]::new($columns);$query.Criteria.AddCondition('customapiid',[Microsoft.Xrm.Sdk.Query.ConditionOperator]::Equal,$ApiId);$existing=@($Service.RetrieveMultiple($query).Entities)
-    foreach($name in $expected){$rows=@($existing|Where-Object{[string]$_['uniquename']-eq[string]$name});Require($rows.Count -le 1) "Duplicate API property $($Api.name).$name";$contractApi=@($contract.apis|Where-Object name -eq $Api.name)[0];$description=if($Response){if($name -match 'Id$'){'Guid'}elseif($name -in @('WasReplay','CoordinatorManaged','RegistrationVoid')){'Boolean'}else{'String'}}else{[string]$contractApi.parameters.$name};$expectedType=ParameterType $description;if(-not $rows.Count){if(-not $provision){throw "Missing API property $($Api.name).$name"};$entity=[Microsoft.Xrm.Sdk.Entity]::new($table);$entity['name']=[string]$name;$entity['uniquename']=[string]$name;$entity['displayname']=[string]$name;$entity['description']=$description;$entity['type']=[Microsoft.Xrm.Sdk.OptionSetValue]::new($expectedType);if(-not $Response){$entity['isoptional']=$description -match 'optional'};$entity['customapiid']=[Microsoft.Xrm.Sdk.EntityReference]::new('customapi',$ApiId);$Service.Create($entity)|Out-Null;Write-Host "Created API property $($Api.name).$name"}else{Require([int]$rows[0]['type'].Value-eq$expectedType) "API property type conflict $($Api.name).$name"}}
+    foreach($name in $expected){$rows=@($existing|Where-Object{[string]$_['uniquename']-eq[string]$name});Require($rows.Count -le 1) "Duplicate API property $($Api.name).$name";$contractApi=@($contract.apis|Where-Object name -eq $Api.name)[0];$description=if($Response){if($name -in @('WasReplay','CoordinatorManaged','RegistrationVoid')){'Boolean'}elseif($name -match 'Id$'){'Guid'}else{'String'}}else{[string]$contractApi.parameters.$name};$expectedType=ParameterType $description;if(-not $rows.Count){if(-not $apiProvision){throw "Missing API property $($Api.name).$name"};$entity=[Microsoft.Xrm.Sdk.Entity]::new($table);$entity['name']=[string]$name;$entity['uniquename']=[string]$name;$entity['displayname']=[string]$name;$entity['description']=$description;$entity['type']=[Microsoft.Xrm.Sdk.OptionSetValue]::new($expectedType);if(-not $Response){$entity['isoptional']=$description -match 'optional'};$entity['customapiid']=[Microsoft.Xrm.Sdk.EntityReference]::new('customapi',$ApiId);$Service.Create($entity)|Out-Null;Write-Host "Created API property $($Api.name).$name"}elseif([int]$rows[0]['type'].Value-ne$expectedType){if(-not($Response -and $repairApiResponseTypes)){throw "API property type conflict $($Api.name).$name"};$update=[Microsoft.Xrm.Sdk.Entity]::new($table,$rows[0].Id);$update['type']=[Microsoft.Xrm.Sdk.OptionSetValue]::new($expectedType);$Service.Update($update);$verified=$Service.Retrieve($table,$rows[0].Id,[Microsoft.Xrm.Sdk.Query.ColumnSet]::new('type'));Require([int]$verified['type'].Value-eq$expectedType) "API response type repair failed $($Api.name).$name";Write-Host "Repaired API response type $($Api.name).$name to $description"}}
+    if(-not $Response){
+        $contractApi=@($contract.apis|Where-Object name -eq $Api.name)[0]
+        foreach($name in $expected){
+            $row=@($existing|Where-Object{[string]$_['uniquename']-eq[string]$name})[0]
+            if(-not $row){continue}
+            $expectedOptional=([string]$contractApi.parameters.$name) -match 'optional'
+            if([bool]$row['isoptional'] -ne $expectedOptional){
+                if(-not $apiProvision){throw "API property optionality conflict $($Api.name).$name"}
+                # Dataverse treats request-parameter optionality as immutable after creation.
+                # Replace only the exact parameter row; the Custom API and every other child stay intact.
+                $description=[string]$contractApi.parameters.$name
+                $Service.Delete($table,$row.Id)
+                $replacement=[Microsoft.Xrm.Sdk.Entity]::new($table)
+                $replacement['name']=[string]$name;$replacement['uniquename']=[string]$name;$replacement['displayname']=[string]$name
+                $replacement['description']=$description;$replacement['type']=[Microsoft.Xrm.Sdk.OptionSetValue]::new((ParameterType $description))
+                $replacement['isoptional']=$expectedOptional;$replacement['customapiid']=[Microsoft.Xrm.Sdk.EntityReference]::new('customapi',$ApiId)
+                $Service.Create($replacement)|Out-Null
+                Write-Host "Recreated API property $($Api.name).$name with optionality $expectedOptional"
+            }
+        }
+    }
     $existing=@($Service.RetrieveMultiple($query).Entities);Require (@($existing|Where-Object{$expected -notcontains [string]$_['uniquename']}).Count -eq 0) "Unexpected API properties on $($Api.name)."
 }
 function Ensure-CustomApis($Service, $PluginTypes) {
-    foreach($api in $readiness.customApis){$rows=@(Find-Exactly $Service 'customapi' 'uniquename' ([string]$api.name) @('customapiid','uniquename','isfunction','bindingtype','allowedcustomprocessingsteptype','executeprivilegename','plugintypeid'));Require($rows.Count -le 1) "Duplicate API $($api.name)";if(-not $rows.Count){if(-not $provision){throw "Missing API $($api.name)"};$entity=[Microsoft.Xrm.Sdk.Entity]::new('customapi');$entity['name']=[string]$api.name;$entity['uniquename']=[string]$api.name;$entity['displayname']=[string]$api.name;$entity['description']='Service Operations unified Job workflow';$entity['isfunction']=$false;$entity['bindingtype']=[Microsoft.Xrm.Sdk.OptionSetValue]::new(0);$entity['allowedcustomprocessingsteptype']=[Microsoft.Xrm.Sdk.OptionSetValue]::new(0);$entity['executeprivilegename']=[string]$api.executePrivilege;$entity['plugintypeid']=$PluginTypes[[string]$api.pluginType].ToEntityReference();$id=$Service.Create($entity);$rows=@($Service.Retrieve('customapi',$id,[Microsoft.Xrm.Sdk.Query.ColumnSet]::new('customapiid','uniquename','isfunction','bindingtype','allowedcustomprocessingsteptype','executeprivilegename','plugintypeid')));Write-Host "Created Custom API $($api.name)"};$row=$rows[0];Require(-not[bool]$row['isfunction'] -and [int]$row['bindingtype'].Value -eq 0 -and [int]$row['allowedcustomprocessingsteptype'].Value -eq 0 -and [string]$row['executeprivilegename'] -eq [string]$api.executePrivilege) "Custom API conflict: $($api.name)";Ensure-ApiChildren $Service $row.Id $api $false;Ensure-ApiChildren $Service $row.Id $api $true}
+    foreach($api in $readiness.customApis){$rows=@(Find-Exactly $Service 'customapi' 'uniquename' ([string]$api.name) @('customapiid','uniquename','isfunction','bindingtype','allowedcustomprocessingsteptype','executeprivilegename','plugintypeid'));Require($rows.Count -le 1) "Duplicate API $($api.name)";if(-not $rows.Count){if(-not $apiProvision){throw "Missing API $($api.name)"};$entity=[Microsoft.Xrm.Sdk.Entity]::new('customapi');$entity['name']=[string]$api.name;$entity['uniquename']=[string]$api.name;$entity['displayname']=[string]$api.name;$entity['description']='Service Operations unified Job workflow';$entity['isfunction']=$false;$entity['bindingtype']=[Microsoft.Xrm.Sdk.OptionSetValue]::new(0);$entity['allowedcustomprocessingsteptype']=[Microsoft.Xrm.Sdk.OptionSetValue]::new(0);$entity['executeprivilegename']=[string]$api.executePrivilege;$entity['plugintypeid']=$PluginTypes[[string]$api.pluginType].ToEntityReference();$id=$Service.Create($entity);$rows=@($Service.Retrieve('customapi',$id,[Microsoft.Xrm.Sdk.Query.ColumnSet]::new('customapiid','uniquename','isfunction','bindingtype','allowedcustomprocessingsteptype','executeprivilegename','plugintypeid')));Write-Host "Created Custom API $($api.name)"};$row=$rows[0];Require(-not[bool]$row['isfunction'] -and [int]$row['bindingtype'].Value -eq 0 -and [int]$row['allowedcustomprocessingsteptype'].Value -eq 0 -and [string]$row['executeprivilegename'] -eq [string]$api.executePrivilege) "Custom API conflict: $($api.name)";Ensure-ApiChildren $Service $row.Id $api $false;Ensure-ApiChildren $Service $row.Id $api $true}
+}
+function Repair-CustomApiResponseTypes($Service) {
+    $requests = [Microsoft.Xrm.Sdk.OrganizationRequestCollection]::new()
+    foreach($api in $readiness.customApis){
+        $rows=@(Find-Exactly $Service 'customapi' 'uniquename' ([string]$api.name) @('customapiid','uniquename'))
+        Require($rows.Count-eq1) "Expected one Custom API $($api.name)."
+        if($api.name -notin @('gr_ManageJobBookJob','gr_UnmanageJobBookJob','gr_VoidRegisteredJobBookEntry')){Ensure-ApiChildren $Service $rows[0].Id $api $true;continue}
+        $properties=@(Find-Exactly $Service 'customapiresponseproperty' 'customapiid' $rows[0].Id @('customapiresponsepropertyid','name','uniquename','type'))
+        $registrationVoid=@($properties|Where-Object{[string]$_['uniquename']-eq'RegistrationVoid'})
+        $actualTypes=@($registrationVoid|ForEach-Object{[int]$_['type'].Value})-join','
+        Require($registrationVoid.Count-eq1 -and $actualTypes-in @('0','12')) "RegistrationVoid response contract conflict on $($api.name): count=$($registrationVoid.Count), types=$actualTypes."
+        $delete=[Microsoft.Xrm.Sdk.Messages.DeleteRequest]::new();$delete.Target=$registrationVoid[0].ToEntityReference();$requests.Add($delete)
+        $entity=[Microsoft.Xrm.Sdk.Entity]::new('customapiresponseproperty');$entity['name']='RegistrationVoid';$entity['uniquename']='RegistrationVoid';$entity['displayname']='RegistrationVoid';$entity['description']='Boolean';$entity['type']=[Microsoft.Xrm.Sdk.OptionSetValue]::new(0);$entity['customapiid']=[Microsoft.Xrm.Sdk.EntityReference]::new('customapi',$rows[0].Id)
+        $create=[Microsoft.Xrm.Sdk.Messages.CreateRequest]::new();$create.Target=$entity;$requests.Add($create)
+    }
+    Require($requests.Count-eq6) 'Expected three atomic RegistrationVoid response repairs.'
+    $transaction=[Microsoft.Xrm.Sdk.Messages.ExecuteTransactionRequest]::new();$transaction.Requests=$requests;$transaction.ReturnResponses=$true
+    $Service.Execute($transaction)|Out-Null
+    foreach($api in @($readiness.customApis|Where-Object name -in @('gr_ManageJobBookJob','gr_UnmanageJobBookJob','gr_VoidRegisteredJobBookEntry'))){$rows=@(Find-Exactly $Service 'customapi' 'uniquename' ([string]$api.name) @('customapiid'));Ensure-ApiChildren $Service $rows[0].Id $api $true}
 }
 function Get-Message($Service,[string]$Name){$rows=@(Find-Exactly $Service 'sdkmessage' 'name' $Name @('sdkmessageid','name'));Require($rows.Count -eq 1) "Expected one SDK message $Name";$rows[0]}
 function Get-Filter($Service,[guid]$MessageId,[string]$Table){$query=[Microsoft.Xrm.Sdk.Query.QueryExpression]::new('sdkmessagefilter');$query.ColumnSet=[Microsoft.Xrm.Sdk.Query.ColumnSet]::new('sdkmessagefilterid','primaryobjecttypecode','sdkmessageid');$query.Criteria.AddCondition('primaryobjecttypecode',[Microsoft.Xrm.Sdk.Query.ConditionOperator]::Equal,$Table);$query.Criteria.AddCondition('sdkmessageid',[Microsoft.Xrm.Sdk.Query.ConditionOperator]::Equal,$MessageId);$rows=@($Service.RetrieveMultiple($query).Entities);Require($rows.Count -eq 1) "Expected one $Table message filter.";$rows[0]}
@@ -343,10 +386,22 @@ $service=Connect-Dataverse
 try {
     $who=$service.Execute([Microsoft.Crm.Sdk.Messages.WhoAmIRequest]::new());Write-Output "Connected read/write operator $($who.UserId). Feature flag remains OFF."
     $solution=@(Find-Exactly $service 'solution' 'uniquename' $SolutionUniqueName @('solutionid','uniquename','ismanaged'));Require($solution.Count-eq1 -and -not[bool]$solution[0]['ismanaged']) 'Expected one unmanaged target solution.'
+    if($repairApiResponseTypes){
+        Repair-CustomApiResponseTypes $service
+        Write-Output 'Unified workflow API response type repair completed. Business data, roles, assignments, plugin assembly, steps, migration, seeds, application deployment and feature enablement: NONE.'
+        return
+    }
     $manifest=Get-PackageManifest
-    if($updateAssembly){
+    if($Mode -eq 'UpdateAssembly'){
         $assembly=Ensure-Assembly $service $manifest
         Write-Output "Unified workflow assembly-only update completed at $($manifest.version). Metadata, roles, steps, migration, seeds, application deployment and feature enablement: NONE."
+        return
+    }
+    if($updateAssemblyAndApis){
+        $assembly=Ensure-Assembly $service $manifest
+        $pluginTypes=Ensure-PluginTypes $service $assembly $manifest
+        Ensure-CustomApis $service $pluginTypes
+        Write-Output "Unified workflow assembly/API update completed at $($manifest.version). Schema, roles, assignments, steps, migration, seeds, application deployment and feature enablement: NONE."
         return
     }
     foreach($column in $readiness.columns){if($column.type-eq'Lookup'){Ensure-Lookup $service $column}else{Ensure-Column $service $column}}

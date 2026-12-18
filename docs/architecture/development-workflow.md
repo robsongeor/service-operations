@@ -39,8 +39,9 @@ pre-existing failures separately.
 The normal Vite middleware mirrors V2's temporary shared-backend hand-off when the ignored local
 setting `VITE_JOB_CARD_SHARED_BACKEND=v1-production` is explicitly present. It uses the same bounded
 submission/review proxy as deployed V2, forwards only the delegated Dataverse authorization header
-and still relies on the shared backend's reviewer allowlist. This mode can perform permitted writes;
-use it only for deliberate live development under an approved reviewer identity.
+and relies on the shared backend's reviewer role check. This mode can perform permitted writes; use
+it only for deliberate live development under a Full Access, Service Coordinator, or Office Admin /
+Job Card Admin identity.
 
 After explicit approval to read live Job Cards, a local launcher can add the opt-in Vite plugin
 `scripts/dev/jobCardReadOnlyProxy.mjs` while keeping the normal application configuration. It is not

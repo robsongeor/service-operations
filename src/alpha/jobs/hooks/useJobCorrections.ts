@@ -10,6 +10,8 @@ import { searchEquipment } from '../services/equipmentApi'
 import { fetchCustomerSites } from '../services/sitesApi'
 import { fetchSiteContactsForSite } from '../services/siteContactsApi'
 import { invalidateJobsCache } from '../services/jobsApi'
+import { jobRequiresMaintenance } from '../types/jobType.types'
+import { SERVICE_TYPES } from '../../equipment/servicePlans/equipmentServicePlan.types'
 
 function mergeBy<T>(current: T[], incoming: T[], key: keyof T) {
     return [...new Map([...current, ...incoming].map((item) => [item[key], item])).values()]
@@ -75,6 +77,8 @@ export function useJobCorrections(jobId: string, getAccessToken: () => Promise<s
             // Explicit projection: the shared editor's coordinator fields never reach the corrections API.
             const saved = await saveJobCorrections(token, job, {
                 description: input.description, orderNumber: input.orderNumber,
+                jobType: input.jobType,
+                serviceType: jobRequiresMaintenance(input.jobType) ? input.serviceType : SERVICE_TYPES.NONE,
                 equipmentId: input.equipmentId || '', mechanicId: input.mechanicId || '', externalSupplierDetails: input.externalSupplierDetails || '', customerId: input.customerId || '',
                 siteId: input.siteId || '', contactId: input.contactId || '',
             })

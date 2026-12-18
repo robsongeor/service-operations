@@ -1,0 +1,49 @@
+.job-registration-region-fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.job-registration-region-fieldset legend {
+    margin-bottom: 7px;
+    color: #3c4540;
+    font-size: .75rem;
+    font-weight: 700;
+}
+
+.job-registration-region-buttons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.job-registration-region-buttons button {
+    min-height: 40px;
+    padding: 8px 10px;
+    border: 1px solid #cbd4cf;
+    border-radius: 8px;
+    background: #fff;
+    color: #344139;
+    font: inherit;
+    font-size: .78rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.job-registration-region-buttons button:hover:not(:disabled) {
+    border-color: #176f66;
+    background: #f2f8f6;
+}
+
+.job-registration-region-buttons button.selected {
+    border-color: #176f66;
+    background: #176f66;
+    color: #fff;
+    box-shadow: 0 0 0 2px rgba(23, 111, 102, .12);
+}
+
+.job-registration-region-buttons button:disabled {
+    cursor: not-allowed;
+    opacity: .62;
+}

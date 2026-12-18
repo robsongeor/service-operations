@@ -1,4 +1,6 @@
 import type { Equipment } from '../jobs/types/equipment.types'
+import type { JobType } from '../jobs/types/jobType.types.ts'
+import { SERVICE_TYPES, type ServiceType } from '../equipment/servicePlans/equipmentServicePlan.types.ts'
 import type { JobBookKey } from './jobBookConfig'
 
 export type PrototypeEquipment = {
@@ -58,6 +60,8 @@ export type JobBookRow = {
     date: string
     mechanicId: string
     mechanicName: string
+    originalMechanicId?: string
+    originalMechanicName?: string
     externalSupplierDetails: string
     externalSupplierSelected: boolean
     equipmentId: string
@@ -79,6 +83,8 @@ export type JobBookRow = {
     addressVerified: boolean
     addressNotFoundConfirmed: boolean
     customerPo: string
+    jobType: JobType | ''
+    serviceType: ServiceType
     entered: boolean
     greenTreeStatus?: GreenTreeJobStatus | ''
     timecloudEntered: boolean
@@ -93,6 +99,7 @@ export type JobBookRow = {
     registeredLedgerId?: string
     ledgerEtag?: string
     coordinatorManaged?: boolean
+    hasQuote?: boolean
     /** Immutable allocation snapshots stay distinct from the working Job display. */
     allocationSnapshot?: { customer: string; site: string; address: string; description: string }
 }
@@ -154,6 +161,7 @@ export function createBlankJobBookRow(jobNumber: number, jobBookKey: JobBookKey 
         externalSupplierSelected: false,
         equipmentId: '',
         fleet: '',
+        alternateFleetNumbers: '',
         serial: '',
         make: '',
         model: '',
@@ -168,6 +176,8 @@ export function createBlankJobBookRow(jobNumber: number, jobBookKey: JobBookKey 
         addressVerified: false,
         addressNotFoundConfirmed: false,
         customerPo: '',
+        jobType: '',
+        serviceType: SERVICE_TYPES.NONE,
         entered: false,
         greenTreeStatus: '',
         timecloudEntered: false,
@@ -198,6 +208,7 @@ export function applyEquipmentToRow(row: JobBookRow, equipment: PrototypeEquipme
         ...row,
         equipmentId: equipment.id,
         fleet: equipment.fleet,
+        alternateFleetNumbers: equipment.alternateFleetNumbers ?? '',
         serial: equipment.serial,
         make: equipment.make,
         model: equipment.model,
@@ -221,6 +232,7 @@ export function setEquipmentReviewRequired(row: JobBookRow, required: boolean): 
         ...row,
         equipmentId: '',
         fleet: '',
+        alternateFleetNumbers: '',
         serial: '',
         make: '',
         model: '',

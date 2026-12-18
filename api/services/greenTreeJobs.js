@@ -1,5 +1,4 @@
 const DEFAULT_ORIGIN = 'https://webview.liftrucks.co.nz'
-const DEFAULT_API_KEY = '500256'
 const REQUEST_TIMEOUT_MS = 60_000
 const PAGE_SIZE = 100
 const MAX_PAGES = 25
@@ -14,7 +13,7 @@ function configuredOrigin() {
 function credentials() {
     const username = process.env.LIFTTRUCKS_API_USERNAME
     const password = process.env.LIFTTRUCKS_API_PASSWORD
-    const apiKey = process.env.LIFTTRUCKS_API_KEY || DEFAULT_API_KEY
+    const apiKey = process.env.LIFTTRUCKS_API_KEY
     if (!username || !password || !apiKey) throw new Error('Lift Trucks API credentials are not configured.')
     return { username, password, apiKey }
 }

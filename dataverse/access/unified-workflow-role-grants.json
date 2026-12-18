@@ -1,9 +1,24 @@
 {
-  "version": 1,
+  "version": 2,
   "status": "approved-for-flag-off-provisioning",
   "baselineRole": "Basic User",
   "depth": "Global",
   "profiles": [
+    {
+      "profile": "quote-creator",
+      "name": "Service Operations - Quote Creator",
+      "additive": true,
+      "tables": {
+        "gr_Quote": ["Create", "Read", "Write", "Delete", "Append", "AppendTo"],
+        "gr_QuoteLine": ["Create", "Read", "Write", "Delete", "Append", "AppendTo"],
+        "gr_PricingItem": ["Read", "AppendTo"],
+        "gr_ServiceFamily": ["Read"],
+        "gr_ServiceFamilyModel": ["Read"],
+        "gr_ServiceLevel": ["Read"],
+        "gr_ServiceLevelInheritance": ["Read"],
+        "gr_ServiceLevelLine": ["Read"]
+      }
+    },
     {
       "profile": "office",
       "name": "Service Operations - Office Admin",
@@ -62,10 +77,13 @@
     "prvCreategr_Mechanic"
   ],
   "notes": [
+    "Quote Creator is additive to an admitted management profile and is assigned to Jess only. It does not grant a management route, pricing maintenance, Job management, Customer editing, assignment or sharing by itself.",
+    "Quote and Quote Line Delete are required by the current editor for explicit quote deletion, removed lines, and cleanup of a header when line creation fails. The UI retains confirmation and save-integrity checks.",
+    "Office Admin supplies the supporting Job, Customer, Site, Equipment, Staff, Contact and Purchase Order Recipient reads/lookup-target privileges; Quote Creator adds packaged-service reads and Pricing Item AppendTo.",
     "Restricted Job and ledger writes require the synchronous server guards; table Write alone is never treated as field authorization.",
     "Office receives Email Dispatch Create only for the guarded initial-dispatch API; generic direct creation is denied by the restricted-access step.",
     "Coordinator and Office Admin readers receive organization-depth Read only for Job Card submissions, time entries, materials, and photos so the authenticated Job drawer can display evidence created by technicians or the service identity.",
     "Job Book Admin receives no Email Dispatch or coordinator Job Schedule Option privilege.",
-    "Job Card private evidence remains separately authorized by the Azure reviewer allowlist."
+    "Job Card private evidence is authorized server-side from the caller's direct or team-derived Dataverse role: System Administrator, Service Operations, or Service Operations - Office Admin."
   ]
 }

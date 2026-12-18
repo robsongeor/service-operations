@@ -52,7 +52,7 @@ test('Job Card progress requests are bounded and use the shared authenticated ba
     })
 })
 
-test('Jobs screen keeps home branch, all branches and personal watchlist as distinct views', () => {
+test('Jobs screen keeps normal worklists, personal watchlist and workflow exceptions distinct', () => {
     const source = readFileSync(new URL('../src/alpha/jobs/JobsScreen.tsx', import.meta.url), 'utf8')
     assert.match(source, /activeCoordinationView === 'watchlist'[\s\S]*watchedJobs[\s\S]*unifiedWorklist\.jobs/)
     assert.match(source, /activeCoordinationView === 'all'/)
@@ -62,7 +62,19 @@ test('Jobs screen keeps home branch, all branches and personal watchlist as dist
     assert.match(views, /Home branch/)
     assert.match(views, /All branches/)
     assert.match(views, /My watchlist/)
+    assert.match(views, /Workflow exceptions/)
     assert.match(views, /watchlistEnabled &&/)
+    assert.match(source, /workflowExceptions: activeCoordinationView === 'exceptions'/)
+    assert.match(source, /GreenTree closed, workflow incomplete/)
+})
+
+test('operational status is read-only in the normal Job editor and coordination table', () => {
+    const core = readFileSync(new URL('../src/alpha/jobs/components/JobCoreFields.tsx', import.meta.url), 'utf8')
+    const table = readFileSync(new URL('../src/alpha/jobs/components/JobsTable.tsx', import.meta.url), 'utf8')
+    assert.match(core, /Updated automatically from dispatch and Job Card processing/)
+    assert.doesNotMatch(core, /JOB_STATUS_OPTIONS/)
+    assert.doesNotMatch(table, /onStatusChange/)
+    assert.match(table, /jobs-table-status-label/)
 })
 
 test('Service Coordination omits the Site Check tab and migrates an old saved selection', () => {

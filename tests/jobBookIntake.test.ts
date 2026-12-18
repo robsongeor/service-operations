@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
     createBlankJobBookRow,
+    applyEquipmentToRow,
     applyIntakeCustomerToRow,
     greenTreeJobStatusLabel,
     timecloudJobStatusLabel,
@@ -23,6 +24,33 @@ import {
     readPersistedJobBookEquipmentIndex,
     writePersistedJobBookEquipmentIndex,
 } from '../src/alpha/job-book/jobBookEquipmentIndexCache.ts'
+
+test('Job Book keeps alternate fleets with the selected Equipment and renders them as compact secondary text', () => {
+    const selected = applyEquipmentToRow(createBlankJobBookRow(0), {
+        id: 'equipment-1',
+        fleet: 'FN100',
+        alternateFleetNumbers: 'AIRNZ-12\nFN100\nCargo 7',
+        serial: 'SERIAL-1',
+        make: 'Still',
+        model: 'RX60',
+        customer: 'Air New Zealand',
+        customerId: 'customer-1',
+        site: 'Cargo',
+        siteId: 'site-1',
+        address: '1 Cargo Road',
+        addressVerified: true,
+        addressNotFoundConfirmed: false,
+        isLocal: false,
+    })
+    assert.equal(selected.alternateFleetNumbers, 'AIRNZ-12\nFN100\nCargo 7')
+
+    const screen = readFileSync(new URL('../src/alpha/job-book/JobBookPrototypeScreen.tsx', import.meta.url), 'utf8')
+    const styles = readFileSync(new URL('../src/alpha/job-book/JobBookPrototypeScreen.css', import.meta.url), 'utf8')
+    assert.match(screen, /parseAlternateFleetNumbers\(row\.alternateFleetNumbers\)/)
+    assert.match(screen, /className="job-book-equipment-alternates"/)
+    assert.match(styles, /\.job-book-equipment-value \.job-book-equipment-alternates/)
+    assert.match(styles, /text-overflow:\s*ellipsis/)
+})
 
 function jwt(claims: Record<string, string>) {
     const payload = Buffer.from(JSON.stringify(claims)).toString('base64url')
@@ -321,7 +349,10 @@ test('Job Book intake reuses the shared Job Equipment field and bounded Customer
     assert.match(screen, /import JobSiteCreatePanel/)
     assert.match(screen, /import JobContactCreatePanel/)
     assert.match(screen, /onAddSite=\{UNIFIED_JOB_RUNTIME && !editingIntakeRow/)
-    assert.match(screen, /onAddContact=\{UNIFIED_JOB_RUNTIME && !editingIntakeRow && intakeContactLookupAvailable/)
+    assert.doesNotMatch(screen, /contactCreatePresentation/)
+    assert.match(screen, /onAddContact=\{intakeContactLookupAvailable/)
+    assert.doesNotMatch(screen, /onAddContact=\{UNIFIED_JOB_RUNTIME/)
+    assert.match(screen, /onCreateContact=\{async \(\{ siteId, \.\.\.input \}\)/)
     assert.match(screen, /onCreate=\{createIntakeSite\}/)
     assert.match(screen, /onCreate=\{createIntakeContact\}/)
     assert.match(relationshipFields, /import JobSiteContactFields/)
@@ -406,6 +437,27 @@ test('shared Job Book relationship dropdowns close when focus moves outside them
     assert.match(coordination, /exclusive-dropdown-open/)
 })
 
+test('new Customer and Site creation is a focused modal and hides stale dependent fields', () => {
+    const screen = readFileSync(new URL('../src/alpha/job-book/JobBookPrototypeScreen.tsx', import.meta.url), 'utf8')
+    const picker = readFileSync(new URL('../src/alpha/shared/customer-relationship/CustomerRelationshipPicker.tsx', import.meta.url), 'utf8')
+    const pickerStyles = readFileSync(new URL('../src/alpha/shared/customer-relationship/CustomerRelationshipPicker.css', import.meta.url), 'utf8')
+    const relationshipFields = readFileSync(new URL('../src/alpha/jobs/components/JobRelationshipFields.tsx', import.meta.url), 'utf8')
+    const equipmentLocation = readFileSync(new URL('../src/alpha/jobs/components/JobEquipmentLocation.tsx', import.meta.url), 'utf8')
+
+    assert.match(picker, /createPortal\(/)
+    assert.match(picker, /role="dialog" aria-modal="true"/)
+    assert.match(picker, /event\.key === 'Escape'/)
+    assert.match(picker, /event\.key !== 'Tab'/)
+    assert.match(pickerStyles, /customer-relationship-create-backdrop[^{]*\{[^}]*backdrop-filter: blur\(4px\)/)
+    assert.match(screen, /onCreateOpenChange=\{\(open\) => \{[\s\S]*setIntakeCustomerCreateOpen\(open\)/)
+    assert.match(screen, /createPresentation="drawer"/)
+    assert.match(screen, /!intakeCustomerCreateOpen && <JobSiteContactFields/)
+    assert.match(relationshipFields, /createPresentation="drawer"/)
+    assert.match(relationshipFields, /!customerCreateOpen && <JobSiteContactFields/)
+    assert.match(equipmentLocation, /createPresentation="drawer"/)
+    assert.match(equipmentLocation, /!createFormOpen && <JobSiteContactFields/)
+})
+
 test('Equipment Change opens a focused replacement search without clearing selected relationships', () => {
     const field = readFileSync(new URL('../src/alpha/jobs/components/JobEquipmentField.tsx', import.meta.url), 'utf8')
     const change = field.slice(field.indexOf('const changeEquipment ='), field.indexOf('const select ='))
@@ -463,6 +515,7 @@ test('Job Book rows use bounded Dataverse pages, server search and infinite scro
     assert.doesNotMatch(api, /while \(nextUrl\)/)
     assert.match(screen, /new IntersectionObserver/)
     assert.match(screen, /infiniteScrollSentinelRef/)
+    assert.match(screen, /root: gridScrollRef\.current/)
     assert.match(screen, /fetchRecentJobBookRows\(token, selectedJobBook, recentNextLink\)/)
     assert.match(screen, /fetchJobBookIntakeRows\(token, selectedJobBook, intakeNextLink\)/)
     assert.match(screen, /fetchJobBookSearchBatch/)
@@ -505,11 +558,16 @@ test('Job Book server filters cover visible columns, escape input and use Auckla
     assert.match(managed, /gr_jobnumber ne null/)
     assert.match(managed, /contains\(gr_description,'Godfrey''s'\)/)
     assert.match(managed, /contains\(gr_Equipment\/gr_fleet,'FN2131'\)/)
+    assert.match(managed, /contains\(gr_Equipment\/gr_alternatefleetnumbers,'FN2131'\)/)
     assert.match(managed, /contains\(gr_Site\/gr_Customer\/gr_name,'Kerrs'\)/)
     assert.match(managed, /createdon ge 2026-10-06T11:00:00\.000Z/)
     assert.match(managed, /createdon lt 2026-10-07T11:00:00\.000Z/)
     assert.match(intake, /contains\(gr_customersnapshot,'Kerrs'\)/)
     assert.match(intake, /contains\(gr_customerpo,'Godfrey''s'\)/)
+    assert.match(intake, /contains\(gr_Equipment\/gr_alternatefleetnumbers,'FN2131'\)/)
+
+    const screen = readFileSync(new URL('../src/alpha/job-book/JobBookPrototypeScreen.tsx', import.meta.url), 'utf8')
+    assert.match(screen, /row\.fleet, row\.alternateFleetNumbers, row\.serial/)
 })
 
 test('TimeCloud status labels distinguish in-flight, confirmed, and failed entry', () => {
@@ -523,6 +581,9 @@ test('Job Book search downloads no more than 100 records in its first batch', as
     const preferences: string[] = []
     globalThis.fetch = async (input, init) => {
         preferences.push(new Headers(init?.headers).get('Prefer') ?? '')
+        if (String(input).includes('/gr_quotes?')) {
+            return new Response(JSON.stringify({ value: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        }
         const managed = String(input).includes('/gr_jobs?')
         const value = Array.from({ length: 50 }, (_, index) => managed ? {
             gr_jobid: `job-${index}`,
@@ -559,7 +620,7 @@ test('Job Book search downloads no more than 100 records in its first batch', as
         const filters = { search: 'Matching', date: '', mechanic: '', equipment: '', customerSite: '' }
         const batch = await fetchJobBookSearchBatch('token', JOB_BOOKS.auckland, filters)
         assert.equal(batch.recentRecords.length + batch.intakeRecords.length, 100)
-        assert.deepEqual(preferences, ['odata.maxpagesize=50', 'odata.maxpagesize=50'])
+        assert.deepEqual(preferences, ['odata.maxpagesize=50', 'odata.maxpagesize=50', 'odata.maxpagesize=100', 'odata.maxpagesize=100'])
     } finally {
         globalThis.fetch = originalFetch
     }
@@ -577,4 +638,12 @@ test('Job Book keeps status in the page header without a duplicated workspace ti
 test('Job Book create drawer does not double-divide the Scheduling section', () => {
     const styles = readFileSync('src/alpha/job-book/JobBookPrototypeScreen.css', 'utf8')
     assert.match(styles, /\.job-book-intake-section\s*>\s*\.job-schedule-section\s*\{[^}]*border-top:\s*0;/s)
+})
+
+test('Job Book grid keeps horizontal overflow reachable within the viewport', () => {
+    const styles = readFileSync(new URL('../src/alpha/job-book/JobBookPrototypeScreen.css', import.meta.url), 'utf8')
+    const gridWrap = styles.slice(styles.indexOf('.job-book-grid-wrap {'), styles.indexOf('.job-book-page-loader {'))
+    assert.match(gridWrap, /max-height: max\(280px, calc\(100dvh - 204px\)\)/)
+    assert.match(gridWrap, /overflow: auto/)
+    assert.match(gridWrap, /scrollbar-gutter: stable/)
 })

@@ -15,12 +15,16 @@ namespace ServiceOperations.JobRegistration
     public sealed class JobWorkflowPlugin : IPlugin
     {
         public const string ManageMessage = "gr_ManageJobBookJob";
+        public const string UnmanageMessage = "gr_UnmanageJobBookJob";
         public const string VoidMessage = "gr_VoidRegisteredJobBookEntry";
         public const string DispatchMessage = "gr_QueueInitialJobDispatch";
         public const string RegistrationVoid = "gr_registrationvoid";
         public const string RegistrationVoidReason = "gr_registrationvoidreason";
         public const string DispatchFingerprint = "gr_jobdispatchfingerprint";
         public const int VoidStage = 122830003;
+        public const int WithTechnician = 122830000;
+        public const int Staging = 122830001;
+        public const int LegacyUnconfirmed = 122830005;
 
         private static readonly Dictionary<string, string> Tables = new Dictionary<string, string> {
             { "auckland", "gr_jobbookentry" }, { "waikato", "gr_waikatojobbookentry" },
@@ -34,7 +38,7 @@ namespace ServiceOperations.JobRegistration
                 throw Failure("CONFIGURATION", "Job workflow changes require a synchronous transactional Custom API.");
             if (context.UserId == Guid.Empty || context.UserId != context.InitiatingUserId)
                 throw Failure("FORBIDDEN", "Job workflow changes must run as the signed-in caller, without impersonation.");
-            if (context.MessageName != ManageMessage && context.MessageName != VoidMessage && context.MessageName != DispatchMessage)
+            if (context.MessageName != ManageMessage && context.MessageName != UnmanageMessage && context.MessageName != VoidMessage && context.MessageName != DispatchMessage)
                 throw Failure("CONFIGURATION", "This operation is not supported.");
 
             // Each Custom API must also have a reviewed ExecutePrivilegeName. The service remains
@@ -52,6 +56,7 @@ namespace ServiceOperations.JobRegistration
         private static void Run(IOrganizationService service, IPluginExecutionContext context)
         {
             if (context.MessageName == ManageMessage) Manage(service, context);
+            else if (context.MessageName == UnmanageMessage) Unmanage(service, context);
             else if (context.MessageName == VoidMessage) Void(service, context);
             else Dispatch(service, context);
         }
@@ -73,6 +78,29 @@ namespace ServiceOperations.JobRegistration
 
             var patch = new Entity("gr_job", jobId) { RowVersion = expected };
             patch[JobRegistrationPlugin.CoordinatorManaged] = true;
+            ConditionalUpdate(service, patch);
+            Output(context, service.Retrieve("gr_job", jobId, new ColumnSet(JobRegistrationPlugin.CoordinatorManaged)), null, false);
+        }
+
+        private static void Unmanage(IOrganizationService service, IPluginExecutionContext context)
+        {
+            RequireOnly(context.InputParameters, "JobId", "ExpectedJobRowVersion");
+            Guid jobId = RequiredId(context.InputParameters, "JobId");
+            string expected = Version(context.InputParameters, "ExpectedJobRowVersion");
+            var job = Find(service, "gr_job", jobId, "gr_jobnumber", JobRegistrationPlugin.CoordinatorManaged, RegistrationVoid);
+            if (job == null) throw Failure("NOT_FOUND", "The Job is no longer available.");
+            if (job.GetAttributeValue<bool>(RegistrationVoid)) throw Failure("INVALID", "A Void Job cannot leave Service coordination.");
+            if (String.IsNullOrWhiteSpace(job.GetAttributeValue<string>("gr_jobnumber")))
+                throw Failure("INVALID", "Delete an unnumbered draft instead of removing it from management.");
+            if (!job.GetAttributeValue<bool>(JobRegistrationPlugin.CoordinatorManaged))
+            {
+                Output(context, job, null, true);
+                return;
+            }
+            if (job.RowVersion != expected) throw Failure("CONFLICT", "The Job changed elsewhere. Reload before removing it from management.");
+
+            var patch = new Entity("gr_job", jobId) { RowVersion = expected };
+            patch[JobRegistrationPlugin.CoordinatorManaged] = false;
             ConditionalUpdate(service, patch);
             Output(context, service.Retrieve("gr_job", jobId, new ColumnSet(JobRegistrationPlugin.CoordinatorManaged)), null, false);
         }
@@ -142,12 +170,13 @@ namespace ServiceOperations.JobRegistration
             string body = Text(context.InputParameters, "Body", 100000, true);
             string fingerprint = Hash(new[] { context.MessageName, context.InitiatingUserId.ToString("D"), requestId.ToString("D"), jobId.ToString("D"), expected, recipient, subject, body });
 
-            var existing = Find(service, "gr_emaildispatch", requestId, DispatchFingerprint, "gr_job");
+            var existing = Find(service, "gr_emaildispatch", requestId, DispatchFingerprint, "gr_job", "gr_emailsent");
             if (existing != null)
             {
                 var existingJob = existing.GetAttributeValue<EntityReference>("gr_job");
                 if (existing.GetAttributeValue<string>(DispatchFingerprint) != fingerprint || existingJob == null || existingJob.LogicalName != "gr_job" || existingJob.Id != jobId)
                     throw Failure("REQUEST_REUSED", "This dispatch request already belongs to different details. Reload the delivery history.");
+                if (existing.GetAttributeValue<bool>("gr_emailsent")) ConfirmDeliveredStatus(service, jobId);
                 DispatchOutput(context, existing.Id, true);
                 return;
             }
@@ -182,6 +211,19 @@ namespace ServiceOperations.JobRegistration
             dispatch[DispatchFingerprint] = fingerprint;
             service.Create(dispatch);
             DispatchOutput(context, requestId, false);
+        }
+
+        private static void ConfirmDeliveredStatus(IOrganizationService service, Guid jobId)
+        {
+            var job = Find(service, "gr_job", jobId, "gr_status", "statecode", RegistrationVoid);
+            if (job == null) throw Failure("NOT_FOUND", "The delivered Job is no longer available.");
+            var status = job.GetAttributeValue<OptionSetValue>("gr_status");
+            var state = job.GetAttributeValue<OptionSetValue>("statecode");
+            if (status == null || (state != null && state.Value != 0) || job.GetAttributeValue<bool>(RegistrationVoid) ||
+                (status.Value != Staging && status.Value != LegacyUnconfirmed)) return;
+            var patch = new Entity("gr_job", jobId) { RowVersion = job.RowVersion };
+            patch["gr_status"] = new OptionSetValue(WithTechnician);
+            ConditionalUpdate(service, patch);
         }
 
         private static void ConditionalUpdate(IOrganizationService service, Entity target)

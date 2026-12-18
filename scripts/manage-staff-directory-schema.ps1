@@ -15,7 +15,9 @@ $entityName = 'gr_mechanic'
 $definitions = @(
     @{ Schema = 'gr_Department'; Logical = 'gr_department'; Display = 'Department'; Kind = 'Choice'; Options = @('Service', 'Accounts', 'Sales', 'Management', 'Other') },
     @{ Schema = 'gr_JobAssignmentEnabled'; Logical = 'gr_jobassignmentenabled'; Display = 'Can be assigned Jobs'; Kind = 'Boolean'; Default = $true },
-    @{ Schema = 'gr_CustomerEmailCcEnabled'; Logical = 'gr_customeremailccenabled'; Display = 'CC on customer emails'; Kind = 'Boolean'; Default = $false }
+    @{ Schema = 'gr_CustomerEmailCcEnabled'; Logical = 'gr_customeremailccenabled'; Display = 'CC on customer emails'; Kind = 'Boolean'; Default = $false },
+    @{ Schema = 'gr_Surname'; Logical = 'gr_surname'; Display = 'Surname'; Kind = 'Text'; MaxLength = 100 },
+    @{ Schema = 'gr_GreenTreeEmployeeCode'; Logical = 'gr_greentreeemployeecode'; Display = 'GreenTree Employee Code'; Kind = 'Text'; MaxLength = 100 }
 )
 
 if (($definitions.Logical | Sort-Object -Unique).Count -ne $definitions.Count) { throw 'Staff Directory schema definition contains duplicate columns.' }
@@ -49,7 +51,7 @@ function Get-Attribute($Service, [string]$LogicalName) {
     catch { if ($_.Exception.Message -match 'not found|does not exist|Could not find') { return $null }; throw }
 }
 function Assert-Attribute($Attribute, $Definition) {
-    $expected = if ($Definition.Kind -eq 'Choice') { 'Picklist' } else { 'Boolean' }
+    $expected = if ($Definition.Kind -eq 'Choice') { 'Picklist' } elseif ($Definition.Kind -eq 'Boolean') { 'Boolean' } else { 'String' }
     if ([string]$Attribute.AttributeType -ne $expected) { throw "Conflict: $entityName.$($Definition.Logical) must be $expected." }
     if ($Definition.Kind -eq 'Choice') {
         $actual = @($Attribute.OptionSet.Options | Sort-Object Value)
@@ -59,8 +61,10 @@ function Assert-Attribute($Attribute, $Definition) {
                 throw "Conflict: $entityName.$($Definition.Logical) choice option $index."
             }
         }
-    } elseif ($Attribute.DefaultValue -ne $Definition.Default) {
+    } elseif ($Definition.Kind -eq 'Boolean' -and $Attribute.DefaultValue -ne $Definition.Default) {
         throw "Conflict: $entityName.$($Definition.Logical) Boolean default."
+    } elseif ($Definition.Kind -eq 'Text' -and $Attribute.MaxLength -ne $Definition.MaxLength) {
+        throw "Conflict: $entityName.$($Definition.Logical) text length."
     }
 }
 function Ensure-Attribute($Service, $Definition, [bool]$Provision) {
@@ -74,13 +78,17 @@ function Ensure-Attribute($Service, $Definition, [bool]$Provision) {
         for ($index = 0; $index -lt $Definition.Options.Count; $index++) {
             $attribute.OptionSet.Options.Add([Microsoft.Xrm.Sdk.Metadata.OptionMetadata]::new((New-Label $Definition.Options[$index]), 122830000 + $index))
         }
-    } else {
+    } elseif ($Definition.Kind -eq 'Boolean') {
         $attribute = [Microsoft.Xrm.Sdk.Metadata.BooleanAttributeMetadata]::new()
         $attribute.DefaultValue = $Definition.Default
         $attribute.OptionSet = [Microsoft.Xrm.Sdk.Metadata.BooleanOptionSetMetadata]::new(
             [Microsoft.Xrm.Sdk.Metadata.OptionMetadata]::new((New-Label 'Yes'), 1),
             [Microsoft.Xrm.Sdk.Metadata.OptionMetadata]::new((New-Label 'No'), 0)
         )
+    } else {
+        $attribute = [Microsoft.Xrm.Sdk.Metadata.StringAttributeMetadata]::new()
+        $attribute.FormatName = [Microsoft.Xrm.Sdk.Metadata.StringFormatName]::Text
+        $attribute.MaxLength = $Definition.MaxLength
     }
     $attribute.SchemaName = $Definition.Schema
     $attribute.DisplayName = New-Label $Definition.Display

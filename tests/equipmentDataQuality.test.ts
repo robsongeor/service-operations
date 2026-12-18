@@ -384,7 +384,8 @@ test('Customer Dashboard reconciles completed Jobs and Equipment state without a
 
 test('Customer Dashboard creates an Equipment Job without broadly reloading the workspace', () => {
     const dashboard = readFileSync(new URL('../src/alpha/customers/CustomerDashboardScreen.tsx', import.meta.url), 'utf8')
-    assert.match(dashboard, /onCreateJob=\{createJob\}/)
+    assert.match(dashboard, /onCreateJob=\{createCustomerJob\}/)
+    assert.match(dashboard, /buildCustomerCoordinatedJobInput\(/)
     assert.doesNotMatch(dashboard, /const jobId = await createJob\(input\)\s+await reload\(\)/)
     assert.match(dashboard, /const newlyCreated = operationalJobs\.filter/)
     assert.match(dashboard, /return \[\.\.\.reconciled, \.\.\.newlyCreated\]/)
@@ -420,7 +421,8 @@ test('Equipment Maintenance separates usage insight from legacy service baseline
     assert.match(drawer, /Default Maintenance Profile/)
     assert.match(drawer, /<details className="equipment-usage-forecast-card">/)
     assert.match(drawer, /<details className="equipment-service-plan-card"/)
-    assert.match(drawer, /<span>Last completed<\/span>/)
+    assert.match(drawer, /plan\?\.lastCompletionAwaitingReview \? 'Service reported' : 'Last completed'/)
+    assert.match(drawer, /Awaiting office review/)
     assert.match(drawer, /<span>Next due by<\/span>/)
     assert.match(drawer, /equipment-service-plan-interval/)
     assert.match(drawer, /lastCompletedSummary/)

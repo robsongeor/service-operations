@@ -39,6 +39,10 @@ deduplicated. The setting does not affect technician photo requests or amendment
 
 - Existing table: `gr_mechanic` / `gr_mechanics`.
 - Added columns: `gr_department`, `gr_jobassignmentenabled`, `gr_customeremailccenabled`.
+- Added and populated columns: `gr_surname`, `gr_greentreeemployeecode`. The initial approved
+  backfill populated 30 active Staff rows on 11 December 2026 and skipped the test-only Staff row.
+- The Staff directory displays and searches surname and GreenTree employee code. Job and technician
+  assignment controls continue to display only `gr_name`.
 - UI mutations: `src/alpha/mechanics/services/mechanicsApi.ts`.
 - Read-only consumers load the applicable Staff classification columns and apply the shared assignment rule client-side. Until
   those columns are provisioned, schema-level `400` responses fall back to the legacy Mechanics

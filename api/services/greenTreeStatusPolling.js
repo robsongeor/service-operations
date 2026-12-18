@@ -46,7 +46,10 @@ function transitionAllowed(fromValue, toValue) {
     const to = normalizedStatus(toValue)
     if (!to || from === to || !from) return true
     if (from === 'open') return to === 'closed' || to === 'finalised'
-    return from === 'closed' && to === 'finalised'
+    // GreenTree permits an invoiced/closed Job to be reopened for further work.
+    // Finalised remains terminal, but a current GreenTree Open result must be
+    // allowed to restore a previously Closed Job to the operational worklists.
+    return from === 'closed' && (to === 'open' || to === 'finalised')
 }
 
 function trustedNextLink(value, origin) {
