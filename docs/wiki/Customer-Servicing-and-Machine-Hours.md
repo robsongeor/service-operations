@@ -32,10 +32,17 @@ The export follows the current Customer, servicing-status, search, Site and owne
 
 ## Where the hours come from
 
-The app prefers trusted dated readings recorded against Jobs. A reading from the final processed Job
-Card can update both that Job and the machine's Last Known Hour Meter. Verified historical GreenTree
-Job-story readings can also contribute to the displayed latest reading and average-usage forecast.
-The Equipment value is used as a fallback when there is no newer trusted Job reading.
+The app prefers trusted dated readings recorded against Jobs. Once all required technician cards for
+an A/B/C Service are submitted, one valid consistent reading can update the Job and the machine's
+Last Known Hour Meter before office processing is finished. The last service and next due point are
+then recalculated immediately and labelled **Awaiting office review**. Final office processing marks
+the Job Complete and confirms that evidence. Verified historical GreenTree Job-story readings can
+also contribute to the displayed latest reading and average-usage forecast. The Equipment value is
+used as a fallback when there is no newer trusted Job reading.
+
+If submitted cards have missing or conflicting meter evidence, servicing is not changed. The Job
+still appears in Completion Review so the office can investigate it without silently accepting an
+uncertain maintenance baseline.
 
 Job History shows the reading saved against each individual Job. It is therefore normal for an older
 Job to show a lower value than the machine's current Last Known Hour Meter.

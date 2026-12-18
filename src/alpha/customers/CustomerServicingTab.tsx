@@ -339,7 +339,8 @@ export default function CustomerServicingTab({
                                 <span className="customer-service-type">{lastCompletedLabel ?? 'No completed service'}</span>
                                 <div className="customer-service-event-details">
                                     <small className="customer-service-hours">{lastCompleted?.gr_lastcompletedhours != null ? `${numberFormatter.format(lastCompleted.gr_lastcompletedhours)} h` : 'Hours not recorded'}</small>
-                                    <small>{lastCompleted?.gr_lastcompleteddate ? `Completed ${formatWofDateOnly(lastCompleted.gr_lastcompleteddate)}` : 'Completion date unavailable'}</small>
+                                    <small>{lastCompleted?.gr_lastcompleteddate ? `${lastCompleted.lastCompletionAwaitingReview ? 'Reported' : 'Completed'} ${formatWofDateOnly(lastCompleted.gr_lastcompleteddate)}` : 'Completion date unavailable'}</small>
+                                    {lastCompleted?.lastCompletionAwaitingReview && <small className="customer-service-awaiting-review">Awaiting office review</small>}
                                 </div>
                             </div>
                         </td>

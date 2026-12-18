@@ -3,6 +3,33 @@
 Reviewed 18 December 2026 against V2 Live and the deployed V3 environment.
 This page is a current summary, not a release history or blanket live-cloud certification.
 
+## REGO renewal workspace — local release candidate, 18 December 2026
+
+Full Access and Service Coordinator navigation now includes a separate `/rego` register for Road
+Registered Equipment. It groups current, due-soon, expired and missing-expiry records, supports
+search and sortable REGO/Customer/expiry columns, stores the due-soon preference per account and
+copies the complete action population as an email-ready table. Renewal saves normalize the
+registration number, require a later Date Only expiry and use the current Equipment ETag so a
+concurrent edit cannot be silently overwritten. The focused tests, complete application suite,
+lint and production build pass. V3 deployment and named-user acceptance are pending.
+
+## Submitted service hours update servicing — local release candidate, 18 December 2026
+
+When every current required technician Job Card has been submitted for a classified A/B/C Service
+Job, the backend now publishes one provisional dated meter reading while moving the Job to
+Completion Review. The Job is not marked Complete and no completion date is invented. The same
+ETag-protected Dataverse transaction advances the Equipment Last Known Hour Meter when the
+submitted reading is not older than its current reading.
+
+Customer Servicing, the Servicing register and Equipment Maintenance treat this trusted provisional
+reading as the latest reported service, immediately recalculate the next due hours/date and label it
+**Awaiting office review**. Final office processing remains authoritative: after GreenTree entry is
+finished it replaces the provisional provenance, records the real completion date and marks the Job
+Complete. Missing, invalid or conflicting submitted meters still move the Job to Completion Review
+but do not alter Job service evidence, Equipment hours or maintenance history. Focused Job Card and
+maintenance suites, the complete API suite, Customer Dashboard suite, focused lint and production
+build pass. V3 deployment and a named-record acceptance check are still pending.
+
 ## Operational Job status ownership — V3 Dev deployed, 18 December 2026
 
 The normal Job editor and Service Coordination table now show operational status as read-only.
@@ -155,6 +182,29 @@ lookup misses. Ninety-nine are not Complete because they do not meet the owner-a
 completion rule. The current post-write audit and zero-write plan are
 `reports/greentree-job-story-completion-reconciliation-2026-12-01.csv` and
 `reports/greentree-job-story-completion-plan-2026-12-01.json`.
+
+## Historical Service completion reconciliation — live, 18 December 2026
+
+A later read-only audit combines the already verified exact Job-story meter provenance with
+positive GreenTree labour. It found 56 incomplete GreenTree-terminal A/B/C Service Jobs eligible
+for a controlled historical completion repair: 40 A, 10 B and six C; seven are Staging and 49 are
+With Technician. Ten other Jobs were held because no positive labour date was available and two
+were held because meter provenance was not exact. The repair uses the latest actual labour work date
+rather than GreenTree's administrative close date. Job 148360 / FN2577 therefore proposes
+27 November 2026 at 4,180 hours, matching its 2.5 posted labour hours and exact GreenTree SMR.
+
+The owner approved the exact 56-record plan with SHA-256 fingerprint
+`8d2dec5899eec141c6e8ebade86039da79cf2c4399fd5834bb0919c14ba34575`. The tool replanned against
+live ETags, matched the approved count and fingerprint, applied all 56 Job updates in one atomic
+Dataverse changeset, and independently verified all 56. Only the Job's status, completion date,
+meter date and bounded provenance changed; Equipment and maintenance plan records were out of
+scope. The pre-change snapshot is retained at
+`.tmp/historical-service-completion-rollback-2026-12-18.json`.
+
+The independent post-write audit found 12 remaining scoped Jobs, zero eligible updates and the same
+12 deliberately held exceptions: ten without positive labour dates and two without exact meter
+provenance. See
+[`docs/historical-service-completion-reconciliation.md`](docs/historical-service-completion-reconciliation.md).
 
 ## Reviewed Job classification corrections — live, 1 December 2026
 

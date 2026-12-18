@@ -10,6 +10,7 @@ const SCREEN_BY_PATH: Readonly<Record<string, OperationalScreenName>> = {
     '/equipment': 'Equipment',
     '/scheduling': 'Scheduling',
     '/wof': 'WOF',
+    '/rego': 'REGO',
 }
 
 type ActiveVisit = {

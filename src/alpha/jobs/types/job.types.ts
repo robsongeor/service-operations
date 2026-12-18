@@ -67,7 +67,7 @@ export type Job = {
     gr_hourmeter?: number | null
     gr_hourmeterreadingtype?: HourMeterReadingType | null
     gr_hourmeterrecordeddate?: string | null
-    /** Immutable meter provenance from office-processed Job Card or verified GreenTree story evidence. */
+    /** Meter provenance from submitted/office-processed Job Card or verified GreenTree story evidence. */
     gr_hourmeterapprovalreference?: string | null
     gr_completeddate?: string | null
     _gr_sitecheck_value?: string | null

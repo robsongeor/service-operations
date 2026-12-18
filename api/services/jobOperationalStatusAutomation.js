@@ -4,6 +4,7 @@ const JOB_STATUS_COMPLETION_REVIEW = 122830004
 const JOB_STATUS_COMPLETE = 122830003
 const JOB_TYPE_SERVICE = 122830001
 const HOUR_METER_READING_TYPE_ACTUAL = 122830000
+const PLANNED_SERVICE_TYPES = new Set([122830000, 122830001, 122830002])
 const MAX_PENDING_RECONCILIATION_JOBS = 100
 const GUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const { enabled: meterApprovalEnabled, syncApprovedMeter, validReadingDate } = require('./jobCardMeterApproval')
@@ -50,9 +51,9 @@ function allRequiredJobCardsProcessed(records) {
     return required.length > 0 && required.every((record) => record.status === 'reviewed')
 }
 
-function completionMeter(records) {
+function lifecycleMeter(records, allowedStatuses, evidenceLabel) {
     const readings = latestTechnicianLifecycles(records)
-        .filter((record) => record.status === 'reviewed' && record.hourMeter != null)
+        .filter((record) => allowedStatuses.has(record.status) && record.hourMeter != null)
         .map((record) => ({
             record,
             hours: record.hourMeter,
@@ -63,10 +64,10 @@ function completionMeter(records) {
     if (readings.some((reading) => !Number.isSafeInteger(reading.hours) || reading.hours < 0
         || !validReadingDate(reading.date) || !GUID.test(reading.equipmentId)
         || !GUID.test(reading.record.reviewId || '') || !GUID.test(reading.record.sourceJobId || ''))) {
-        throw new Error('A processed Job Card has invalid hour-meter evidence. Put it back into follow-up and correct the evidence before completing the Job.')
+        throw new Error(`A ${evidenceLabel} Job Card has invalid hour-meter evidence. Reconcile the evidence before continuing.`)
     }
     if (new Set(readings.map((reading) => reading.equipmentId)).size > 1) {
-        throw new Error('Processed Job Cards refer to different Equipment. Reconcile the Job Cards before completing the Job.')
+        throw new Error(`${evidenceLabel} Job Cards refer to different Equipment. Reconcile the Job Cards before continuing.`)
     }
     readings.sort((left, right) => right.date.localeCompare(left.date)
         || String(right.record.outcomeOn || right.record.reviewedOn || right.record.createdOn || '')
@@ -75,9 +76,21 @@ function completionMeter(records) {
     const latestDate = readings[0].date
     const latest = readings.filter((reading) => reading.date === latestDate)
     if (new Set(latest.map((reading) => reading.hours)).size > 1) {
-        throw new Error(`Processed Job Cards contain different hour-meter readings for ${latestDate}. Reconcile the readings before completing the Job.`)
+        throw new Error(`${evidenceLabel} Job Cards contain different hour-meter readings for ${latestDate}. Reconcile the readings before continuing.`)
     }
     return latest[0]
+}
+
+function completionMeter(records) {
+    return lifecycleMeter(records, new Set(['reviewed']), 'processed')
+}
+
+function submittedMeter(records) {
+    return lifecycleMeter(records, new Set(['pendingReview', 'reviewed']), 'submitted')
+}
+
+function submittedMeterReference(meter) {
+    return [meter.record.reviewId, meter.hours, meter.date, meter.equipmentId, 's'].join('|')
 }
 
 function validEtag(value) {
@@ -217,11 +230,84 @@ async function completeJobAfterAllRequiredCardsProcessed(options) {
     return completeReviewedJob({ ...options, expectedJobEtag: expected.jobEtag })
 }
 
+async function stageSubmittedServiceEvidence({ jobId, records, dataverseOrigin, authorization, expectedJobEtag, fetchImpl = fetch }) {
+    const headers = { Authorization: authorization, Accept: 'application/json' }
+    const jobResponse = await fetchImpl(
+        `${dataverseOrigin}/api/data/v9.2/gr_jobs(${jobId})?$select=gr_jobid,gr_status,statecode,gr_registrationvoid,gr_jobtype,gr_servicetype,gr_hourmeter,gr_hourmeterrecordeddate,gr_hourmeterapprovalreference,_gr_equipment_value`,
+        { headers },
+    )
+    if (!jobResponse.ok) throw new Error('The Job could not be verified for submitted service evidence.')
+    const job = await jobResponse.json()
+    const jobEtag = job['@odata.etag'] || jobResponse.headers.get('ETag') || ''
+    if (String(job.gr_jobid || '').toLowerCase() !== jobId.toLowerCase() || !validEtag(jobEtag)) throw new Error('The Job version could not be verified for submitted service evidence.')
+    if (expectedJobEtag && jobEtag !== expectedJobEtag) throw new Error('The Job changed after its technician returns were checked.')
+    const moveToReviewOnly = () => transitionAllocatedJob({
+        jobId, dataverseOrigin, authorization, expectedJobEtag: jobEtag, fetchImpl,
+        targetStatus: JOB_STATUS_COMPLETION_REVIEW,
+    })
+    if (job.gr_jobtype !== JOB_TYPE_SERVICE || !PLANNED_SERVICE_TYPES.has(job.gr_servicetype)) {
+        return moveToReviewOnly()
+    }
+    if (job.statecode !== 0 || job.gr_registrationvoid === true) throw new Error('The inactive or void Job cannot accept submitted service evidence.')
+    if (![JOB_STATUS_ALLOCATED, JOB_STATUS_COMPLETION_REVIEW].includes(job.gr_status)) return false
+
+    let meter
+    try { meter = submittedMeter(records) } catch { return moveToReviewOnly() }
+    if (!meter) return moveToReviewOnly()
+    const equipmentId = String(job._gr_equipment_value || '').toLowerCase()
+    if (String(meter.record.sourceJobId).toLowerCase() !== jobId.toLowerCase()
+        || !GUID.test(equipmentId) || meter.equipmentId !== equipmentId) {
+        throw new Error('The submitted Job Card Job or Equipment no longer matches. Reconcile the Job before continuing.')
+    }
+    const existingDate = job.gr_hourmeterrecordeddate?.slice(0, 10)
+    const reference = submittedMeterReference(meter)
+    if (existingDate && existingDate > meter.date) return moveToReviewOnly()
+    if (existingDate === meter.date && job.gr_hourmeter != null && job.gr_hourmeter !== meter.hours) return moveToReviewOnly()
+
+    const equipmentResponse = await fetchImpl(
+        `${dataverseOrigin}/api/data/v9.2/gr_equipments(${equipmentId})?$select=gr_equipmentid,gr_currenthourmeter,gr_currenthourmeterrecordeddate`,
+        { headers },
+    )
+    if (!equipmentResponse.ok) throw new Error('The Equipment hour meter could not be verified for submitted service evidence.')
+    const equipment = await equipmentResponse.json()
+    const equipmentEtag = equipment['@odata.etag'] || equipmentResponse.headers.get('ETag') || ''
+    if (String(equipment.gr_equipmentid || '').toLowerCase() !== equipmentId || !validEtag(equipmentEtag)) throw new Error('The Equipment version could not be verified for submitted service evidence.')
+    const currentDate = equipment.gr_currenthourmeterrecordeddate?.slice(0, 10)
+    const advanceEquipment = !currentDate || meter.date >= currentDate
+    const alreadyStaged = job.gr_status === JOB_STATUS_COMPLETION_REVIEW
+        && job.gr_hourmeter === meter.hours && existingDate === meter.date
+        && job.gr_hourmeterapprovalreference === reference
+        && (!advanceEquipment || (equipment.gr_currenthourmeter === meter.hours && currentDate === meter.date))
+    if (alreadyStaged) return false
+
+    const batch = buildCompletionBatch(jobId, jobEtag, {
+        gr_status: JOB_STATUS_COMPLETION_REVIEW,
+        gr_hourmeter: meter.hours,
+        gr_hourmeterrecordeddate: meter.date,
+        gr_hourmeterreadingtype: HOUR_METER_READING_TYPE_ACTUAL,
+        gr_hourmeterapprovalreference: reference,
+    }, advanceEquipment ? {
+        entityPath: `gr_equipments(${equipmentId})`,
+        etag: equipmentEtag,
+        fields: { gr_currenthourmeter: meter.hours, gr_currenthourmeterrecordeddate: meter.date },
+    } : null)
+    const response = await fetchImpl(`${dataverseOrigin}/api/data/v9.2/$batch`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': batch.contentType, 'OData-MaxVersion': '4.0', 'OData-Version': '4.0' },
+        body: batch.body,
+    })
+    const body = await response.text()
+    const nestedFailure = [...body.matchAll(/HTTP\/1\.1\s+(\d{3})/g)].map((match) => Number(match[1])).find((status) => status >= 400)
+    if (response.status === 412 || nestedFailure === 412) throw new Error('The Job or Equipment changed while submitted service evidence was being saved. Refresh and retry.')
+    if (!response.ok || nestedFailure || !/HTTP\/1\.1\s+2\d{2}/.test(body)) throw new Error('Dataverse rejected the submitted service evidence transaction. No partial update was saved.')
+    return true
+}
+
 async function moveJobToCompletionReviewAfterAllRequiredSubmissions(options) {
     if (!allRequiredTechnicianSubmissionsReceived(options.records)) return false
     const expected = await readExpectedReturns({ ...options, origin: options.dataverseOrigin })
     if (!expected.items.length || !expected.items.every((item) => ['received', 'withdrawn'].includes(item.state))) return false
-    return transitionAllocatedJob({ ...options, expectedJobEtag: expected.jobEtag, targetStatus: JOB_STATUS_COMPLETION_REVIEW })
+    return stageSubmittedServiceEvidence({ ...options, expectedJobEtag: expected.jobEtag })
 }
 
 async function reconcilePendingCompletionReviews({
@@ -300,12 +386,15 @@ module.exports = {
     moveJobToCompletionReviewAfterAllRequiredSubmissions,
     completeJobAfterAllRequiredCardsProcessed,
     completeReviewedJob,
+    stageSubmittedServiceEvidence,
     reconcilePendingCompletionReviews,
     returnJobToUnallocatedAfterFinalWithdrawal,
     _test: {
         allRequiredTechnicianSubmissionsReceived,
         allRequiredJobCardsProcessed,
         completionMeter,
+        submittedMeter,
+        submittedMeterReference,
         buildCompletionBatch,
         latestTechnicianLifecycles,
         hasCurrentTechnicianOwnership,

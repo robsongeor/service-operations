@@ -1,0 +1,12 @@
+@import '../wof/WofScreen.css';
+
+.rego-renewal-fields { gap: 14px; }
+.rego-renewal-fields > label { display: grid; gap: 6px; color: #34413a; font-size: .75rem; font-weight: 750; }
+.rego-renewal-fields input { box-sizing: border-box; width: 100%; min-height: 40px; padding: 0 10px; border: 1px solid #ccd5d0; border-radius: 8px; font: inherit; }
+.rego-renewal-summary { display: grid; gap: 7px; margin: 0 0 4px; padding: 12px; border-radius: 8px; background: #f0f5f2; }
+.rego-renewal-summary div { display: grid; grid-template-columns: 105px 1fr; gap: 10px; }
+.rego-renewal-summary dt { color: #6f7873; font-size: .7rem; font-weight: 700; }
+.rego-renewal-summary dd { margin: 0; color: #303934; font-size: .75rem; }
+.rego-screen .wof-table-wrap tbody tr[data-attention="true"] { background: #fffdfa; }
+.rego-equipment-summary { display: block; }
+.rego-equipment-summary strong,.rego-equipment-summary small { display: block; }

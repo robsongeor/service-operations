@@ -7,6 +7,7 @@
 - [Office Admin guide](Office-Admin-Guide)
 - [Customers, Sites and Contacts](Customers-Sites-and-Contacts)
 - [Equipment guide](Equipment-Guide)
+- [REGO management](REGO-Management)
 - [Customer servicing and machine hours](Customer-Servicing-and-Machine-Hours)
 - [Service Coordination](Service-Coordination)
 - [Office Job Card review](Office-Job-Card-Review)

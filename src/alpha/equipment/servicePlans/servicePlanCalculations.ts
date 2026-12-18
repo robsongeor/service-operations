@@ -16,6 +16,7 @@ import {
     calculateEquipmentUsageForecast,
     calculateUsageAdjustedServiceInterval,
     estimateUsageThresholdDate,
+    hasSubmittedJobCardReading,
     resolveLatestHourMeterReading,
 } from './equipmentUsageForecast.ts'
 
@@ -32,6 +33,7 @@ type ServiceCompletionEvidence = ServiceHistoryBaseline & {
     sourcePlanId?: string
     completedJob?: Job
     gr_LastCompletedJob?: EquipmentServicePlan['gr_LastCompletedJob']
+    awaitingOfficeReview?: boolean
 }
 
 function selectLatestSatisfyingBaseline<T extends ServiceHistoryBaseline>(
@@ -71,7 +73,7 @@ export function resolveEffectiveServicePlans(
     const configuration = resolveMaintenanceConfiguration(equipment)
     const equipmentId = equipment?.gr_equipmentid?.toLowerCase()
     const completedJobBaselines = jobs.filter((job) => job.gr_jobtype === JOB_TYPES.SERVICE
-        && job.gr_status === JOB_STATUSES.COMPLETE
+        && (job.gr_status === JOB_STATUSES.COMPLETE || hasSubmittedJobCardReading(job))
         && job.gr_hourmeter != null
         && job.gr_servicetype != null
         && job.gr_servicetype !== SERVICE_TYPES.NONE
@@ -83,6 +85,7 @@ export function resolveEffectiveServicePlans(
             lastCompletedDate: (job.gr_completeddate || job.gr_hourmeterrecordeddate)!,
             lastCompletedHours: job.gr_hourmeter!,
             completedJob: job,
+            awaitingOfficeReview: job.gr_status === JOB_STATUSES.COMPLETION_REVIEW,
         }))
     const savedPlanBaselines: ServiceCompletionEvidence[] = plans.map((candidate) => ({
         serviceType: candidate.gr_servicetype,
@@ -166,7 +169,10 @@ export function resolveEffectiveServicePlans(
     return plans.map((plan) => {
         const latest = selectLatestSatisfyingBaseline(completionEvidence, plan.gr_servicetype, equipment)
         if (!latest || latest.sourcePlanId === plan.gr_equipmentserviceplanid) {
-            return applyOperationalDeferrals(plan, latest)
+            return applyOperationalDeferrals({
+                ...plan,
+                lastCompletionAwaitingReview: latest?.awaitingOfficeReview || undefined,
+            }, latest)
         }
         const level = configuration.serviceLevels[plan.gr_servicetype]
         const completedHours = latest.lastCompletedHours
@@ -183,6 +189,7 @@ export function resolveEffectiveServicePlans(
             gr_LastCompletedJob: latest.completedJob
                 ? { gr_jobid: latest.completedJob.gr_jobid, gr_jobnumber: latest.completedJob.gr_jobnumber }
                 : latest.gr_LastCompletedJob,
+            lastCompletionAwaitingReview: latest.awaitingOfficeReview || undefined,
         }
         return applyOperationalDeferrals(effectivePlan, latest)
     })

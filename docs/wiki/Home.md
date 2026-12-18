@@ -32,6 +32,7 @@ a separate change is announced.
 - [Office Admin guide](Office-Admin-Guide)
 - [Customers, Sites and Contacts](Customers-Sites-and-Contacts)
 - [Equipment guide](Equipment-Guide)
+- [REGO management](REGO-Management)
 - [Customer servicing and machine hours](Customer-Servicing-and-Machine-Hours)
 - [Service Coordination](Service-Coordination)
 - [Office Job Card review](Office-Job-Card-Review)
@@ -48,8 +49,13 @@ a separate change is announced.
   after evidence is already present.
 - Customer Servicing can sort independently by Hours remaining or Due date and export the filtered
   schedule to CSV.
-- Completed Job Card readings and verified historical GreenTree Job readings contribute to machine
-  hours and average-usage forecasting.
+- The separate **REGO** register groups road-registered Equipment by renewal condition, records a
+  guarded new expiry and copies the complete action list for email.
+- When all required cards for an A/B/C Service are submitted, valid consistent service hours/date
+  update servicing immediately as **Awaiting office review**; final office processing still marks
+  the Job Complete.
+- Submitted and completed Job Card readings, plus verified historical GreenTree Job readings,
+  contribute to machine hours and average-usage forecasting.
 
 ## Important rules
 

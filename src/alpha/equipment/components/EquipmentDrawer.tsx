@@ -1213,7 +1213,7 @@ export default function EquipmentDrawer(props: Props) {
                                     ? `Usage estimate · ${usageForecast?.confidenceScore ?? 0}% confidence`
                                     : 'Default profile fallback · usage confidence below 40% or forecast unavailable'
                                 const lastCompletedSummary = plan?.gr_LastCompletedJob?.gr_jobnumber
-                                    ? `Job ${plan.gr_LastCompletedJob.gr_jobnumber} · ${plan.gr_lastcompletedhours != null ? `${plan.gr_lastcompletedhours.toLocaleString('en-NZ')} hours` : 'hours not recorded'}`
+                                    ? `Job ${plan.gr_LastCompletedJob.gr_jobnumber} · ${plan.gr_lastcompletedhours != null ? `${plan.gr_lastcompletedhours.toLocaleString('en-NZ')} hours` : 'hours not recorded'}${plan.lastCompletionAwaitingReview ? ' · Awaiting office review' : ''}`
                                     : 'No completed Job linked'
                                 return <details className="equipment-service-plan-card" key={serviceType}>
                                     <summary>
@@ -1222,7 +1222,7 @@ export default function EquipmentDrawer(props: Props) {
                                             <span className={`equipment-maintenance-status status-${status?.toLowerCase().replace(' ', '-') ?? 'unknown'}`}>{status ?? 'Not Configured'}</span>
                                         </div>
                                         <div className="equipment-service-plan-glance">
-                                            <div><span>Last completed</span><strong>{plan?.gr_lastcompleteddate ? formatDate(plan.gr_lastcompleteddate) : 'Not recorded'}</strong><small>{lastCompletedSummary}</small></div>
+                                            <div><span>{plan?.lastCompletionAwaitingReview ? 'Service reported' : 'Last completed'}</span><strong>{plan?.gr_lastcompleteddate ? formatDate(plan.gr_lastcompleteddate) : 'Not recorded'}</strong><small>{lastCompletedSummary}</small></div>
                                             <div><span>Next due by</span><strong>{nextDueLabel}</strong><small>{nextDueStatus}</small></div>
                                         </div>
                                     </summary>
@@ -1233,9 +1233,9 @@ export default function EquipmentDrawer(props: Props) {
                                             <div><dt>{deferral ? 'Operational Due Date' : 'Stored Due Date'}</dt><dd>{plan?.gr_nextduedate ? formatDate(plan.gr_nextduedate) : '-'}</dd></div>
                                             <div><dt>Hours Remaining</dt><dd>{remaining == null ? '-' : remaining < 0 ? `${Math.abs(remaining)} overdue` : remaining}</dd></div>
                                             <div><dt>Projected Hour Date</dt><dd>{estimatedHourDueDate ? formatDate(estimatedHourDueDate) : '-'}</dd></div>
-                                            <div><dt>Last Completed Date</dt><dd>{plan?.gr_lastcompleteddate ? formatDate(plan.gr_lastcompleteddate) : '-'}</dd></div>
-                                            <div><dt>Last Completed Hours</dt><dd>{plan?.gr_lastcompletedhours ?? '-'}</dd></div>
-                                            <div><dt>Last Completed Job</dt><dd>{plan?.gr_LastCompletedJob?.gr_jobnumber || '-'}</dd></div>
+                                            <div><dt>{plan?.lastCompletionAwaitingReview ? 'Reported Service Date' : 'Last Completed Date'}</dt><dd>{plan?.gr_lastcompleteddate ? formatDate(plan.gr_lastcompleteddate) : '-'}</dd></div>
+                                            <div><dt>{plan?.lastCompletionAwaitingReview ? 'Reported Service Hours' : 'Last Completed Hours'}</dt><dd>{plan?.gr_lastcompletedhours ?? '-'}</dd></div>
+                                            <div><dt>{plan?.lastCompletionAwaitingReview ? 'Submitted Service Job' : 'Last Completed Job'}</dt><dd>{plan?.gr_LastCompletedJob?.gr_jobnumber || '-'}</dd></div>
                                             {deferral && <>
                                                 <div><dt>Technical Due Hour</dt><dd>{deferral.technicalDueHours ?? '-'}</dd></div>
                                                 <div><dt>Technical Due Date</dt><dd>{deferral.technicalDueDate ? formatDate(deferral.technicalDueDate) : '-'}</dd></div>

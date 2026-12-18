@@ -19,7 +19,8 @@ L = legacy JobBookOnly. These are navigation boundaries, not server authorizatio
 | `/job-book` | Job Book; live owner is still named JobBookPrototypeScreen | F/C/O/B/L |
 | `/job-card-reviews`, `/job-card-reviews/:reviewId` | Office review queue/workspace | F/C/O |
 | `/scheduling` | Scheduler | F/C |
-| `/wof` | WOF/REGO | F/C |
+| `/wof` | WOF inspection and Job workflow | F/C |
+| `/rego` | Registration renewal register | F/C |
 | `/servicing` | Upcoming Equipment servicing register and Service Job creation | F/C |
 | `/quotes` | Quotes; O read-only unless the additive Quote Creator claim is assigned | F/C/O |
 | `/pricing` | Pricing | F/C |

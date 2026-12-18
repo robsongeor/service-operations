@@ -13,6 +13,7 @@ export const SERVICE_COORDINATOR_NAVIGATION_PATHS = [
     '/customers',
     '/equipment',
     '/wof',
+    '/rego',
     '/servicing',
     '/jobs',
     '/job-card-reviews',

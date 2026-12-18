@@ -338,7 +338,7 @@ test('App and Sidebar enforce the Service Coordinator screen boundary', () => {
     assert.ok(coordinatorRoutes)
     assert.match(coordinatorRoutes, /Navigate to="\/jobs"/)
     assert.match(coordinatorRoutes, /path="\*" element=\{<AccessDeniedScreen/)
-    for (const route of ['/customers', '/equipment', '/wof', '/servicing', '/jobs', '/job-card-reviews', '/job-book', '/scheduling', '/quotes', '/pricing']) {
+    for (const route of ['/customers', '/equipment', '/wof', '/rego', '/servicing', '/jobs', '/job-card-reviews', '/job-book', '/scheduling', '/quotes', '/pricing']) {
         assert.ok(coordinatorRoutes.includes(`path="${route}"`), `allowed route ${route}`)
         assert.ok(access.includes(`'${route}'`), `navigation path ${route}`)
     }

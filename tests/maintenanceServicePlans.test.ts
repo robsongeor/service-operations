@@ -40,6 +40,7 @@ import {
     resolveLatestHourMeterReading,
     shouldAdvanceCurrentHourMeter,
     hasApprovedJobCardReading,
+    hasSubmittedJobCardReading,
     hasVerifiedGreenTreeStoryReading,
 } from '../src/alpha/equipment/servicePlans/equipmentUsageForecast.ts'
 import { JOB_STATUSES } from '../src/alpha/jobs/types/jobStatus.types.ts'
@@ -177,6 +178,37 @@ test('office-processed open Job readings contribute to usage without marking a s
         assert.equal(hasApprovedJobCardReading(edited), false)
         assert.equal(calculateEquipmentUsageForecast(forecastEquipment, [edited], new Date('2026-01-22T00:00:00Z')).readingCount, 0)
     }
+})
+
+test('all-required submitted Service evidence updates provisional servicing without completing the Job', () => {
+    const submitted = {
+        ...meterJob(JOB_TYPES.SERVICE, '2026-11-27', 4180, JOB_STATUSES.COMPLETION_REVIEW),
+        gr_jobid: 'submitted-service-a',
+        gr_jobnumber: '148360',
+        gr_completeddate: null,
+        gr_servicetype: SERVICE_TYPES.A,
+        gr_hourmeterrecordeddate: '2026-11-27',
+        gr_hourmeterapprovalreference: '00000000-0000-4000-8000-000000000004|4180|2026-11-27|equipment-1|s',
+    }
+    const plans = [{
+        ...plan(SERVICE_TYPES.A, 3406, '2027-02-05'),
+        gr_lastcompleteddate: '2026-08-05',
+        gr_lastcompletedhours: 3156,
+    }]
+    const [effective] = resolveEffectiveServicePlans(plans, { ...forecastEquipment, ...ICE }, [submitted])
+
+    assert.equal(hasSubmittedJobCardReading(submitted), true)
+    assert.equal(submitted.gr_status, JOB_STATUSES.COMPLETION_REVIEW)
+    assert.equal(submitted.gr_completeddate, null)
+    assert.equal(effective.gr_lastcompletedhours, 4180)
+    assert.equal(effective.gr_lastcompleteddate, '2026-11-27')
+    assert.equal(effective.gr_nextduehours, 4430)
+    assert.equal(effective.gr_nextduedate, '2027-05-27')
+    assert.equal(effective.lastCompletionAwaitingReview, true)
+    assert.equal(resolveLatestHourMeterReading(forecastEquipment, [submitted])?.hours, 4180)
+
+    assert.equal(hasSubmittedJobCardReading({ ...submitted, gr_status: JOB_STATUSES.ALLOCATED }), false)
+    assert.equal(hasSubmittedJobCardReading({ ...submitted, gr_hourmeter: 4181 }), false)
 })
 
 test('verified GreenTree closed Job readings contribute to usage without completing the Job', () => {

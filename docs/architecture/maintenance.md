@@ -100,6 +100,23 @@ history from completed Jobs, while Checkover contributes usage evidence without 
 service level. Saved historical plan baselines are a fallback for earlier maintenance that has no
 Job representation.
 
+There is one deliberately provisional exception for current digital Job Cards. Once every required
+technician return for a classified A/B/C Service is submitted, an internally consistent dated meter
+is saved against the Completion Review Job and may advance the Equipment current meter. The
+maintenance resolver uses that Job as the latest reported service so due hours and dates do not stay
+falsely overdue during office processing. Views label the result **Awaiting office review**. No Job
+completion date or Complete status is created until every required card has been processed in the
+office workflow. Invalid, missing, mismatched or same-day conflicting readings do not change the
+maintenance baseline; the Job still enters Completion Review for investigation.
+
+Older GreenTree-terminal Jobs are not considered completed merely because GreenTree is Closed or
+Finalised. The bounded historical repair additionally requires an exact previously verified
+Job-story meter, a fresh matching GreenTree SMR, and positive posted labour. When all evidence
+agrees, the latest labour work date is the service date; the later administrative GreenTree close
+date is not substituted. The repair updates the Job only, so the normal completed-Job resolver then
+derives the effective A/B/C history and latest reading without rewriting Equipment or saved plan
+baselines. See [Historical Service completion reconciliation](../historical-service-completion-reconciliation.md).
+
 ### Controlled service deferral
 
 A completed smaller service may defer a larger outstanding service when the larger service would
@@ -255,6 +272,10 @@ visible for review instead of receiving an invented completion date or hour read
   The current Job Number, reading, recorded date and external status must all still match. Missing,
   decimal, conflicting and extreme SMRs remain excluded, and this evidence never establishes an
   A/B/C service-completion baseline by itself.
+- When every current required Job Card has been submitted for a classified A/B/C Service, a valid
+  consistent dated meter supplies provisional service history and can advance the Equipment current
+  meter in one ETag-protected transaction. This evidence is visibly awaiting office review and does
+  not mark the Job Complete.
 - When every current required Job Card has been office-processed, the server-owned completion path
   writes the selected latest dated Actual reading to the Job and advances the Equipment current-meter
   snapshot in the same ETag-protected transaction when the reading is not older. This terminal path

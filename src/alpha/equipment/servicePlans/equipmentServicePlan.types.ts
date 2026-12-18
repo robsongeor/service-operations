@@ -54,6 +54,8 @@ export type EquipmentServicePlan = {
     gr_active: boolean
     _gr_equipment_value?: string | null
     gr_LastCompletedJob?: { gr_jobid: string; gr_jobnumber?: string | null }
+    /** Derived from all required submitted Job Cards; final office processing is still pending. */
+    lastCompletionAwaitingReview?: boolean
     /** Derived operational state. This is never persisted as completion history. */
     operationalDeferral?: ServicePlanDeferral
 }

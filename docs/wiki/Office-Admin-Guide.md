@@ -87,10 +87,12 @@ For a submitted card:
 4. When GreenTree entry is genuinely complete, use the completion action and provide any requested
    reference or hour-meter confirmation.
 
-When every current required Job Card is submitted and office-processed, the system can close the
-operational Job after any submitted hour-meter reading has been safely applied or superseded. A
-pending or conflicting meter keeps the Job in Completion Review. Office processing does not itself
-send information to GreenTree.
+When every current required Job Card for a classified A/B/C Service is submitted, a valid consistent
+dated meter immediately updates the provisional service history and can advance the machine's Last
+Known Hour Meter. Servicing labels it **Awaiting office review**; the Job remains in Completion
+Review with no completion date while you finish GreenTree entry. Conflicting or missing readings do
+not change servicing. When every required card is office-processed, the system confirms the evidence
+and can close the operational Job. Office processing does not itself send information to GreenTree.
 
 For Job Book corrections, also check the Job Type in **Edit entry**. Service requires the correct
 Checkover/A/B/C subtype. WOF and Site Check remain in their specialist workflows; changing Job Type

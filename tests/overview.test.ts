@@ -11,7 +11,7 @@ test('Overview is an operational launch dashboard using shared page structure an
     assert.match(app, /path="\/" element=\{<OverviewScreen \/>\}/)
     assert.match(screen, /<PageHeader/)
     assert.match(screen, /Customer[\s\S]*Site[\s\S]*Equipment[\s\S]*Job/)
-    for (const path of ['/jobs', '/site-checks', '/chargeable-invoices', '/quotes', '/customers', '/equipment', '/equipment-map', '/wof', '/staff', '/pricing']) {
+    for (const path of ['/jobs', '/site-checks', '/chargeable-invoices', '/quotes', '/customers', '/equipment', '/equipment-map', '/wof', '/rego', '/staff', '/pricing']) {
         assert.match(screen, new RegExp(`path: '${path.replace('/', '\\/')}'|to="${path.replace('/', '\\/')}"`))
     }
     assert.doesNotMatch(screen, /Math\.random|placeholder metric|fake/i)

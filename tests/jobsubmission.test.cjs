@@ -781,6 +781,109 @@ test('all required submissions move only an Allocated Job to Completion Review',
     assert.equal(protectedWrites, 0)
 })
 
+test('all required submitted Service cards atomically publish provisional maintenance evidence', async () => {
+    const jobId = '00000000-0000-4000-8000-000000000001'
+    const equipmentId = '00000000-0000-4000-8000-000000000002'
+    const technicianId = '00000000-0000-4000-8000-000000000003'
+    const reviewId = '00000000-0000-4000-8000-000000000004'
+    const records = [{
+        tokenHash: 'submitted-service', reviewId, sourceJobId: jobId, equipmentId, technicianId,
+        assignmentId: '', status: 'pendingReview', hourMeter: 4180, hourMeterRecordedDate: '2026-11-27',
+        createdOn: '2026-11-27T01:00:00Z', submittedOn: '2026-11-27T03:00:00Z',
+    }]
+    const calls = []
+    const updated = await statusAutomation.moveJobToCompletionReviewAfterAllRequiredSubmissions({
+        jobId,
+        records,
+        dataverseOrigin: 'https://example.crm.dynamics.com',
+        authorization: 'Bearer application-token',
+        fetchImpl: async (url, options = {}) => {
+            calls.push({ url: String(url), options })
+            if (String(url).includes('/gr_jobassignments?')) return Response.json({ value: [] })
+            if (String(url).includes('/gr_equipments(')) return Response.json({
+                gr_equipmentid: equipmentId,
+                gr_currenthourmeter: 4000,
+                gr_currenthourmeterrecordeddate: '2026-10-01',
+                '@odata.etag': 'W/"9"',
+            })
+            if (String(url).endsWith('/$batch')) return new Response([
+                'HTTP/1.1 204 No Content',
+                'HTTP/1.1 204 No Content',
+            ].join('\r\n'), { status: 200 })
+            return Response.json({
+                gr_jobid: jobId,
+                _gr_mechanic_value: technicianId,
+                _gr_equipment_value: equipmentId,
+                gr_status: statusAutomation._test.JOB_STATUS_ALLOCATED,
+                gr_jobtype: 122830001,
+                gr_servicetype: 122830000,
+                gr_hourmeter: null,
+                gr_hourmeterrecordeddate: null,
+                gr_hourmeterapprovalreference: null,
+                statecode: 0,
+                gr_registrationvoid: false,
+                '@odata.etag': 'W/"8"',
+            })
+        },
+    })
+    assert.equal(updated, true)
+    const batch = calls.find((call) => call.url.endsWith('/$batch'))
+    assert.ok(batch)
+    assert.match(batch.options.body, /"gr_status":122830004/)
+    assert.match(batch.options.body, /"gr_hourmeter":4180/)
+    assert.match(batch.options.body, /"gr_hourmeterrecordeddate":"2026-11-27"/)
+    assert.match(batch.options.body, /"gr_currenthourmeter":4180/)
+    assert.match(batch.options.body, new RegExp(`${reviewId}\\|4180\\|2026-11-27\\|${equipmentId}\\|s`))
+    assert.doesNotMatch(batch.options.body, /gr_completeddate/)
+})
+
+test('conflicting submitted Service meters move to review without changing maintenance evidence', async () => {
+    const id = (suffix) => `00000000-0000-4000-8000-${String(suffix).padStart(12, '0')}`
+    const records = [4180, 4190].map((hourMeter, index) => ({
+        tokenHash: `submitted-${index}`,
+        reviewId: id(index + 4),
+        sourceJobId: id(1),
+        equipmentId: id(2),
+        technicianId: id(index + 10),
+        assignmentId: id(index + 20),
+        status: 'pendingReview',
+        hourMeter,
+        hourMeterRecordedDate: '2026-11-27',
+        createdOn: `2026-11-27T0${index + 1}:00:00Z`,
+    }))
+    const calls = []
+    const updated = await statusAutomation.stageSubmittedServiceEvidence({
+        jobId: id(1),
+        records,
+        dataverseOrigin: 'https://example.crm.dynamics.com',
+        authorization: 'Bearer application-token',
+        expectedJobEtag: 'W/"8"',
+        fetchImpl: async (url, options = {}) => {
+            calls.push({ url: String(url), options })
+            if (options.method === 'PATCH') return new Response(null, { status: 204 })
+            return Response.json({
+                gr_jobid: id(1),
+                _gr_equipment_value: id(2),
+                gr_status: statusAutomation._test.JOB_STATUS_ALLOCATED,
+                gr_jobtype: 122830001,
+                gr_servicetype: 122830000,
+                gr_hourmeter: null,
+                gr_hourmeterrecordeddate: null,
+                gr_hourmeterapprovalreference: null,
+                statecode: 0,
+                gr_registrationvoid: false,
+                '@odata.etag': 'W/"8"',
+            })
+        },
+    })
+
+    assert.equal(updated, true)
+    assert.equal(calls.some((call) => call.url.endsWith('/$batch')), false)
+    assert.equal(calls.some((call) => call.url.includes('/gr_equipments(')), false)
+    const patchCall = calls.find((call) => call.options.method === 'PATCH')
+    assert.deepEqual(JSON.parse(patchCall.options.body), { gr_status: statusAutomation._test.JOB_STATUS_COMPLETION_REVIEW })
+})
+
 test('scheduled reconciliation retries submitted Job Cards and reports blocked Jobs without exposing identifiers', async () => {
     const histories = new Map([
         ['00000000-0000-4000-8000-000000000001', [

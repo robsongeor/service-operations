@@ -57,6 +57,7 @@
 .servicing-table-wrap .servicing-event-details small { margin: 0; white-space: nowrap; }
 .servicing-table-wrap .servicing-event-hours { color: #20382d; font-size: .78rem; font-weight: 790; }
 .servicing-table-wrap .servicing-deferral { color: #805b0a; font-size: .68rem; font-weight: 720; }
+.servicing-table-wrap .servicing-awaiting-review { color: #805b0a; font-size: .68rem; font-weight: 760; }
 .servicing-due-cell { min-width: 166px; }
 .servicing-due-summary { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; align-items: center; gap: 2px 6px; min-width: 148px; font-variant-numeric: tabular-nums; }
 .servicing-due-summary > strong { grid-column: 1; grid-row: 1; color: #1c3026; font-size: .88rem; font-weight: 820; line-height: 1.12; }

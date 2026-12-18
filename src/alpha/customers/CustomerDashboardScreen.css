@@ -240,6 +240,7 @@
 .customer-servicing-table .customer-service-event-details small { margin: 0; white-space: nowrap; }
 .customer-servicing-table .customer-service-event-details .customer-service-hours { color: #20382d; font-size: .78rem; font-weight: 790; }
 .customer-servicing-table .customer-service-event-details .customer-service-deferral { color: #805b0a; font-size: .68rem; font-weight: 720; }
+.customer-servicing-table .customer-service-event-details .customer-service-awaiting-review { color: #805b0a; font-size: .68rem; font-weight: 760; }
 .customer-service-due-cell { min-width: 166px; }
 .customer-service-due { display: grid; grid-template-columns: auto auto 1fr; grid-template-rows: auto auto; align-items: center; gap: 2px 6px; min-width: 148px; font-variant-numeric: tabular-nums; }
 .customer-service-due .customer-maintenance-status { grid-column: 3; grid-row: 1; justify-self: end; padding: 3px 7px; font-size: .65rem; }

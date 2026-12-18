@@ -39,7 +39,7 @@ export type OperationalQueryMetric = Readonly<{
     payloadBytes: number
 }>
 
-export type OperationalScreenName = 'Jobs' | 'Customer Dashboard' | 'Equipment' | 'Scheduling' | 'WOF' | 'Analytics'
+export type OperationalScreenName = 'Jobs' | 'Customer Dashboard' | 'Equipment' | 'Scheduling' | 'WOF' | 'REGO' | 'Analytics'
 
 export type OperationalScreenMetric = Readonly<{
     screen: OperationalScreenName

@@ -39,6 +39,15 @@ search, as a rich HTML table with a tab-separated fallback for email clients. It
 already-loaded projection and includes the linked Job Number when one exists; copying performs no
 additional Dataverse read or mutation.
 
+The separate `/rego` workspace owns registration renewal monitoring. It reuses the shared Equipment
+projection and road-registration eligibility, but does not create Jobs or WOF Inspections. It shows
+Action Required, Due Soon, Expired, Missing Expiry, Current and All views; its configurable due-soon
+threshold and selected sort are stored per signed-in browser account. Renewal writes only the
+normalized registration number and Date Only REGO expiry under the Equipment ETag. A `412` conflict
+is surfaced for reload/review, and the successful write invalidates shared Equipment and dependent
+Customer/Map queries. The Settings action can copy the complete action population into escaped HTML
+and tab-separated email formats without changing Dataverse.
+
 ### Progressive data-loading contract
 
 The WOF register starts with the shared cached Equipment projection and the account-scoped
@@ -79,6 +88,8 @@ See `docs/wof-dataverse-schema.md` for schema detail.
 
 `equipmentCompliance.ts` owns typed compliance choices and eligibility. Shared Date Only
 helpers parse, format, load, and save WOF and registration dates without timezone shifts.
+`RegoScreen`, `regoRules` and `regoApi` own the focused renewal queue, validation and guarded
+Equipment update. WOF and REGO share Equipment facts but retain separate operational workflows.
 
 ## Important Business Rules
 

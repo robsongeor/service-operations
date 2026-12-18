@@ -16,6 +16,7 @@ const menuItems = [
     { label: 'Servicing', shortLabel: 'SV', path: '/servicing' },
     { label: 'Equipment Map', shortLabel: 'M', path: '/equipment-map' },
     { label: 'WOF', shortLabel: 'W', path: '/wof' },
+    { label: 'REGO', shortLabel: 'R', path: '/rego' },
     { label: 'Service coordination', shortLabel: 'SC', path: '/jobs' },
     { label: 'Job Import', shortLabel: 'JI', path: '/job-import' },
     { label: 'Equipment Photos', shortLabel: 'P', path: '/equipment-photos' },

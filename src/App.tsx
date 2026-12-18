@@ -24,6 +24,7 @@ const MechanicsScreen = lazy(() => import('./alpha/mechanics/MechanicsScreen'))
 const EquipmentScreen = lazy(() => import('./alpha/equipment/EquipmentScreen'))
 const CustomerDashboardScreen = lazy(() => import('./alpha/customers/CustomerDashboardScreen'))
 const WofScreen = lazy(() => import('./alpha/wof/WofScreen'))
+const RegoScreen = lazy(() => import('./alpha/rego/RegoScreen'))
 const ServicingScreen = lazy(() => import('./alpha/servicing/ServicingScreen'))
 const TechnicianJobSubmissionPage = lazy(() => import('./alpha/portal/TechnicianJobSubmissionPage'))
 const SiteChecksScreen = lazy(() => import('./alpha/site-checks/SiteChecksScreen'))
@@ -112,6 +113,7 @@ function App() {
             <Route path="/quotes" element={<QuotesScreen key={signedInUser?.storageId || 'account-pending'} />} />
             <Route path="/pricing" element={<PricingScreen />} />
             <Route path="/wof" element={<WofScreen key={signedInUser?.storageId || 'account-pending'} accountId={signedInUser?.storageId || 'account-pending'} />} />
+            <Route path="/rego" element={<RegoScreen key={signedInUser?.storageId || 'account-pending'} accountId={signedInUser?.storageId || 'account-pending'} />} />
             <Route path="/servicing" element={<ServicingScreen />} />
             <Route path="*" element={<AccessDeniedScreen access={access} user={signedInUser} restrictedRoute />} />
           </Routes> : access.mode === 'job-book-only' ? <Routes>
@@ -165,6 +167,7 @@ function App() {
               ? <ServicePricingScreen />
               : <AccessDeniedScreen access={access} user={signedInUser} restrictedRoute />} />
             <Route path="/wof" element={<WofScreen key={signedInUser?.storageId || 'account-pending'} accountId={signedInUser?.storageId || 'account-pending'} />} />
+            <Route path="/rego" element={<RegoScreen key={signedInUser?.storageId || 'account-pending'} accountId={signedInUser?.storageId || 'account-pending'} />} />
             <Route path="/servicing" element={<ServicingScreen />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>}

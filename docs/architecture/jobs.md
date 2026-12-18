@@ -542,7 +542,7 @@ intake, but Site suggestions require a linked Customer.
 | Staging (stored as `Unallocated`) | The Job is being prepared and has not yet been successfully dispatched. A technician may be tentatively selected without changing this lifecycle state. | New operational Jobs begin here. A final technician withdrawal may return a With Technician Job here when no current technician ownership remains. |
 | With Technician (stored as `Allocated`) | At least one technician has been successfully sent the Job. This covers queued, travelling and in-progress work; it does not claim that work has physically started. | A confirmed Job Card dispatch moves only a Staging Job to With Technician. Selecting a mechanic without dispatching does not move the Job. |
 | Action Required | Legacy lifecycle value for a Job deliberately diverted from the normal workflow. | This is the user-facing name of the existing `Waiting for parts` Dataverse option. New follow-up uses Office Attention/current office action instead of freely changing lifecycle status. Its numeric option-set value is unchanged. |
-| Completion Review | Every current required technician return has been received and the submitted evidence needs office processing before operational completion. | The latest lifecycle for every required current assignment must be received or explicitly withdrawn. Action Required is never automatically overridden. |
+| Completion Review | Every current required technician return has been received and the submitted evidence needs office processing before operational completion. A classified A/B/C Service may already supply provisional service hours and date at this stage. | The latest lifecycle for every required current assignment must be received or explicitly withdrawn. Action Required is never automatically overridden. |
 | Complete | Operational completion is accepted with required evidence and type-specific side effects. | GreenTree closure alone must not complete a job with missing evidence (owner decision 10 October). Technician answers/submission alone never set Complete. |
 
 **Staging** and **With Technician** are the agreed coordinator-facing labels. The existing
@@ -606,6 +606,17 @@ submitted date is not older than the Equipment snapshot, advances `gr_currenthou
 snapshot is retained while the completed Job still keeps its historical reading. The transition
 accepts With Technician or Completion Review, stamps the server completion date, and does not depend
 on GreenTree Closed/Finalised. It does not invent missing readings or perform WOF side effects.
+
+Classified A/B/C Service Jobs publish an earlier provisional maintenance event when every current
+required Job Card is submitted. The server selects the same latest dated current-lifecycle reading,
+rejects invalid or conflicting evidence, verifies Job and Equipment identity, and atomically writes
+the Job reading/provisional provenance, Completion Review status and a not-older Equipment current
+meter. It deliberately does not write `gr_completeddate` or mark the Job Complete. The maintenance
+resolver can therefore show the reported service and recalculate its next due point immediately,
+with an **Awaiting office review** label, while office staff finish GreenTree entry. Final office
+processing replaces the provisional provenance and records authoritative completion. Missing or
+conflicting meter evidence never blocks the lifecycle move to Completion Review, but it does block
+the provisional meter and service-history update.
 
 For Service work, Checkover/A/B/C must already be saved on the Job. Completing an A/B/C Job makes
 that Job available to the existing cumulative servicing-history resolver; no Equipment Service Plan
@@ -677,8 +688,9 @@ The status-specific polling and provisioning contract is documented in
   old saved Site Check selection to the supported managed-work view while preserving status,
   search, sorting, office/scheduled filters, reset behavior and sticky-column preferences.
 - Job Status and Job Card Status are never interchangeable.
-- Completion Review is not completion until every current required card is processed and its latest
-  dated meter evidence can be reconciled without an Equipment mismatch or same-day conflict.
+- Completion Review is not completion. A classified A/B/C Service may provide visibly provisional
+  servicing evidence after every required submission, but every current required card must still be
+  office-processed before the Job becomes Complete.
 - Every Job completed through an operational completion workflow must have linked Equipment and
   capture its completion hour meter. Controlled historical spreadsheet migration may create a
   completed record without meter evidence, but never updates Equipment meter or maintenance state.

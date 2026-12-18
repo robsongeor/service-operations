@@ -220,6 +220,21 @@ Use the page **Settings** button to choose how many days before expiry count as 
 dialog can copy all Due Soon and Expired WOFs as a formatted table for an email. The copied list is
 not limited by the active tab or search and includes any linked Job Number.
 
+## REGO
+
+Open **REGO** to manage registration renewals separately from WOF work. The register includes only
+Road Registered Equipment and groups it into Action Required, Due Soon, Expired, Missing Expiry,
+Current and All. Search by Equipment identity, registration number, expiry, Customer or Site.
+
+Select **Record renewal** for an expired, due-soon or missing record. Confirm the registration
+number and enter the new expiry date. The new date must be later than the saved expiry. Saving uses
+the Equipment record's current version, so a concurrent edit is rejected and must be reviewed after
+reloading rather than silently overwritten.
+
+Use **Settings** to change the due-soon window. **Copy Action Required REGOs** copies every expired,
+due-soon and missing-expiry row into an email-ready table regardless of the active tab or search. It
+does not send an email or change Dataverse.
+
 ## Servicing
 
 Open **Servicing** to see upcoming maintenance across Equipment. The register has Active Servicing,
@@ -344,16 +359,20 @@ Operational status is read-only in normal Job editing. The ordinary technician J
 moves it forward:
 
 1. Confirmed dispatch moves a Staging Job to **With Technician**.
-2. All current required technician returns move it to **Completion Review**.
+2. All current required technician returns move it to **Completion Review**. For an A/B/C Service,
+   one valid consistent dated reading also becomes a provisional service completion and recalculates
+   servicing immediately; screens label it **Awaiting office review**.
 3. Office staff process every current required Job Card after entering the work in GreenTree.
 4. The final processed required card completes the Job only when its Equipment and dated meter
    evidence pass the completion checks.
 
-The accepted reading is saved to the Job and can update the Equipment's Last Known Hour Meter when
-the machine does not already have newer dated evidence. Completed A/B/C Service Jobs become
-maintenance history without rewriting service-plan baselines. Conflicting or missing evidence leaves
-the Job in Completion Review. Use **Reconcile Job statuses** in Job Card reviews when valid evidence
-is already present but a safe status transition did not finish.
+The submitted reading is saved provisionally to the Job and can update the Equipment's Last Known
+Hour Meter when the machine does not already have newer dated evidence. It does not complete the Job
+or invent a completion date. Final office processing confirms the evidence and marks the Job
+Complete. A/B/C Service evidence becomes maintenance history without rewriting service-plan
+baselines. Conflicting or missing evidence still moves the Job to Completion Review but does not
+change servicing. Use **Reconcile Job statuses** in Job Card reviews when valid evidence is already
+present but a safe status transition did not finish.
 
 ## Scheduling
 
@@ -493,10 +512,12 @@ The technician opens the link, checks the job details, completes the required jo
 
 Only send the link to the intended technician. If a link must no longer be used, generate a new one from the job; this replaces the old link.
 
-When office staff mark the final required Job Card complete, the app uses the latest dated submitted
-hour reading to complete the linked Job. If the machine does not already have a newer dated reading,
-its **Last Known Hour Meter** is updated at the same time. Conflicting readings on the same latest
-date or a changed Equipment link stop completion for review instead of overwriting data.
+For a classified A/B/C Service, the latest valid consistent dated hour reading becomes provisional
+service history as soon as all current required technician cards are submitted. If the machine does
+not already have a newer dated reading, its **Last Known Hour Meter** is updated at the same time.
+Servicing displays **Awaiting office review** until office staff finish processing every required
+card. Final processing marks the linked Job Complete. Conflicting readings on the same latest date
+or a changed Equipment link stay in Completion Review instead of overwriting servicing data.
 
 For Service Jobs, select Checkover, A, B or C before dispatch. Finishing the final Job Card completes
 the classified Service Job, so A/B/C work appears automatically in servicing history and recalculates
@@ -670,6 +691,22 @@ WOF is a work queue, not just a list of dates. It shows what is due and links th
 | Settings | Change the due-soon day threshold or copy all Due Soon and Expired WOFs as an email-ready table. |
 
 When the inspection is complete, use the WOF action to update both the inspection history and current expiry. Do not only edit a date on an unrelated job, because the WOF queue needs the compliance update to be recorded through its proper workflow.
+
+### REGO screen: detailed use
+
+REGO is a focused expiry and renewal register; it does not create a Job or WOF Inspection.
+
+| Column or control | Meaning |
+| --- | --- |
+| Equipment | Fleet/serial, make and model. |
+| REGO | Current registration number. |
+| Customer and Site | Current location from the Equipment relationship. |
+| REGO Expiry | Date used to classify Current, Due Soon, Expired or Expiry Not Recorded. |
+| Status | Current renewal condition. |
+| Record renewal / Update REGO | Opens the guarded registration-number and new-expiry form. |
+| Tabs | Focus the register by renewal condition. |
+| Search | Search Equipment, REGO, expiry, Customer or Site. |
+| Settings | Change the due-soon threshold or copy the complete action list for email. |
 
 ### Jobs screen: detailed use
 

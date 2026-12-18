@@ -103,6 +103,18 @@ export function hasApprovedJobCardReading(job: Job): boolean {
         && job.gr_hourmeterreadingtype === HOUR_METER_READING_TYPES.ACTUAL
 }
 
+export function hasSubmittedJobCardReading(job: Job): boolean {
+    const fields = job.gr_hourmeterapprovalreference?.split('|')
+    return fields?.length === 5
+        && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(fields[0])
+        && fields[1] === String(job.gr_hourmeter)
+        && fields[2] === job.gr_hourmeterrecordeddate?.slice(0, 10)
+        && fields[3].toLowerCase() === job.gr_Equipment?.gr_equipmentid.toLowerCase()
+        && fields[4] === 's'
+        && job.gr_status === JOB_STATUSES.COMPLETION_REVIEW
+        && job.gr_hourmeterreadingtype === HOUR_METER_READING_TYPES.ACTUAL
+}
+
 export function hasVerifiedGreenTreeStoryReading(job: Job): boolean {
     const fields = job.gr_hourmeterapprovalreference?.split('|')
     const greenTreeStatus = job.gr_greentreestatus?.trim().toLowerCase()
@@ -118,6 +130,7 @@ export function hasVerifiedGreenTreeStoryReading(job: Job): boolean {
 function hasTrustedJobReading(job: Job) {
     return job.gr_status === JOB_STATUSES.COMPLETE
         || hasApprovedJobCardReading(job)
+        || hasSubmittedJobCardReading(job)
         || hasVerifiedGreenTreeStoryReading(job)
 }
 

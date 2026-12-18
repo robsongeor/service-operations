@@ -80,6 +80,14 @@ readings on the same latest date. It then marks the Job Complete, saves that rea
 updates the machine's Last Known Hour Meter in one transaction when Equipment does not already hold
 a newer reading. This does not send data to GreenTree.
 
+For a classified A/B/C Service Job, the system acts sooner after the final required technician
+submission. A valid consistent dated meter is published provisionally while the Job moves to
+Completion Review. Servicing then shows the reported service and recalculated due point as
+**Awaiting office review**; the Job is not Complete and has no completion date yet. This prevents a
+machine remaining falsely overdue while office staff enter the work in GreenTree. Different readings
+for the same latest date, missing dates or an Equipment mismatch do not update servicing and must be
+resolved in review.
+
 For a Service Job, Checkover/A/B/C must already be saved on the Job. A completed A/B/C Job then
 appears in servicing history and advances the derived maintenance recommendation; no manual service
 baseline or Equipment Service Plan baseline is written. Checkover updates meter history only. A card
