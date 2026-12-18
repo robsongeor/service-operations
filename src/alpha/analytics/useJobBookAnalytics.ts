@@ -6,7 +6,12 @@ import { useOperationalQuery } from '../shared/data/useOperationalQuery'
 import type { JobBookConfig } from '../job-book/jobBookConfig.ts'
 import { fetchJobBookAnalytics } from './jobBookAnalyticsApi.ts'
 
-export function useJobBookAnalytics(books: readonly JobBookConfig[], startDate: string, endDate: string) {
+export function useJobBookAnalytics(
+    books: readonly JobBookConfig[],
+    startDate: string,
+    endDate: string,
+    enabled = true,
+) {
     const { instance } = useMsal()
     const account = useActiveMsalAccount()
     const bookKey = useMemo(() => books.map((book) => book.key).sort().join(','), [books])
@@ -16,14 +21,14 @@ export function useJobBookAnalytics(books: readonly JobBookConfig[], startDate: 
     )
     const query = useOperationalQuery({
         key: ['job-book-analytics', bookKey, startDate, endDate, 'v1'],
-        enabled: Boolean(account && books.length && startDate && endDate),
+        enabled: Boolean(enabled && account && books.length && startDate && endDate),
         staleTimeMs: 60_000,
         cacheTimeMs: 5 * 60_000,
         queryFn: async ({ signal }) => fetchJobBookAnalytics(await getToken(), books, startDate, endDate, signal),
     })
     return {
         records: query.data ?? [],
-        isLoading: query.status === 'initial' || query.status === 'loading',
+        isLoading: enabled && (query.status === 'initial' || query.status === 'loading'),
         isRefreshing: query.status === 'refreshing',
         error: query.error?.message ?? '',
         refetch: query.refetch,

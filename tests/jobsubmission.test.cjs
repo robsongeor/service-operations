@@ -82,6 +82,25 @@ test('server pilot recipients match the approved technician addresses', () => {
     assert.equal(service.test.pilotRecipientEnabled('another.technician@example.test'), false)
 })
 
+test('queue-wide status reconciliation accepts hosted empty route keys but no target or extra fields', async () => {
+    const headers = { authorization: 'Bearer local-office' }
+    const queueWide = await service.handleReviewRequest({
+        method: 'POST', headers,
+        query: { reviewId: undefined, photoId: undefined },
+        body: { action: 'reconcileOperationalStatuses' },
+    })
+    assert.notEqual(queueWide.status, 400)
+    assert.equal((await service.handleReviewRequest({
+        method: 'POST', headers,
+        query: { reviewId: '00000000-0000-4000-8000-000000000001' },
+        body: { action: 'reconcileOperationalStatuses' },
+    })).status, 400)
+    assert.equal((await service.handleReviewRequest({
+        method: 'POST', headers, query: {},
+        body: { action: 'reconcileOperationalStatuses', jobId: '00000000-0000-4000-8000-000000000001' },
+    })).status, 400)
+})
+
 test('secure tokens are URL-safe, random, and stored only as hashes', async () => {
     const first = service.test.generateToken()
     const second = service.test.generateToken()

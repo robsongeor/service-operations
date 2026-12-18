@@ -125,6 +125,11 @@ This is remaining work, not a completed-change log. See [current state](CURRENT_
   unresolved evidence remains Completion Review. Live named-record acceptance remains release work.
 - [ ] **A04/A05:** prove scheduled application identity and shared Job Card store, expose per-record
   failure, add durable retries/continuation and prevent pending-card backlog starvation.
+  - [x] Remove ordinary Job status editing and status/completion/meter fields from normal save payloads.
+  - [x] Add a separate GreenTree-terminal workflow-exceptions queue and an authenticated bounded
+    reviewer reconciliation action with aggregate results.
+  - [ ] Deploy the shared backend/client, run named-record recovery acceptance, then add scheduler
+    durability and aging/failure monitoring before treating recovery as automatic.
 - [ ] **A06:** connect unified Job worklist state to shared invalidation, then restore/verify V2
   realtime configuration and independent-browser freshness.
 - [ ] **A07, owner-approved:** hide unfinished Customer Info editing until persistent.

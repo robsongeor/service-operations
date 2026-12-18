@@ -7,6 +7,7 @@ import JobTypeTabs from './JobTypeTabs'
 import {
     canonicalJobStatus,
     getJobStatusLabel,
+    JOB_STATUSES,
     JOB_STATUS_OPTIONS,
     JOB_STATUS_PRIORITY,
     type JobStatus,
@@ -47,7 +48,6 @@ type Props = {
     onToggleStatus: (status: JobStatus) => void
     onResetToDefault: () => void
     resetToDefaultDisabled: boolean
-    onStatusChange: (jobId: string, status: JobStatus) => Promise<boolean | void>
     onJobFieldsChange: (
         jobId: string,
         fields: {
@@ -96,7 +96,6 @@ export default function JobsTable({
     onToggleStatus,
     onResetToDefault,
     resetToDefaultDisabled,
-    onStatusChange,
     onJobFieldsChange,
     onEmailTechnician,
     loadJobAssignments,
@@ -476,6 +475,8 @@ export default function JobsTable({
                             const mechanicEmail = job.gr_Mechanic?.gr_email?.trim() ?? ''
                             const canEmailTechnician = !job.gr_registrationvoid && Boolean(job.gr_jobnumber?.trim()) && Boolean(job.gr_Mechanic) && isValidTechnicianEmail(mechanicEmail)
                             const emailDelivery = emailDeliveryStates[job.gr_jobid]
+                            const workflowException = ['closed', 'finalised'].includes(String(job.gr_greentreestatus || '').trim().toLowerCase())
+                                && canonicalJobStatus(job.gr_status) !== JOB_STATUSES.COMPLETE
                             const emailTooltip = job.gr_registrationvoid ? 'Void entries cannot be sent.' : !job.gr_jobnumber?.trim() ? 'Allocate a Job number before emailing job details.' : !job.gr_Mechanic
                                 ? 'Assign a technician before emailing job details.'
                                 : !isValidTechnicianEmail(mechanicEmail)
@@ -583,21 +584,10 @@ export default function JobsTable({
                                 </td>
 
                                 <td {...stickyProps('status')}>
-                                    <select
-                                        disabled={Boolean(job.gr_registrationvoid)}
-                                        className="jobs-table-select jobs-table-status"
-                                        data-status={canonicalJobStatus(job.gr_status)}
-                                        aria-label="Job status"
-                                        value={canonicalJobStatus(job.gr_status)}
-                                        onChange={async (event) => {
-                                            try { await onStatusChange(job.gr_jobid, Number(event.target.value) as JobStatus) }
-                                            catch (error) { window.alert(error instanceof Error ? error.message : 'The job status could not be updated.') }
-                                        }}
-                                    >
-                                        {JOB_STATUS_OPTIONS.map((status) => (
-                                            <option key={status.value} value={status.value}>{status.label}</option>
-                                        ))}
-                                    </select>
+                                    <div className="jobs-table-status-summary">
+                                        <span className="jobs-table-status-label" data-status={canonicalJobStatus(job.gr_status)}>{getJobStatusLabel(job.gr_status)}</span>
+                                        {workflowException && <small>GreenTree {job.gr_greentreestatus} · workflow incomplete</small>}
+                                    </div>
                                 </td>
 
                                 <td {...stickyProps('order')}>

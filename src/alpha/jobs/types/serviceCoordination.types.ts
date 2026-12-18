@@ -2,7 +2,7 @@ import type { Job } from './job.types.ts'
 import type { OperatingBranch } from './operatingBranch.types.ts'
 export { OPERATING_BRANCHES, OPERATING_BRANCH_LABELS } from './operatingBranch.types.ts'
 export type { OperatingBranch } from './operatingBranch.types.ts'
-export type CoordinationView = 'branch' | 'all' | 'watchlist'
+export type CoordinationView = 'branch' | 'all' | 'watchlist' | 'exceptions'
 
 export type ServiceCoordinationContext = {
     branch: { value: OperatingBranch; label: string }

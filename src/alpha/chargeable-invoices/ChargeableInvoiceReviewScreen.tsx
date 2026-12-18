@@ -127,6 +127,7 @@ function InvoiceJobCreateDrawer({ item, onClose, onCreated }: InvoiceJobCreatePr
         onLoadEquipmentServicePlans={jobs.loadEquipmentServicePlansForEditor}
         onCreateJob={jobs.createJob}
         onCreateScheduleOption={jobs.createScheduleOption}
+        historicalCompletion
         initialValues={{
             jobNumber: '',
             orderNumber: greenTreeJobOrderNumber(revision?.gr_rawordernumber),

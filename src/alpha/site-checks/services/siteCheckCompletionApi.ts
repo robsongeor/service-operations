@@ -264,7 +264,7 @@ function jobFields(input: SiteCheckJobStatusInput, completedDate?: string) {
             ...input.pendingSave,
             status: input.status,
             completedDate: completedDate ?? input.pendingSave.completedDate,
-            }),
+            }, { includeWorkflowEvidence: true }),
             ...(input.status !== JOB_STATUSES.COMPLETE ? { gr_completeddate: null } : {}),
         }
     }

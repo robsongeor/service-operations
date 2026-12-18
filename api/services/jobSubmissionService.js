@@ -15,6 +15,7 @@ const {
     allRequiredJobCardsProcessed,
     completeJobAfterAllRequiredCardsProcessed,
     moveJobToCompletionReviewAfterAllRequiredSubmissions,
+    reconcilePendingCompletionReviews,
     returnJobToUnallocatedAfterFinalWithdrawal,
 } = require('./jobOperationalStatusAutomation')
 
@@ -493,6 +494,24 @@ async function handleReviewRequest(request) {
     }
     const reviewer = await authorizeReviewer(identity)
     if (!reviewer) return jsonResponse(403, { error: 'Job Card reviewer access is required.' })
+    if (request.method === 'POST' && request.body?.action === 'reconcileOperationalStatuses') {
+        const hasReviewTarget = Object.values(request.query || {}).some((value) => value != null && String(value).trim())
+        const bodyKeys = Object.keys(request.body || {})
+        if (hasReviewTarget || bodyKeys.length !== 1 || bodyKeys[0] !== 'action') {
+            return jsonResponse(400, { error: 'Operational reconciliation does not accept a review item or additional fields.' })
+        }
+        try {
+            const statusToken = await getGreenTreeDataverseApplicationToken()
+            const result = await reconcilePendingCompletionReviews({
+                store: getJobCardStore(),
+                dataverseOrigin: dataverseOrigin(),
+                authorization: `Bearer ${statusToken}`,
+            })
+            return jsonResponse(200, result)
+        } catch {
+            return jsonResponse(503, { error: 'Operational Job status reconciliation is unavailable. No Job Card evidence was changed.' })
+        }
+    }
     const reviewId = typeof request.query?.reviewId === 'string' ? request.query.reviewId.trim() : ''
     const photoId = typeof request.query?.photoId === 'string' ? request.query.photoId.trim() : ''
     const jobId = typeof request.query?.jobId === 'string' ? request.query.jobId.trim() : ''

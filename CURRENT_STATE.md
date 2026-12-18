@@ -3,6 +3,34 @@
 Reviewed 8 December 2026 against V2 Live and the deployed V3 environment.
 This page is a current summary, not a release history or blanket live-cloud certification.
 
+## Operational Job status ownership — local release candidate, 18 December 2026
+
+The normal Job editor and Service Coordination table now show operational status as read-only.
+Ordinary Job detail saves omit status, completion date and hour-meter evidence, so an old open drawer
+cannot overwrite a newer dispatch, submission or office-processing transition. New Jobs start in
+Staging; confirmed dispatch owns With Technician; the final required submission owns Completion
+Review; and the final required processed card owns Complete. Historical invoice recovery remains the
+one explicit completed-creation exception.
+
+GreenTree Closed/Finalised Jobs remain excluded from the normal operational queue, but a separate
+**Workflow exceptions** view shows coordinator-managed terminal GreenTree Jobs that are not yet
+operationally Complete. Job Card reviewers also have a bounded **Reconcile Job statuses** action that
+reuses the server roster, evidence and concurrency checks and reports aggregate results. Production
+deployment, shared-backend acceptance, scheduler durability and backlog alerting are still open.
+The production build and the focused Job number, registration, technician-submission and API suites
+pass locally.
+
+## Technician Job analytics — local release candidate, 11 December 2026
+
+The owner-only Analytics workspace now has a local **By technician** view using the provisioned
+GreenTree Timesheet Line records. It reports distinct Jobs actually worked, Job-days, averages per
+active technician-day/week and total posted hours, with day/week/month trends, technician filters
+and sortable technician comparisons. Repeated timesheet lines do not inflate Job counts;
+multi-technician Jobs count once for each technician. The UI labels the 20 October 2026 history
+boundary and does not treat earlier dates, leave or weekends as zero output. The change is read-only
+and does not infer Job or Job Card completion. Focused analytics tests, focused lint and the
+production build pass; localhost sign-in/data acceptance remains before deployment consideration.
+
 ## Service Pricing — controlled manager pilot only, 8 December 2026
 
 The Service Pricing editor, inheritance/calculation rules, atomic family persistence and Quote

@@ -77,7 +77,7 @@ function parseJobsViewState(raw: string | null): JobsViewState | null {
                 : 'all'
 
         return {
-            coordinationView: value.coordinationView === 'watchlist' || value.coordinationView === 'all'
+            coordinationView: value.coordinationView === 'watchlist' || value.coordinationView === 'all' || value.coordinationView === 'exceptions'
                 ? value.coordinationView
                 : 'branch',
             visibleStatuses,

@@ -15,7 +15,8 @@ export default function JobCardReviewsScreen() {
     const queueState = useJobCardReviews(undefined, queueView, params.get('jobNumber') || '')
     return <>
         {JOB_CARD_READ_ONLY && <aside className="review-read-only-notice" role="note"><strong>Live Job Cards · read-only local preview</strong> View reviews and download evidence. Mark reviewed and email retries are disabled here. Other application areas keep their normal permissions.</aside>}
-        <JobCardReviewQueue items={queueState.items} truncated={queueState.truncated} canLoadMore={queueState.canLoadMore} busy={queueState.busy} error={queueState.error} refresh={queueState.refresh} loadMore={queueState.loadMore} queueView={queueView} />
+        <JobCardReviewQueue items={queueState.items} truncated={queueState.truncated} canLoadMore={queueState.canLoadMore} busy={queueState.busy} error={queueState.error} refresh={queueState.refresh} loadMore={queueState.loadMore} queueView={queueView}
+            reconcileStatuses={queueState.reconcileStatuses} reconcilingStatuses={queueState.reconcilingStatuses} reconciliationFeedback={queueState.reconciliationFeedback} />
         {selectedReviewId && <ReviewDialogContent key={selectedReviewId} reviewId={selectedReviewId} refreshQueue={queueState.refresh} />}
     </>
 }

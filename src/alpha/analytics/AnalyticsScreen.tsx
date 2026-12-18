@@ -13,6 +13,8 @@ import {
     type JobAnalyticsPeriod,
 } from './jobAnalytics.ts'
 import { useJobBookAnalytics } from './useJobBookAnalytics.ts'
+import TechnicianAnalyticsView from './TechnicianAnalyticsView.tsx'
+import { useTechnicianAnalytics } from './useTechnicianAnalytics.ts'
 import './AnalyticsScreen.css'
 
 const dateFormatter = new Intl.DateTimeFormat('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -34,6 +36,7 @@ const TYPE_TONES: Readonly<Record<JobType | 'unset', string>> = {
 type Range = { startDate: string; endDate: string }
 type BookSelection = 'all' | JobBookKey
 type GranularitySelection = 'auto' | AnalyticsGranularity
+type AnalyticsView = 'job-book' | 'technicians'
 
 const GRANULARITY_OPTIONS: readonly Readonly<{ value: GranularitySelection; label: string }>[] = [
     { value: 'auto', label: 'Auto' },
@@ -88,12 +91,15 @@ export default function AnalyticsScreen() {
     const [rangeError, setRangeError] = useState('')
     const [bookSelection, setBookSelection] = useState<BookSelection>('all')
     const [granularitySelection, setGranularitySelection] = useState<GranularitySelection>('auto')
+    const [view, setView] = useState<AnalyticsView>('job-book')
     const selectedBooks = useMemo(
         () => bookSelection === 'all' ? books : books.filter((book) => book.key === bookSelection),
         [bookSelection, books],
     )
-    const data = useJobBookAnalytics(selectedBooks, range.startDate, range.endDate)
-    useOperationalScreenReady('Analytics', !data.isLoading)
+    const data = useJobBookAnalytics(selectedBooks, range.startDate, range.endDate, view === 'job-book')
+    const technicianData = useTechnicianAnalytics(selectedBooks, range.startDate, range.endDate, view === 'technicians')
+    const activeData = view === 'job-book' ? data : technicianData
+    useOperationalScreenReady('Analytics', !activeData.isLoading)
     const analytics = useMemo(
         () => buildJobBookAnalytics(
             data.records,
@@ -134,21 +140,32 @@ export default function AnalyticsScreen() {
     return <main className="analytics-page">
         <PageHeader
             eyebrow="Private workspace"
-            title="Job Book analytics"
-            subtitle="Track whether incoming Job Book work is increasing or decreasing over time."
+            title="Operations analytics"
+            subtitle={view === 'job-book'
+                ? 'Track whether incoming Job Book work is increasing or decreasing over time.'
+                : 'Compare Jobs actually worked by each technician using posted GreenTree labour.'}
             actions={<button
                 className="analytics-refresh"
                 type="button"
-                onClick={() => void data.refetch()}
-                disabled={data.isLoading || data.isRefreshing}
-            >{data.isRefreshing ? 'Refreshing…' : 'Refresh data'}</button>}
+                onClick={() => void activeData.refetch()}
+                disabled={activeData.isLoading || activeData.isRefreshing}
+            >{activeData.isRefreshing ? 'Refreshing…' : 'Refresh data'}</button>}
         />
+
+        <nav className="analytics-view-tabs" aria-label="Analytics view">
+            <button type="button" className={view === 'job-book' ? 'active' : ''} aria-current={view === 'job-book' ? 'page' : undefined} onClick={() => setView('job-book')}>
+                <strong>Incoming work</strong><span>Jobs created in each Job Book</span>
+            </button>
+            <button type="button" className={view === 'technicians' ? 'active' : ''} aria-current={view === 'technicians' ? 'page' : undefined} onClick={() => setView('technicians')}>
+                <strong>By technician</strong><span>Jobs worked and GreenTree hours</span>
+            </button>
+        </nav>
 
         <section className="analytics-filter-card" aria-labelledby="analytics-range-heading">
             <div className="analytics-filter-copy">
                 <span>Reporting period</span>
-                <h2 id="analytics-range-heading">Choose the dates you want to compare</h2>
-                <p>Choose any date range, then view the results by day, week or month.</p>
+                <h2 id="analytics-range-heading">{view === 'job-book' ? 'Choose the dates you want to compare' : 'Choose when the work was performed'}</h2>
+                <p>{view === 'job-book' ? 'Choose any date range, then view the results by day, week or month.' : 'Technician activity uses actual GreenTree timesheet work dates and positive labour hours.'}</p>
             </div>
             <form className="analytics-date-form" onSubmit={applyRange}>
                 <label>Start date<input type="date" value={draftRange.startDate} max={draftRange.endDate} onChange={(event) => setDraftRange((current) => ({ ...current, startDate: event.target.value }))} /></label>
@@ -169,7 +186,14 @@ export default function AnalyticsScreen() {
             {rangeError && <p className="analytics-range-error" role="alert">{rangeError}</p>}
         </section>
 
-        {data.isLoading ? <section className="analytics-state" aria-live="polite">
+        {view === 'technicians' ? technicianData.isLoading ? <section className="analytics-state" aria-live="polite">
+            <span className="analytics-state-pulse" aria-hidden="true" />
+            <div><h2>Reading technician labour</h2><p>Loading posted GreenTree activity for the selected reporting period.</p></div>
+        </section> : technicianData.error ? <section className="analytics-state error" role="alert">
+            <div><h2>Technician analytics could not be loaded</h2><p>{technicianData.error}</p></div>
+            <button type="button" onClick={() => void technicianData.refetch()}>Try again</button>
+        </section> : <TechnicianAnalyticsView key={`${range.startDate}:${range.endDate}:${bookSelection}`} lines={technicianData.lines} startDate={range.startDate} endDate={range.endDate} />
+        : data.isLoading ? <section className="analytics-state" aria-live="polite">
             <span className="analytics-state-pulse" aria-hidden="true" />
             <div><h2>Reading the Job Book</h2><p>Loading entries from {dateFormatter.format(asLocalDate(range.startDate))} to {dateFormatter.format(asLocalDate(range.endDate))}.</p></div>
         </section> : data.error ? <section className="analytics-state error" role="alert">

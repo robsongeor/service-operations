@@ -20,11 +20,14 @@ for (let index = 2; index < process.argv.length; index += 1) {
 }
 
 const mode = String(argumentsByName.get('mode') || 'plan').toLowerCase()
+const scope = String(argumentsByName.get('scope') || 'source').toLowerCase()
 const completeFromStory = argumentsByName.get('complete-from-story') === true
 const sourcePath = path.resolve(String(argumentsByName.get('source') || DEFAULT_SOURCE))
 const outputDirectory = path.resolve(String(argumentsByName.get('output-directory') || DEFAULT_OUTPUT_DIRECTORY))
 const approvedFingerprint = String(argumentsByName.get('approve-fingerprint') || '').trim().toLowerCase()
 if (!['plan', 'apply'].includes(mode)) fail('Mode must be plan or apply.')
+if (!['source', 'live-closed'].includes(scope)) fail('Scope must be source or live-closed.')
+if (scope === 'live-closed' && completeFromStory) fail('Live closed-job audits cannot complete operational Jobs from GreenTree status alone.')
 
 function fail(message) {
     process.stderr.write(`${message}\n`)
@@ -117,7 +120,7 @@ async function readDataverseJobs(origin, token, sourceRows) {
     for (let index = 0; index < ids.length; index += 20) {
         const filter = ids.slice(index, index + 20).map((id) => `gr_jobid eq ${id}`).join(' or ')
         const query = new URLSearchParams({
-            '$select': 'gr_jobid,gr_jobnumber,gr_description,gr_jobtype,gr_servicetype,gr_status,statecode,gr_registrationvoid,gr_completeddate,gr_hourmeter,gr_hourmeterrecordeddate,gr_hourmeterreadingtype,gr_hourmeterapprovalreference,_gr_equipment_value',
+            '$select': 'gr_jobid,gr_jobnumber,gr_description,gr_jobtype,gr_servicetype,gr_status,statecode,gr_registrationvoid,gr_completeddate,gr_hourmeter,gr_hourmeterrecordeddate,gr_hourmeterreadingtype,gr_hourmeterapprovalreference,gr_greentreestatus,_gr_equipment_value',
             '$filter': filter,
             '$expand': 'gr_Equipment($select=gr_equipmentid,gr_fleet,gr_serial,gr_make,gr_model)',
         })
@@ -126,6 +129,27 @@ async function readDataverseJobs(origin, token, sourceRows) {
         })
         if (!response.ok) fail(`Dataverse Job read failed (${response.status}).`)
         for (const job of (await response.json()).value || []) jobs.set(String(job.gr_jobid).toLowerCase(), job)
+    }
+    return jobs
+}
+
+async function readClosedDataverseJobs(origin, token) {
+    const jobs = new Map()
+    const query = new URLSearchParams({
+        '$select': 'gr_jobid,gr_jobnumber,gr_description,gr_jobtype,gr_servicetype,gr_status,statecode,gr_registrationvoid,gr_completeddate,gr_hourmeter,gr_hourmeterrecordeddate,gr_hourmeterreadingtype,gr_hourmeterapprovalreference,gr_greentreestatus,_gr_equipment_value',
+        '$filter': "statecode eq 0 and gr_registrationvoid ne true and gr_jobnumber ne null and _gr_equipment_value ne null and (gr_greentreestatus eq 'closed' or gr_greentreestatus eq 'finalised')",
+        '$expand': 'gr_Equipment($select=gr_equipmentid,gr_fleet,gr_serial,gr_make,gr_model)',
+        '$orderby': 'gr_jobnumber asc',
+    })
+    let next = `${origin}/api/data/v9.2/gr_jobs?${query}`
+    while (next) {
+        const response = await fetch(next, {
+            headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        })
+        if (!response.ok) fail(`Dataverse closed Job read failed (${response.status}).`)
+        const page = await response.json()
+        for (const job of page.value || []) jobs.set(String(job.gr_jobid).toLowerCase(), job)
+        next = page['@odata.nextLink'] || ''
     }
     return jobs
 }
@@ -234,9 +258,9 @@ function csvValue(value) {
 }
 
 function reportCsv(rows) {
-    const headers = ['Job Number', 'Job ID', 'Equipment Fleet', 'Current Status', 'Completed Date', 'Completion Date Source', 'Current Hours', 'SMR Reading', 'Classification', 'GreenTree Field', 'SMR Text', 'Will Complete Job', 'Eligibility', 'Reason']
+    const headers = ['Job Number', 'Job ID', 'Equipment Fleet', 'Job Type', 'GreenTree Status', 'Current Status', 'Completed Date', 'Completion Date Source', 'Current Hours', 'SMR Reading', 'Classification', 'GreenTree Field', 'SMR Text', 'Will Complete Job', 'Eligibility', 'Reason']
     return [headers.join(','), ...rows.map((row) => [
-        row.jobNumber, row.jobId, row.fleet, row.currentStatus, row.completedDate, row.completionDateSource,
+        row.jobNumber, row.jobId, row.fleet, row.jobType, row.greenTreeStatus, row.currentStatus, row.completedDate, row.completionDateSource,
         row.currentHours, row.smrReading, row.classification, row.greenTreeField, row.smrText,
         row.willCompleteJob ? 'Yes' : 'No', row.eligibility, row.reason,
     ].map(csvValue).join(','))].join('\r\n') + '\r\n'
@@ -297,15 +321,21 @@ async function patchJob(origin, token, candidate) {
 }
 
 await loadEnvironment()
-const sourceRows = parseCsv(await readFile(sourcePath, 'utf8'))
 const { origin, token: applicationToken } = await acquireDataverseToken()
 const token = mode === 'apply' ? acquireDelegatedDataverseToken(origin) : applicationToken
-const jobs = await readDataverseJobs(origin, token, sourceRows)
-const serviceRows = sourceRows.map((row) => ({ row, job: jobs.get(String(row['Job ID'] || '').trim().toLowerCase()) }))
-    .filter(({ job }) => job?.gr_jobtype === SERVICE_JOB_TYPE)
-const missingMeterRows = serviceRows.filter(({ job }) => job.gr_hourmeter == null)
+const sourceRows = scope === 'live-closed' ? [] : parseCsv(await readFile(sourcePath, 'utf8'))
+const jobs = scope === 'live-closed'
+    ? await readClosedDataverseJobs(origin, token)
+    : await readDataverseJobs(origin, token, sourceRows)
+const scopedRows = scope === 'live-closed'
+    ? [...jobs.values()].map((job) => ({ row: { 'Job ID': job.gr_jobid }, job }))
+    : sourceRows.map((row) => ({ row, job: jobs.get(String(row['Job ID'] || '').trim().toLowerCase()) }))
+        .filter(({ job }) => job?.gr_jobtype === SERVICE_JOB_TYPE)
+const missingMeterRows = scopedRows.filter(({ job }) => job.gr_hourmeter == null)
 
-process.stdout.write(`Loaded ${sourceRows.length} source rows; ${serviceRows.length} are live Service Jobs and ${missingMeterRows.length} have no Job hour reading.\n`)
+process.stdout.write(scope === 'live-closed'
+    ? `Loaded ${scopedRows.length} equipment-linked GreenTree Closed/Finalised Jobs; ${missingMeterRows.length} have no Job hour reading.\n`
+    : `Loaded ${sourceRows.length} source rows; ${scopedRows.length} are live Service Jobs and ${missingMeterRows.length} have no Job hour reading.\n`)
 let completed = 0
 const auditRows = await mapWithConcurrency(missingMeterRows, 6, async ({ job }) => {
     const jobNumber = String(job.gr_jobnumber || '').trim()
@@ -326,8 +356,9 @@ const auditRows = await mapWithConcurrency(missingMeterRows, 6, async ({ job }) 
     else if (!completedDate) reason = 'No valid completion date is available.'
     else if (completedDate > new Date().toISOString().slice(0, 10)) reason = 'Completion date is in the future.'
     else if (extracted.classification !== 'exact-smr') reason = `GreenTree story classification: ${extracted.classification}.`
+    else if (scope === 'live-closed' && extracted.reading > 100000) reason = 'SMR exceeds 100,000 hours and requires manual review.'
     else if (completeFromStory && job.gr_status === COMPLETE_JOB_STATUS) reason = 'Job is already Complete.'
-    else if (!completeFromStory && job.gr_status !== COMPLETE_JOB_STATUS) reason = 'Job is not Complete.'
+    else if (scope === 'source' && !completeFromStory && job.gr_status !== COMPLETE_JOB_STATUS) reason = 'Job is not Complete.'
     const match = extracted.matches.find((item) => item.whole && item.value === extracted.reading) || extracted.matches[0]
     completed += 1
     if (completed % 25 === 0 || completed === missingMeterRows.length) process.stdout.write(`Checked ${completed} of ${missingMeterRows.length} missing readings.\n`)
@@ -336,6 +367,8 @@ const auditRows = await mapWithConcurrency(missingMeterRows, 6, async ({ job }) 
         jobId: String(job.gr_jobid).toLowerCase(),
         equipmentId: String(job._gr_equipment_value || '').toLowerCase(),
         fleet: job.gr_Equipment?.gr_fleet || '',
+        jobType: job.gr_jobtype ?? '',
+        greenTreeStatus: String(job.gr_greentreestatus || '').trim().toLowerCase(),
         hasEquipmentBinding: Boolean(job._gr_equipment_value),
         currentStatus: job.gr_status,
         currentCompletedDate: dateOnly(job.gr_completeddate),
@@ -355,18 +388,47 @@ const auditRows = await mapWithConcurrency(missingMeterRows, 6, async ({ job }) 
     }
 })
 
+const existingRows = scope === 'live-closed' ? scopedRows.filter(({ job }) => job.gr_hourmeter != null).map(({ job }) => ({
+    jobNumber: String(job.gr_jobnumber || '').trim(),
+    jobId: String(job.gr_jobid).toLowerCase(),
+    equipmentId: String(job._gr_equipment_value || '').toLowerCase(),
+    fleet: job.gr_Equipment?.gr_fleet || '',
+    jobType: job.gr_jobtype ?? '',
+    greenTreeStatus: String(job.gr_greentreestatus || '').trim().toLowerCase(),
+    hasEquipmentBinding: Boolean(job._gr_equipment_value),
+    currentStatus: job.gr_status,
+    currentCompletedDate: dateOnly(job.gr_completeddate),
+    completedDate: dateOnly(job.gr_hourmeterrecordeddate) || dateOnly(job.gr_completeddate),
+    completionDateSource: dateOnly(job.gr_hourmeterrecordeddate) ? 'Dataverse meter recorded date' : dateOnly(job.gr_completeddate) ? 'Dataverse completed date' : '',
+    currentHours: job.gr_hourmeter,
+    currentReadingType: job.gr_hourmeterreadingtype ?? null,
+    currentApprovalReference: job.gr_hourmeterapprovalreference ?? null,
+    smrReading: '',
+    classification: 'existing-reading',
+    greenTreeField: '',
+    smrText: '',
+    willCompleteJob: false,
+    eligibility: 'unchanged',
+    reason: 'Job already has an hour-meter reading.',
+    etag: job['@odata.etag'] || '',
+})) : []
+const reportRows = [...existingRows, ...auditRows].sort((left, right) => left.jobNumber.localeCompare(right.jobNumber, undefined, { numeric: true }))
+
 const candidates = auditRows.filter((row) => row.eligibility === 'eligible')
 const planMaterial = candidates.map(({ etag: _etag, ...candidate }) => candidate).sort((left, right) => left.jobId.localeCompare(right.jobId))
 const fingerprint = createHash('sha256').update(JSON.stringify(planMaterial)).digest('hex')
 const counts = {
     operation: completeFromStory ? 'complete-from-greentree-story' : 'meter-only',
-    sourceRows: sourceRows.length,
-    liveServiceJobs: serviceRows.length,
-    alreadyHaveHours: serviceRows.length - missingMeterRows.length,
+    scope,
+    sourceRows: scope === 'live-closed' ? null : sourceRows.length,
+    scopedJobs: scopedRows.length,
+    liveServiceJobs: scope === 'source' ? scopedRows.length : null,
+    alreadyHaveHours: scopedRows.length - missingMeterRows.length,
     missingHours: missingMeterRows.length,
     exactSmrFound: auditRows.filter((row) => row.classification === 'exact-smr').length,
     exactSmrEligible: candidates.length,
     exactSmrEligibleWithoutEquipment: candidates.filter((row) => !row.hasEquipmentBinding).length,
+    exactSmrHeldAsExtreme: auditRows.filter((row) => row.reason === 'SMR exceeds 100,000 hours and requires manual review.').length,
     exactSmrHeldBecauseJobNotComplete: auditRows.filter((row) => row.classification === 'exact-smr' && row.reason === 'Job is not Complete.').length,
     noSmr: auditRows.filter((row) => row.classification === 'no-smr').length,
     conflictingSmr: auditRows.filter((row) => row.classification === 'conflicting-smr').length,
@@ -381,15 +443,15 @@ const dateStamp = new Date().toISOString().slice(0, 10)
 const outputName = completeFromStory ? 'greentree-job-story-completion' : 'greentree-job-story-meter'
 const reportPath = path.join(outputDirectory, `${outputName}-reconciliation-${dateStamp}.csv`)
 const planPath = path.join(outputDirectory, `${outputName}-plan-${dateStamp}.json`)
-await writeFile(reportPath, reportCsv(auditRows), 'utf8')
-await writeFile(planPath, JSON.stringify({ generatedUtc: new Date().toISOString(), mode, sourcePath, environment: origin, fingerprint, counts, candidates }, null, 2), 'utf8')
+await writeFile(reportPath, reportCsv(reportRows), 'utf8')
+await writeFile(planPath, JSON.stringify({ generatedUtc: new Date().toISOString(), mode, scope, sourcePath: scope === 'live-closed' ? null : sourcePath, environment: origin, fingerprint, counts, candidates }, null, 2), 'utf8')
 
 process.stdout.write(`${JSON.stringify({ counts, fingerprint, reportPath, planPath }, null, 2)}\n`)
 if (mode === 'plan') process.exit(0)
 if (!approvedFingerprint || approvedFingerprint !== fingerprint) fail(`Apply requires --approve-fingerprint ${fingerprint}`)
 if (!candidates.length) fail('There are no eligible GreenTree SMR readings to apply.')
 const rollbackDirectory = path.join(repositoryRoot, '.tmp')
-const rollbackPath = path.join(rollbackDirectory, `greentree-job-story-completion-rollback-${dateStamp}.json`)
+const rollbackPath = path.join(rollbackDirectory, `${outputName}-rollback-${dateStamp}.json`)
 await mkdir(rollbackDirectory, { recursive: true })
 await writeFile(rollbackPath, JSON.stringify({
     capturedUtc: new Date().toISOString(),
@@ -404,13 +466,9 @@ for (let index = 0; index < candidates.length; index += 1) {
     if ((index + 1) % 25 === 0 || index + 1 === candidates.length) process.stdout.write(`Applied and verified ${index + 1} of ${candidates.length}.\n`)
 }
 
-const refreshedJobs = await readDataverseJobs(origin, token, sourceRows)
-const remainingMissing = sourceRows.filter((row) => {
-    const job = refreshedJobs.get(String(row['Job ID'] || '').trim().toLowerCase())
-    return job?.gr_jobtype === SERVICE_JOB_TYPE && job.gr_hourmeter == null
-}).length
-const remainingNotComplete = sourceRows.filter((row) => {
-    const job = refreshedJobs.get(String(row['Job ID'] || '').trim().toLowerCase())
-    return job?.gr_jobtype === SERVICE_JOB_TYPE && job.gr_status !== COMPLETE_JOB_STATUS
-}).length
+const refreshedJobs = scope === 'live-closed'
+    ? await readClosedDataverseJobs(origin, token)
+    : await readDataverseJobs(origin, token, sourceRows)
+const remainingMissing = [...refreshedJobs.values()].filter((job) => (scope === 'live-closed' || job?.gr_jobtype === SERVICE_JOB_TYPE) && job.gr_hourmeter == null).length
+const remainingNotComplete = scope === 'live-closed' ? null : [...refreshedJobs.values()].filter((job) => job?.gr_jobtype === SERVICE_JOB_TYPE && job.gr_status !== COMPLETE_JOB_STATUS).length
 process.stdout.write(`${JSON.stringify({ applied: candidates.length, verified: candidates.length, remainingMissing, remainingNotComplete, rollbackPath }, null, 2)}\n`)

@@ -6,7 +6,7 @@ import type { Site } from '../types/site.types'
 import type { Customer } from '../types/customer.types'
 import type { SiteContact } from '../types/siteContact.types'
 import type { JobType } from '../types/jobType.types'
-import { canonicalJobStatus, JOB_STATUSES, type JobStatus } from '../types/jobStatus.types'
+import { JOB_STATUSES, type JobStatus } from '../types/jobStatus.types'
 import type { JobSaveInput } from '../types/jobSave.types'
 import { useJobEditor } from '../hooks/useJobEditor'
 import JobDrawerShell from './JobDrawerShell'
@@ -60,6 +60,7 @@ type Props = JobRelationshipLookupProps & {
     closeAfterCreate?: boolean
     onClose: () => void
     stagingOnly?: boolean
+    historicalCompletion?: boolean
 }
 
 export default function JobCreateDrawer({
@@ -70,13 +71,16 @@ export default function JobCreateDrawer({
     onSearchEquipment, onSearchCustomers, onLoadCustomerSites, onLoadSiteContacts,
     onLoadEquipment,
     stagingOnly = false,
+    historicalCompletion = false,
 }: Props) {
     const initialCustomer = customers.find((customer) => customer.gr_customerid === initialValues?.customerId)
     const editor = useJobEditor({
         initialDraft: {
             jobNumber: initialValues?.jobNumber ?? '', orderNumber: initialValues?.orderNumber ?? '', description: initialValues?.description ?? '',
             jobType: initialValues?.jobType ?? '',
-            status: canonicalJobStatus(initialValues?.status ?? JOB_STATUSES.UNALLOCATED),
+            status: historicalCompletion && initialValues?.status === JOB_STATUSES.COMPLETE
+                ? JOB_STATUSES.COMPLETE
+                : JOB_STATUSES.UNALLOCATED,
             mechanicId: '',
             externalSupplierDetails: '',
             externalSupplierSelected: false,
@@ -167,7 +171,9 @@ export default function JobCreateDrawer({
                 orderNumber: draft.orderNumber.trim(),
                 description: draft.description.trim(),
                 jobType: draft.jobType,
-                status: draft.status,
+                status: historicalCompletion && draft.status === JOB_STATUSES.COMPLETE
+                    ? JOB_STATUSES.COMPLETE
+                    : JOB_STATUSES.UNALLOCATED,
                 equipmentId: draft.equipmentId || undefined,
                 equipmentLocationHandled: true,
                 mechanicId: draft.mechanicId || undefined,

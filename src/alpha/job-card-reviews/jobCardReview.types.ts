@@ -87,6 +87,17 @@ export type JobCardReviewQueueView = 'open' | 'submitted' | 'review' | 'complete
 export type JobCardReviewApiView = JobCardReviewQueueView | 'active' | 'history'
 export type JobCardReviewQueue = { items: JobCardQueueItem[]; view: JobCardReviewApiView; hasMore: boolean; nextOffset?: number; nextCursor?: string; truncated?: boolean; scanLimitReached?: boolean }
 
+export type JobCardOperationalReconciliation = {
+    pendingRecords: number
+    jobsChecked: number
+    eligible: number
+    movedToCompletionReview: number
+    completed: number
+    unchanged: number
+    failed: number
+    truncated: boolean
+}
+
 export type JobCardReview = JobCardReviewSummary & {
     officeRecoveryAvailable?: boolean
     meterApprovalAvailable?: boolean

@@ -3,7 +3,7 @@ import type { Mechanic } from '../types/mechanic.types'
 import { JOB_TYPE_OPTIONS, type JobType } from '../types/jobType.types'
 import { jobRequiresMaintenance } from '../types/jobType.types'
 import type { JobEditorDraft } from '../hooks/useJobEditor'
-import { JOB_STATUS_OPTIONS, type JobStatus } from '../types/jobStatus.types'
+import { getJobStatusLabel } from '../types/jobStatus.types'
 import { SERVICE_TYPES, SERVICE_TYPE_OPTIONS, type ServiceType } from '../../equipment/servicePlans/equipmentServicePlan.types'
 import type { Equipment } from '../types/equipment.types'
 import type { Job } from '../types/job.types'
@@ -66,12 +66,11 @@ export default function JobCoreFields({ draft, setDraft, mechanics, mechanicsLoa
                             </select>
                         </label>}
                     </div>}
-                    {showWorkflowFields && <label className="job-edit-field">
+                    {showWorkflowFields && <div className="job-edit-field job-workflow-status" role="status">
                         <span>Status</span>
-                        <select disabled={correctionsOnly} value={draft.status} onChange={(event) => { const status = Number(event.target.value) as JobStatus; setDraft((current) => ({ ...current, status })) }}>
-                            {JOB_STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                        </select>
-                    </label>}
+                        <strong>{getJobStatusLabel(draft.status)}</strong>
+                        <small>Updated automatically from dispatch and Job Card processing.</small>
+                    </div>}
                 </> : undefined}
                 description={draft.description}
                 onDescriptionChange={(description) => setDraft((current) => ({ ...current, description }))}

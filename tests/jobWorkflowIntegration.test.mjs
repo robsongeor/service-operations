@@ -162,6 +162,12 @@ test('production worklist filters preserve tab meaning and reject untrusted pagi
     assert.match(unifiedJobsServerFilter('staging'), /gr_jobnumber eq null and gr_registrationvoid ne true/)
     assert.match(unifiedJobsServerFilter('unnumbered'), /gr_jobnumber eq null and gr_registrationvoid ne true/)
     assert.match(unifiedJobsServerFilter(122830004), /gr_jobtype eq 122830004 and gr_registrationvoid ne true/)
+    const exceptions = unifiedJobsServerFilter('workflow-exceptions', new Date('2026-10-07T00:00:00Z'), 122830003)
+    assert.match(exceptions, /gr_status ne 122830003/)
+    assert.match(exceptions, /gr_greentreestatus eq 'closed' or gr_greentreestatus eq 'finalised'/)
+    assert.match(exceptions, /gr_coordinatormanaged eq true/)
+    assert.match(exceptions, /gr_operatingbranch eq 122830003/)
+    assert.doesNotMatch(exceptions, /gr_greentreestatus eq null/)
     assert.equal(
         unifiedJobsServerFilter('operational', new Date('2026-10-07T00:00:00Z'), 122830003),
         "((gr_registrationvoid ne true) and gr_coordinatormanaged eq true and (gr_greentreestatus eq null or (gr_greentreestatus ne 'closed' and gr_greentreestatus ne 'finalised'))) and gr_operatingbranch eq 122830003",

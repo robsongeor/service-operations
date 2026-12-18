@@ -4,9 +4,15 @@ import { analyticsGranularity, analyticsPeriodsForDisplay, buildJobBookAnalytics
 import { mergeJobBookAnalyticsRecords, type JobBookAnalyticsRecord } from '../src/alpha/analytics/jobBookAnalyticsApi.ts'
 import { JOB_TYPES } from '../src/alpha/jobs/types/jobType.types.ts'
 import { createdOnDayFilter, createdOnRangeFilter } from '../src/alpha/job-book/jobBookDateFilters.ts'
+import { buildTechnicianJobAnalytics } from '../src/alpha/analytics/technicianJobAnalytics.ts'
+import type { TechnicianLabourLine } from '../src/alpha/analytics/technicianAnalyticsApi.ts'
 
 function record(id: string, date: string, type: JobBookAnalyticsRecord['jobType'] = JOB_TYPES.SERVICE, voided = false): JobBookAnalyticsRecord {
     return { id, book: 'auckland', jobNumber: id, date, description: `Job ${id}`, jobType: type, void: voided }
+}
+
+function labour(id: string, technicianId: string, technicianName: string, jobNumber: string, workDate: string, hours: number): TechnicianLabourLine {
+    return { id, technicianId, technicianName, employeeCode: technicianId, jobNumber, workDate, hours }
 }
 
 test('analytics automatically groups short, medium and long date ranges', () => {
@@ -85,4 +91,41 @@ test('Job Book analytics de-duplicates only records with the same explicit linke
     assert.equal(merged.length, 2)
     assert.equal(merged.find((item) => item.id === 'job:linked-id')?.jobType, JOB_TYPES.BREAKDOWN)
     assert.equal(merged.find((item) => item.id === 'job:linked-id')?.description, 'Current Job details')
+})
+
+test('technician analytics counts distinct Jobs rather than timesheet lines', () => {
+    const analytics = buildTechnicianJobAnalytics([
+        labour('1', 'tech-a', 'Alex', '148500', '2026-10-20', 1.5),
+        labour('2', 'tech-a', 'Alex', '148500', '2026-10-20', 2),
+        labour('3', 'tech-a', 'Alex', '148501', '2026-10-20', 3),
+        labour('4', 'tech-a', 'Alex', '148500', '2026-10-21', 1),
+    ], '2026-10-20', '2026-10-21', 'day')
+
+    assert.equal(analytics.jobCount, 2)
+    assert.equal(analytics.jobDays, 3)
+    assert.equal(analytics.totalHours, 7.5)
+    assert.equal(analytics.summaries[0].averageJobsPerActiveDay, 1.5)
+    assert.deepEqual(analytics.periods.map((period) => period.jobCount), [2, 1])
+})
+
+test('technician analytics keeps shared Jobs separate for each technician', () => {
+    const analytics = buildTechnicianJobAnalytics([
+        labour('1', 'tech-a', 'Alex', '148500', '2026-10-20', 2),
+        labour('2', 'tech-b', 'Blair', '148500', '2026-10-20', 3),
+        labour('3', 'tech-b', 'Blair', '148501', '2026-10-21', 1),
+    ], '2026-10-20', '2026-10-26', 'week')
+
+    assert.equal(analytics.technicianCount, 2)
+    assert.equal(analytics.jobCount, 3)
+    assert.equal(analytics.periods[0].jobCount, 3)
+    assert.equal(analytics.summaries.find((item) => item.technicianId === 'tech-b')?.averageJobsPerActiveWeek, 2)
+
+    const selected = buildTechnicianJobAnalytics([
+        labour('1', 'tech-a', 'Alex', '148500', '2026-10-20', 2),
+        labour('2', 'tech-b', 'Blair', '148500', '2026-10-20', 3),
+        labour('3', 'tech-b', 'Blair', '148501', '2026-10-21', 1),
+    ], '2026-10-20', '2026-10-26', 'week', 'tech-b')
+    assert.equal(selected.jobCount, 2)
+    assert.equal(selected.technicianCount, 1)
+    assert.equal(selected.totalHours, 4)
 })

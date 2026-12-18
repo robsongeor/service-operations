@@ -40,6 +40,7 @@ import {
     resolveLatestHourMeterReading,
     shouldAdvanceCurrentHourMeter,
     hasApprovedJobCardReading,
+    hasVerifiedGreenTreeStoryReading,
 } from '../src/alpha/equipment/servicePlans/equipmentUsageForecast.ts'
 import { JOB_STATUSES } from '../src/alpha/jobs/types/jobStatus.types.ts'
 import { JOB_TYPES, type JobType } from '../src/alpha/jobs/types/jobType.types.ts'
@@ -175,6 +176,43 @@ test('office-processed open Job readings contribute to usage without marking a s
         const edited = { ...approved, ...changed }
         assert.equal(hasApprovedJobCardReading(edited), false)
         assert.equal(calculateEquipmentUsageForecast(forecastEquipment, [edited], new Date('2026-01-22T00:00:00Z')).readingCount, 0)
+    }
+})
+
+test('verified GreenTree closed Job readings contribute to usage without completing the Job', () => {
+    const first = {
+        ...meterJob(JOB_TYPES.BREAKDOWN, '2026-01-01', 100, JOB_STATUSES.ALLOCATED),
+        gr_jobnumber: '145001',
+        gr_greentreestatus: 'closed',
+        gr_completeddate: null,
+        gr_hourmeterrecordeddate: '2026-01-01',
+        gr_hourmeterapprovalreference: 'greentree-job-story|145001|100|2026-01-01',
+    }
+    const second = {
+        ...meterJob(JOB_TYPES.SERVICE, '2026-01-21', 200, JOB_STATUSES.COMPLETION_REVIEW),
+        gr_jobnumber: '145002',
+        gr_greentreestatus: 'finalised',
+        gr_completeddate: null,
+        gr_hourmeterrecordeddate: '2026-01-21',
+        gr_hourmeterapprovalreference: 'greentree-job-story|145002|200|2026-01-21',
+    }
+    const forecast = calculateEquipmentUsageForecast(forecastEquipment, [first, second], new Date('2026-01-21T00:00:00Z'))
+
+    assert.equal(hasVerifiedGreenTreeStoryReading(first), true)
+    assert.equal(hasVerifiedGreenTreeStoryReading(second), true)
+    assert.equal(forecast.readingCount, 2)
+    assert.equal(forecast.averageHoursPerDay, 5)
+    assert.equal(resolveLatestHourMeterReading(forecastEquipment, [first, second])?.hours, 200)
+    assert.equal(second.gr_status, JOB_STATUSES.COMPLETION_REVIEW)
+
+    for (const changed of [
+        { gr_greentreestatus: 'open' },
+        { gr_jobnumber: 'different' },
+        { gr_hourmeter: 201 },
+        { gr_hourmeterrecordeddate: '2026-01-22' },
+        { gr_hourmeterreadingtype: HOUR_METER_READING_TYPES.ESTIMATED },
+    ]) {
+        assert.equal(hasVerifiedGreenTreeStoryReading({ ...second, ...changed }), false)
     }
 })
 

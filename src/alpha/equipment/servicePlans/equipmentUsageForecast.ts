@@ -103,6 +103,24 @@ export function hasApprovedJobCardReading(job: Job): boolean {
         && job.gr_hourmeterreadingtype === HOUR_METER_READING_TYPES.ACTUAL
 }
 
+export function hasVerifiedGreenTreeStoryReading(job: Job): boolean {
+    const fields = job.gr_hourmeterapprovalreference?.split('|')
+    const greenTreeStatus = job.gr_greentreestatus?.trim().toLowerCase()
+    return fields?.length === 4
+        && fields[0] === 'greentree-job-story'
+        && fields[1].toUpperCase() === job.gr_jobnumber?.trim().toUpperCase()
+        && fields[2] === String(job.gr_hourmeter)
+        && fields[3] === job.gr_hourmeterrecordeddate?.slice(0, 10)
+        && (greenTreeStatus === 'closed' || greenTreeStatus === 'finalised')
+        && job.gr_hourmeterreadingtype === HOUR_METER_READING_TYPES.ACTUAL
+}
+
+function hasTrustedJobReading(job: Job) {
+    return job.gr_status === JOB_STATUSES.COMPLETE
+        || hasApprovedJobCardReading(job)
+        || hasVerifiedGreenTreeStoryReading(job)
+}
+
 export function resolveLatestHourMeterReading(equipment: Equipment, jobs: readonly Job[]): LatestHourMeterReading | null {
     const equipmentId = equipment.gr_equipmentid.toLowerCase()
     const equipmentReading = validPoint(
@@ -111,7 +129,7 @@ export function resolveLatestHourMeterReading(equipment: Equipment, jobs: readon
         equipment.gr_currenthourmeter,
     )
     const latestJobReading = jobs
-        .filter((job) => (job.gr_status === JOB_STATUSES.COMPLETE || hasApprovedJobCardReading(job))
+        .filter((job) => hasTrustedJobReading(job)
             && job.gr_hourmeter != null
             && Number.isFinite(job.gr_hourmeter)
             && job.gr_hourmeter >= 0
@@ -263,7 +281,7 @@ export function calculateEquipmentUsageForecast(
     now = new Date(),
 ): EquipmentUsageForecast {
     const points = jobs
-        .filter((job) => (job.gr_status === JOB_STATUSES.COMPLETE || hasApprovedJobCardReading(job))
+        .filter((job) => hasTrustedJobReading(job)
             && job.gr_Equipment?.gr_equipmentid.toLowerCase() === equipment.gr_equipmentid.toLowerCase())
         .map((job) => validPoint(
             job.gr_jobid,

@@ -18,6 +18,8 @@ export type Job = {
         fullname: string
     }
     gr_jobnumber: string | null
+    /** Factual external GreenTree state; it does not change the operational Job status. */
+    gr_greentreestatus?: string | null
     /** Proposed unified metadata. Queried only by the walkthrough or disabled unified production gate. */
     gr_coordinatormanaged?: boolean | null
     gr_registrationvoid?: boolean
@@ -65,7 +67,7 @@ export type Job = {
     gr_hourmeter?: number | null
     gr_hourmeterreadingtype?: HourMeterReadingType | null
     gr_hourmeterrecordeddate?: string | null
-    /** Written only from the server's immutable office-processed Job Card evidence. */
+    /** Immutable meter provenance from office-processed Job Card or verified GreenTree story evidence. */
     gr_hourmeterapprovalreference?: string | null
     gr_completeddate?: string | null
     _gr_sitecheck_value?: string | null

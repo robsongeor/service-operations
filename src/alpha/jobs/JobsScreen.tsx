@@ -8,7 +8,7 @@ import JobEditDrawer from './components/JobEditDrawer'
 import JobCreateDrawer from './components/JobCreateDrawer'
 import type { Job } from './types/job.types'
 import { DEFAULT_JOBS_VIEW_STATE, applyJobsDefaultView, getJobsViewStateKey, restoreJobsViewState, type JobsViewState, type ScheduledJobsVisibility } from './types/jobsViewState.types'
-import { canonicalJobStatus, jobStatusIsVisible, JOB_STATUSES, JOB_STATUS_OPTIONS, type JobStatus } from './types/jobStatus.types'
+import { jobStatusIsVisible, JOB_STATUSES, JOB_STATUS_OPTIONS, type JobStatus } from './types/jobStatus.types'
 import { JOB_TYPE_OPTIONS, SERVICE_COORDINATION_JOB_TYPE_OPTIONS, serviceCoordinationJobTypeFilter } from './types/jobType.types'
 import { APPLICATION_DEFAULT_JOBS_VIEW, canonicaliseJobStatuses, getJobsDefaultViewKey, restoreJobsDefaultView, saveJobsDefaultView, type JobsDefaultView } from './types/jobsDefaultView.types'
 import { getSignedInUserInfo } from '../../auth/signedInUser'
@@ -61,14 +61,15 @@ export default function JobsScreen() {
             ? 'branch'
             : viewState.coordinationView
     const branchWorklistActive = activeCoordinationView !== 'watchlist'
-    const completedArchiveRequested = branchWorklistActive && viewState.visibleStatuses.length === 1
+    const completedArchiveRequested = branchWorklistActive && activeCoordinationView !== 'exceptions' && viewState.visibleStatuses.length === 1
         && viewState.visibleStatuses[0] === JOB_STATUSES.COMPLETE
     const branchScopeReady = !SERVICE_COORDINATION_BRANCH_ENABLED || Boolean(coordination.context?.branch)
     const unifiedWorklist = useUnifiedJobWorklist(completedArchiveRequested, {
         enabled: branchScopeReady,
-        operatingBranch: SERVICE_COORDINATION_BRANCH_ENABLED && activeCoordinationView === 'branch'
+        operatingBranch: SERVICE_COORDINATION_BRANCH_ENABLED && (activeCoordinationView === 'branch' || activeCoordinationView === 'exceptions')
             ? coordination.context?.branch.value
             : undefined,
+        workflowExceptions: activeCoordinationView === 'exceptions',
     })
     const watchedJobs = useMemo(() => coordination.watches.map((item) => item.job), [coordination.watches])
     const coordinatedJobs = useMemo(() => {
@@ -83,7 +84,7 @@ export default function JobsScreen() {
         scheduleOptions,
         servicePlans,
         officeUpdates,
-        createJob, updateJob, deleteJob, updateJobStatus, updateJobFields,
+        createJob, updateJob, deleteJob, updateJobFields,
         updateJobCardStatus,
         sendPrimaryJobEmail, queuePrimaryJobEmail, emailDeliveryStates, sendAssignmentJobEmail, retryConfirmedDeliveryStatus,
         createJobAssignment, deleteJobAssignment, withdrawJobAssignment,
@@ -311,13 +312,17 @@ export default function JobsScreen() {
                 <span role="alert">{progress.error}</span>
             </section>}
 
-            {(SERVICE_COORDINATION_BRANCH_ENABLED || SERVICE_COORDINATION_WATCHLIST_ENABLED) && <ServiceCoordinationViews
+            {UNIFIED_JOB_RUNTIME && <ServiceCoordinationViews
                 view={activeCoordinationView}
                 branchLabel={coordination.context?.branch.label}
                 allBranchesEnabled={SERVICE_COORDINATION_BRANCH_ENABLED}
                 watchlistEnabled={SERVICE_COORDINATION_WATCHLIST_ENABLED}
                 onChange={(coordinationView) => setViewState((current) => ({ ...current, coordinationView }))}
             />}
+            {activeCoordinationView === 'exceptions' && <aside className="jobs-workflow-exception-notice" role="note">
+                <strong>GreenTree closed, workflow incomplete</strong>
+                <span>These Jobs stay out of the normal worklist but still need their operational status or classification reconciled.</span>
+            </aside>}
 
             {referenceDataStatus === 'error' && (
                 <div className="jobs-reference-data-state jobs-reference-data-error" role="alert">
@@ -353,9 +358,11 @@ export default function JobsScreen() {
             ) : displayedJobs.length === 0 ? (
                 <section className="jobs-data-state">
                     <div>
-                        <h2>{activeCoordinationView === 'watchlist' ? 'No watched jobs' : 'No jobs found'}</h2>
+                        <h2>{activeCoordinationView === 'watchlist' ? 'No watched jobs' : activeCoordinationView === 'exceptions' ? 'No workflow exceptions' : 'No jobs found'}</h2>
                         <p>{activeCoordinationView === 'watchlist'
                             ? 'Jobs you watch will remain here until you remove them.'
+                            : activeCoordinationView === 'exceptions'
+                                ? 'No managed Jobs in this branch are GreenTree-closed while still operationally incomplete.'
                             : activeCoordinationView === 'all'
                                 ? 'There are no Jobs in the current All branches view.'
                                 : 'There are no Jobs in your home branch.'}</p>
@@ -378,18 +385,6 @@ export default function JobsScreen() {
                     onToggleStatus={toggleStatus}
                     onResetToDefault={resetToDefault}
                     resetToDefaultDisabled={currentMatchesDefault}
-                    onStatusChange={async (jobId, status) => {
-                        if (status === JOB_STATUSES.COMPLETE) {
-                            await prepareJobReferenceData()
-                        }
-                        const saved = await updateJobStatus(jobId, status)
-                        if (saved) {
-                            const nextStatus = canonicalJobStatus(status)
-                            unifiedWorklist.patchJob(jobId, { gr_status: nextStatus })
-                            coordination.patchWatchedJob(jobId, { gr_status: nextStatus })
-                        }
-                        return saved
-                    }}
                     onJobFieldsChange={updateJobFields}
                     onEmailTechnician={queuePrimaryJobEmail}
                     loadJobAssignments={loadJobAssignments}

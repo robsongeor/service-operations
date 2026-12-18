@@ -50,11 +50,25 @@ test('editing can neither allocate, replace nor clear numbers', () => {
     assert.doesNotThrow(() => assertJobNumberUnchanged({ ...blank(), gr_jobnumber: 'WJ123' }, ' WJ123 '))
 })
 
-test('generic Job and completion patch builder never includes a number from a stale draft', () => {
+test('ordinary Job patches cannot overwrite workflow status, completion or meter evidence', () => {
     const patch = buildJobUpdateFields(input)
     assert.equal(Object.hasOwn(patch, 'gr_jobnumber'), false)
     assert.equal(patch.gr_description, 'Sample correction')
-    assert.equal(patch.gr_status, 122830001)
+    for (const field of ['gr_status', 'gr_hourmeter', 'gr_completeddate', 'gr_hourmeterreadingtype', 'gr_hourmeterrecordeddate']) {
+        assert.equal(Object.hasOwn(patch, field), false, field)
+    }
+})
+
+test('controlled completion patches can write workflow status and evidence', () => {
+    const patch = buildJobUpdateFields({
+        ...input,
+        status: 122830003,
+        hourMeter: 5250,
+        completedDate: '2026-12-16',
+    }, { includeWorkflowEvidence: true })
+    assert.equal(patch.gr_status, 122830003)
+    assert.equal(patch.gr_hourmeter, 5250)
+    assert.equal(patch.gr_completeddate, '2026-12-16')
 })
 
 test('ordinary Job save cannot overwrite a concurrently allocated number', async () => {

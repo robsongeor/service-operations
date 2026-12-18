@@ -249,6 +249,12 @@ visible for review instead of receiving an invented completion date or hour read
 - With `VITE_JOB_CARD_METER_APPROVAL_ENABLED`, an open Job can also supply an automatically
   office-processed Actual reading. Its provenance reference must match the current hours, recorded
   date and equipment. This optional early Job-only writer remains a separate legacy rollout path.
+- A historical GreenTree Closed or Finalised Job may contribute usage evidence without becoming
+  operationally Complete when its Actual reading carries the verified
+  `greentree-job-story|Job Number|hours|date` provenance written by the guarded reconciliation.
+  The current Job Number, reading, recorded date and external status must all still match. Missing,
+  decimal, conflicting and extreme SMRs remain excluded, and this evidence never establishes an
+  A/B/C service-completion baseline by itself.
 - When every current required Job Card has been office-processed, the server-owned completion path
   writes the selected latest dated Actual reading to the Job and advances the Equipment current-meter
   snapshot in the same ETag-protected transaction when the reading is not older. This terminal path
@@ -256,8 +262,8 @@ visible for review instead of receiving an invented completion date or hour read
 - A completed Job Card for a classified A/B/C Service Job immediately becomes primary servicing
   history through the existing completed-Job resolver. Checkover remains usage-only. Neither path
   rewrites saved Equipment Service Plan baseline fields.
-- When completed Jobs contain usable meter evidence, the reading from the latest dated completed
-  Job (or valid office-processed open Job when enabled) is the operational Last Known Hour Meter for displays, completion comparisons, service-due
+- When Jobs contain usable meter evidence, the reading from the latest dated completed Job, valid
+  office-processed open Job or verified GreenTree closed-job story is the operational Last Known Hour Meter for displays, completion comparisons, service-due
   calculations, and forecasts. The Equipment current-meter fields are a fallback only when no such
   Job reading exists; a stale Equipment snapshot is not appended to Job evidence.
 - Job meter dates are Date Only, so time-of-day precision is unavailable. Forecasting retains

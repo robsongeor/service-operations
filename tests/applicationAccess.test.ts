@@ -170,7 +170,7 @@ test('unified production Jobs uses the bounded worklist without changing the def
     assert.match(screen, /useUnifiedJobWorklist\(completedArchiveRequested, \{/)
     assert.match(screen, /useJobs\(UNIFIED_JOB_RUNTIME \? \{ loadGlobalOperationalData: false/)
     assert.match(screen, /unifiedWorklist=\{UNIFIED_JOB_RUNTIME\}/)
-    assert.match(worklist, /fetchScope\(token, 'priority', current\)/)
+    assert.match(worklist, /fetchScope\(token, options\.workflowExceptions \? 'workflow-exceptions' : 'priority', current\)/)
     assert.match(worklist, /fetchScope\(token, 'deferred', current\)/)
     assert.match(worklist, /fetchScope\(token, 'recent-complete', current\)/)
     assert.match(worklist, /fetchScope\(token, 'complete-archive', current\)/)

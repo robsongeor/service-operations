@@ -63,6 +63,16 @@ The UI shows:
 
 A labour lookup failure does not hide or fail the Job Card queue. Labour is evidence that work has started; it does not by itself prove that the job or job card is complete.
 
+## Technician analytics integration
+
+The owner-only Analytics workspace reads active positive-hour Timesheet Line rows over a bounded
+work-date range. It reports distinct Jobs by technician, technician/job days, averages per active
+day and active week, and posted labour hours. Raw lines are required here because the Job Labour
+summary stores only the first/latest work dates and cannot reproduce daily or weekly activity.
+Repeated lines for the same technician and Job are de-duplicated within each displayed period.
+The application shows the 20 October 2026 history boundary and never treats earlier dates as zero
+activity. The analytics read does not write or infer Job lifecycle state.
+
 ## Synchronisation behaviour
 
 The server-only endpoint is `POST /api/greentreetimesheetsync`. It requires both:

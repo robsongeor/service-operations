@@ -270,6 +270,8 @@
 }
 
 .job-edit-field-error { color: #9b3636; font-size: .68rem; font-weight: 600; }
+.job-workflow-status strong { color: #164f49; font-size: .86rem; }
+.job-workflow-status small { color: #66716d; font-size: .68rem; line-height: 1.35; }
 .job-edit-field-heading { display: flex; min-height: 18px; align-items: center; justify-content: space-between; gap: 8px; }
 .job-edit-field-heading button { padding: 0; border: 0; background: transparent; color: #176f66; font: inherit; font-size: .68rem; font-weight: 750; cursor: pointer; }
 .job-edit-field-heading button:hover { text-decoration: underline; }

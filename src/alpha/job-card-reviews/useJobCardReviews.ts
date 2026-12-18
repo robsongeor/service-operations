@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMsal } from '@azure/msal-react'
 import { useActiveMsalAccount } from '../../auth/useActiveMsalAccount'
 import { acquireDataverseAccessToken } from '../../auth/dataverseAuthentication'
-import { fetchAllOpenJobCardReviews, fetchJobCardPhoto, fetchJobCardPhotoBlob, fetchJobCardReview, fetchJobCardReviews, JobCardReviewApiError, retryJobCardNotification, updateJobCardOfficeReview } from './jobCardReviewApi'
+import { fetchAllOpenJobCardReviews, fetchJobCardPhoto, fetchJobCardPhotoBlob, fetchJobCardReview, fetchJobCardReviews, JobCardReviewApiError, reconcileJobCardOperationalStatuses, retryJobCardNotification, updateJobCardOfficeReview } from './jobCardReviewApi'
 import type { JobCardOfficeAction, JobCardReview, JobCardReviewQueueView, JobCardQueueItem } from './jobCardReview.types'
 import { queueItemId } from './jobCardReviewQueueModel'
 import { createJobCardReviewPdf, downloadJobCardReviewPdf, jobCardPdfFilename } from './jobCardReviewPdf'
@@ -26,6 +26,8 @@ export function useJobCardReviews(reviewId?: string, queueView: JobCardReviewQue
     const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({})
     const [error, setError] = useState('')
     const [busy, setBusy] = useState(true)
+    const [reconcilingStatuses, setReconcilingStatuses] = useState(false)
+    const [reconciliationFeedback, setReconciliationFeedback] = useState('')
     const [revision, setRevision] = useState(0)
     const [conflict, setConflict] = useState(false)
     const [pdfBusy, setPdfBusy] = useState(false)
@@ -87,6 +89,20 @@ export function useJobCardReviews(reviewId?: string, queueView: JobCardReviewQue
     }, [accessToken, jobId, revision])
 
     const refresh = () => { setBusy(true); setError(''); setRevision((value) => value + 1) }
+    const reconcileStatuses = async () => {
+        if (reviewId || reconcilingStatuses) return
+        setReconcilingStatuses(true)
+        setReconciliationFeedback('')
+        try {
+            const result = await reconcileJobCardOperationalStatuses(await accessToken())
+            setReconciliationFeedback(`${result.completed} completed · ${result.movedToCompletionReview} moved to review · ${result.failed} failed${result.truncated ? ' · more remain' : ''}`)
+            refresh()
+        } catch (reason) {
+            setReconciliationFeedback(reason instanceof Error ? reason.message : 'Operational statuses could not be reconciled.')
+        } finally {
+            setReconcilingStatuses(false)
+        }
+    }
     const transition = async (action: JobCardOfficeAction | 'retryMeterSync', values: { note?: string; greentreeReference?: string } = {}) => {
         if (JOB_CARD_READ_ONLY) { setError(JOB_CARD_READ_ONLY_MESSAGE); return }
         if (!reviewId || !review) return
@@ -173,5 +189,5 @@ export function useJobCardReviews(reviewId?: string, queueView: JobCardReviewQue
             return false
         } finally { photoDownload.current = null; if (mounted.current) setPhotoSaving(false) }
     }
-    return { items, truncated, canLoadMore: nextOffset != null || Boolean(nextCursor), review, photoUrls, photoLoading, error, busy, conflict, refresh, transition, loadMore, loadPhoto, loadReturns, technicianReturns, returnsError, returnsBusy, retryNotification, pdfBusy, downloadPdf, contact, photoSaving, photoProgress, photoFeedback, downloadPhotos, readOnly: JOB_CARD_READ_ONLY }
+    return { items, truncated, canLoadMore: nextOffset != null || Boolean(nextCursor), review, photoUrls, photoLoading, error, busy, conflict, refresh, transition, loadMore, loadPhoto, loadReturns, technicianReturns, returnsError, returnsBusy, retryNotification, pdfBusy, downloadPdf, contact, photoSaving, photoProgress, photoFeedback, downloadPhotos, reconcileStatuses, reconcilingStatuses, reconciliationFeedback, readOnly: JOB_CARD_READ_ONLY }
 }

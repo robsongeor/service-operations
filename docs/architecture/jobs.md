@@ -108,6 +108,16 @@ matching numbers. Short ranges group by day, medium ranges by week, and longer r
 void entries remain visible as retained history but are excluded from incoming-work totals and
 trend calculations. Analytics is read-only and does not use Schedule Options as a proxy for work.
 
+The same owner-only workspace has a **By technician** view backed by active positive-hour
+`gr_greentreetimesheetline` rows. It uses the Staff lookup as technician identity, the GreenTree
+work date as the activity date and Job number as the unit of work. Repeated lines for the same
+technician and Job count once in a selected period; the same Job worked by two technicians counts
+once for each technician. Daily averages use technician-days with posted labour, so weekends,
+leave and dates before the 20 October 2026 import boundary are not treated as zero output. The
+view supports day, week and month periods, technician and regional Job Book filters, sortable
+technician comparisons and total posted hours. It remains read-only and does not interpret labour
+as Job or Job Card completion.
+
 Full Access and Service Coordinator users can add an existing numbered Job Book Job to Service
 Coordination through the guarded `gr_ManageJobBookJob` action. They can use **Stop managing** on a
 numbered Job through the guarded `gr_UnmanageJobBookJob` action. Stopping management changes only
@@ -531,7 +541,7 @@ intake, but Site suggestions require a linked Customer.
 | --- | --- | --- |
 | Staging (stored as `Unallocated`) | The Job is being prepared and has not yet been successfully dispatched. A technician may be tentatively selected without changing this lifecycle state. | New operational Jobs begin here. A final technician withdrawal may return a With Technician Job here when no current technician ownership remains. |
 | With Technician (stored as `Allocated`) | At least one technician has been successfully sent the Job. This covers queued, travelling and in-progress work; it does not claim that work has physically started. | A confirmed Job Card dispatch moves only a Staging Job to With Technician. Selecting a mechanic without dispatching does not move the Job. |
-| Action Required | Office or coordinator action is needed before work can progress. | This is the user-facing name of the existing `Waiting for parts` Dataverse option. It remains coordinator-controlled and its numeric option-set value is unchanged. |
+| Action Required | Legacy lifecycle value for a Job deliberately diverted from the normal workflow. | This is the user-facing name of the existing `Waiting for parts` Dataverse option. New follow-up uses Office Attention/current office action instead of freely changing lifecycle status. Its numeric option-set value is unchanged. |
 | Completion Review | Every current required technician return has been received and the submitted evidence needs office processing before operational completion. | The latest lifecycle for every required current assignment must be received or explicitly withdrawn. Action Required is never automatically overridden. |
 | Complete | Operational completion is accepted with required evidence and type-specific side effects. | GreenTree closure alone must not complete a job with missing evidence (owner decision 10 October). Technician answers/submission alone never set Complete. |
 
@@ -555,6 +565,18 @@ leaving its lifecycle incorrectly in Staging or changing the shared attention st
 shared: Auckland's coordinators see the same Auckland queue while keeping independent watchlists;
 Christchurch sees Christchurch work by default. The schema, identity, migration and security
 boundary are defined in [Job Branch Scope and Personal Watchlist](../job-branch-and-personal-watchlist.md).
+
+Operational status is workflow-owned in the current local release candidate. The Service
+Coordination table and ordinary Job editor display status but do not offer a status selector. A
+normal Job save omits `gr_status`, completion date and hour-meter evidence, preventing a stale
+drawer from overwriting a dispatch, submission or review transition. New Jobs start in Staging;
+confirmed dispatch, final required submission and final required office processing own the later
+transitions. The only creation exception is the explicit historical-invoice recovery path, which
+may create an already-completed historical Job.
+
+The normal worklist continues to exclude GreenTree Closed/Finalised rows. A separate **Workflow
+exceptions** view loads only coordinator-managed, GreenTree-terminal Jobs that are not operationally
+Complete, so external closure no longer makes an incomplete Job invisible to coordinators.
 
 ### Reviewed Job Card completion
 
@@ -613,15 +635,17 @@ phases. Current exceptions must be fixed rather than treated as accepted lifecyc
 - GreenTree reconciliation records only the factual external state (`open`, `closed` or `finalised`)
   and the GreenTree-entry marker. It must not change the operational Job status or perform
   completion side effects.
-- Card reconciliation checks existing Azure link lifecycles, not the full Dataverse assignment set.
-  Its bounded queue has no continuation and can repeatedly revisit the same pending cards.
-- Office processing attempts the direct transition, but the current deployed scheduler does not
-  provide a durable completion retry. The guarded historical reconciler is an explicit operator
-  tool, not a background queue.
+- Card reconciliation checks current Azure assignment/link lifecycles and fails closed when the
+  roster cannot be verified. Cursor-aware discovery advances through pending and filed cards.
+- Office processing attempts the direct transition. The Job Card reviews screen also exposes an
+  authenticated, bounded **Reconcile Job statuses** action that retries safe Completion Review and
+  Complete transitions and reports moved/completed/failed counts. This remains an explicit operator
+  tool; deployment, shared-store acceptance, scheduling and alerting are separate release gates.
 - Job Book also invokes the shared reconciliation endpoint. The scheduler is not its only caller.
 
-The agreed missing-evidence gate is documented but not implemented. Review the
-[release checklist](../../RELEASE_READINESS.md), including multi-technician and partial-failure tests.
+The missing-evidence gate and multi-technician checks are implemented and locally tested. Review the
+[release checklist](../../RELEASE_READINESS.md) for deployment, named-record, partial-failure and
+monitoring acceptance.
 
 Job Number allocation and GreenTree confirmation are separate events. Admin may need time to create
 the newly numbered Job in GreenTree, so allocation must not immediately interpret a GreenTree `404`

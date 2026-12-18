@@ -256,6 +256,22 @@ test('Jobs still renders operational filters, sort state and actions using the s
     for (const value of ['operations-table-panel', 'operations-table-toolbar', 'operations-filter-pills', 'operations-table-sort', 'Sort by status priority', 'Sort by created date', 'Filter jobs by office attention', 'Job cards']) assert.ok(markup.includes(value), value)
     assert.match(markup, /aria-sort="ascending"/)
     assert.match(markup, /TEST ONLY/)
+    assert.match(markup, /jobs-table-status-label/)
+    assert.doesNotMatch(markup, /aria-label="Job status"/)
+})
+
+test('office reviewers can request bounded operational status reconciliation', async (t) => {
+    t.mock.method(globalThis, 'fetch', async (_input, options) => {
+        assert.equal(options.method, 'POST')
+        assert.equal(options.headers['X-Dataverse-Authorization'], 'Bearer fixture-token')
+        assert.deepEqual(JSON.parse(String(options.body)), { action: 'reconcileOperationalStatuses' })
+        return Response.json({
+            pendingRecords: 2, jobsChecked: 1, eligible: 1,
+            movedToCompletionReview: 1, completed: 0, unchanged: 0, failed: 0, truncated: false,
+        })
+    })
+    const result = await reviewApi.reconcileJobCardOperationalStatuses('fixture-token')
+    assert.equal(result.movedToCompletionReview, 1)
 })
 
 test('review return link only accepts the review queue and preserves its filters', () => {

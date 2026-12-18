@@ -1,4 +1,4 @@
-import type { JobCardHistory, JobCardOfficeAction, JobCardRequestSummary, JobCardReview, JobCardReviewQueue, JobCardReviewApiView, JobCardQueueItem } from './jobCardReview.types'
+import type { JobCardHistory, JobCardOfficeAction, JobCardOperationalReconciliation, JobCardRequestSummary, JobCardReview, JobCardReviewQueue, JobCardReviewApiView, JobCardQueueItem } from './jobCardReview.types'
 
 export class JobCardReviewApiError extends Error {
     readonly status: number
@@ -115,4 +115,13 @@ export async function retryJobCardNotification(accessToken: string, reviewId: st
         method: 'POST', headers: { ...headers(accessToken), 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'retryNotification' }),
     })
     return readJson<JobCardReview>(response)
+}
+
+export async function reconcileJobCardOperationalStatuses(accessToken: string) {
+    const response = await fetch('/api/jobcardreviews', {
+        method: 'POST',
+        headers: { ...headers(accessToken), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reconcileOperationalStatuses' }),
+    })
+    return readJson<JobCardOperationalReconciliation>(response)
 }

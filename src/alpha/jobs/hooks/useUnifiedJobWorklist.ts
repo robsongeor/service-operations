@@ -14,7 +14,7 @@ function mergeJobs(current: readonly Job[], incoming: readonly Job[]) {
     return [...rows.values()]
 }
 
-export function useUnifiedJobWorklist(loadCompletedArchive = false, options: { enabled?: boolean; operatingBranch?: OperatingBranch } = {}) {
+export function useUnifiedJobWorklist(loadCompletedArchive = false, options: { enabled?: boolean; operatingBranch?: OperatingBranch; workflowExceptions?: boolean } = {}) {
     const { instance } = useMsal()
     const account = useActiveMsalAccount()
     const getAccessToken = useCallback(() => acquireDataverseAccessToken(instance, account), [instance, account])
@@ -88,14 +88,14 @@ export function useUnifiedJobWorklist(loadCompletedArchive = false, options: { e
             const token = await getAccessToken()
             const priority = UNIFIED_JOB_WALKTHROUGH
                 ? await fetchWalkthrough(token, current)
-                : await fetchScope(token, 'priority', current)
+                : await fetchScope(token, options.workflowExceptions ? 'workflow-exceptions' : 'priority', current)
             if (current !== generation.current) {
                 if (requireConfirmation) throw new Error('A newer refresh started. Retry to confirm this saved Job.')
                 return
             }
             setJobs(priority)
             setBusy(false)
-            if (!UNIFIED_JOB_WALKTHROUGH) {
+            if (!UNIFIED_JOB_WALKTHROUGH && !options.workflowExceptions) {
                 setBackgroundBusy(true)
                 const [deferred, recentComplete] = await Promise.all([
                     fetchScope(token, 'deferred', current),
@@ -110,7 +110,7 @@ export function useUnifiedJobWorklist(loadCompletedArchive = false, options: { e
         } finally {
             if (current === generation.current) { setBusy(false); setBackgroundBusy(false) }
         }
-    }, [fetchScope, fetchWalkthrough, getAccessToken, options.enabled])
+    }, [fetchScope, fetchWalkthrough, getAccessToken, options.enabled, options.workflowExceptions])
     useEffect(() => {
         if (!UNIFIED_JOB_RUNTIME || options.enabled === false) {
             const reset = setTimeout(() => { setBusy(false); setJobs([]) }, 0)

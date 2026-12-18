@@ -15,7 +15,7 @@ import './JobCardReviewQueue.css'
 import GreenTreeLabourStatus from './GreenTreeLabourStatus'
 import { JOB_CARD_CURSOR_QUEUE_ENABLED } from './jobCardReviewApi'
 
-type Props = { items: JobCardQueueItem[]; busy: boolean; error: string; truncated: boolean; canLoadMore?: boolean; refresh: () => void; loadMore?: () => void; queueView?: JobCardReviewQueueView }
+type Props = { items: JobCardQueueItem[]; busy: boolean; error: string; truncated: boolean; canLoadMore?: boolean; refresh: () => void; loadMore?: () => void; queueView?: JobCardReviewQueueView; reconcileStatuses?: () => void; reconcilingStatuses?: boolean; reconciliationFeedback?: string }
 const types = JOB_TYPE_OPTIONS.filter((option) => option.value !== JOB_TYPES.SITE_CHECK).map((option) => ({ value: String(option.value), label: option.label }))
 const attentionOptions: { value: ReviewAttention; label: string }[] = [
     { value: 'all', label: 'All' }, { value: 'required', label: 'Needs attention' },
@@ -28,7 +28,7 @@ const stageCopy = {
     completed: { title: 'Completed Job Cards', description: 'GreenTree data entry complete. Historical outcomes retain their original labels.', empty: 'No completed review history is loaded.' },
 }
 
-export default function JobCardReviewQueue({ items, busy, error, truncated, canLoadMore = truncated, refresh, loadMore = refresh, queueView = 'submitted' }: Props) {
+export default function JobCardReviewQueue({ items, busy, error, truncated, canLoadMore = truncated, refresh, loadMore = refresh, queueView = 'submitted', reconcileStatuses, reconcilingStatuses = false, reconciliationFeedback = '' }: Props) {
     const [params, setParams] = useSearchParams()
     const location = useLocation()
     const focusStage = (location.state as { reviewStageFocus?: string } | null)?.reviewStageFocus
@@ -66,7 +66,11 @@ export default function JobCardReviewQueue({ items, busy, error, truncated, canL
     const sortHeading = (column: ReviewSortColumn, label: string) => <th scope="col" aria-sort={view.sort.column === column ? view.sort.direction : 'none'}><TableSortButton label={`Sort by ${label.toLowerCase()}`} active={view.sort.column === column} direction={view.sort.direction} onClick={() => changeSort(column)}>{label}</TableSortButton></th>
 
     return <main className="review-queue-page">
-        <PageHeader title="Job Card reviews" subtitle="Track sent jobs, technician submissions and office processing" actions={<button className="review-queue-refresh" type="button" onClick={refresh} disabled={busy}>{busy ? 'Refreshing…' : 'Refresh'}</button>} />
+        <PageHeader title="Job Card reviews" subtitle="Track sent jobs, technician submissions and office processing" actions={<div className="review-queue-header-actions">
+            {reconcileStatuses && <button type="button" onClick={reconcileStatuses} disabled={busy || reconcilingStatuses}>{reconcilingStatuses ? 'Reconciling…' : 'Reconcile Job statuses'}</button>}
+            <button className="review-queue-refresh" type="button" onClick={refresh} disabled={busy}>{busy ? 'Refreshing…' : 'Refresh'}</button>
+        </div>} />
+        {reconciliationFeedback && <div className="review-queue-reconciliation-feedback" role="status">{reconciliationFeedback}</div>}
         <TablePanel className="review-queue-panel">
             <div className="review-queue-stage-tabs"><DrawerTabs tabs={REVIEW_STAGE_TABS} activeTab={queueView} onChange={setQueueView} ariaLabel="Job Card workflow" /></div>
             {JOB_CARD_CURSOR_QUEUE_ENABLED && !open && <form className="review-exact-job-search" onSubmit={(event) => { event.preventDefault(); const value = String(new FormData(event.currentTarget).get('jobNumber') || '').trim().toUpperCase(); const next = paramsFor({ ...view, search: '' }); next.delete('review'); if (value) next.set('jobNumber', value); else next.delete('jobNumber'); setParams(next, { replace: true }) }}><label>Find exact Job in this queue (all saved records)<input key={params.get('jobNumber') || ''} name="jobNumber" defaultValue={params.get('jobNumber') || ''} placeholder="e.g. 147247" pattern="([A-Za-z]{1,2})?[0-9]{1,20}" /></label><button type="submit" disabled={busy}>Find Job</button></form>}
@@ -104,7 +108,7 @@ export default function JobCardReviewQueue({ items, busy, error, truncated, canL
                         </tbody>
                     </table>
                 </div>
-                <footer className="review-queue-footer"><span>{open ? 'Successful sends · one row per Job and technician assignment' : 'Saved submission details · newest first by default'}</span><span>{open ? 'Staged jobs are not included.' : 'Office workflow does not change operational Job status.'}</span></footer>
+                <footer className="review-queue-footer"><span>{open ? 'Successful sends · one row per Job and technician assignment' : 'Saved submission details · newest first by default'}</span><span>{open ? 'Staged jobs are not included.' : 'The last processed required card completes the operational Job.'}</span></footer>
             </section>
         </TablePanel>
     </main>

@@ -131,6 +131,10 @@ Submission's separate server-side Completion Review attempt can change `gr_statu
 actions themselves do not. A failed attempt preserves the accepted submission. Local retry discovery
 now includes pending and filed cards and saves continuation progress; verify the actual scheduler,
 shared store, permissions, overlap behavior and alerts before claiming reliable production recovery.
+Authorised office reviewers can also run the bounded retry explicitly from **Reconcile Job statuses**
+in the review queue. The action reuses the same server-owned roster/evidence/ETag checks, reports only
+aggregate moved/completed/failed counts and changes no Job Card evidence. It is recovery for missed
+transitions, not a manual status override.
 Ordinary Job dispatch records delivery through Email Dispatch and does not write legacy Job or
 assignment Card Status. Site Check dispatch retains its existing Sent updates. Future Dataverse
 import requires an explicit authorized office action and the schema/permission gates in the report.

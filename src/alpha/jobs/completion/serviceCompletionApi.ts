@@ -249,7 +249,7 @@ function completionRequests(
             hourMeterReadingType: input.hourMeterReadingType,
             hourMeterRecordedDate: input.hourMeterRecordedDate,
             completedDate,
-        })
+        }, { includeWorkflowEvidence: true })
         : {
             gr_status: JOB_STATUSES.COMPLETE,
             gr_hourmeter: input.hourMeter,
