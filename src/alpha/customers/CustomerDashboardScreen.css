@@ -224,7 +224,11 @@
 .customer-servicing-table .select,.customer-servicing-table .quality { width: 44px; text-align: center; }
 .customer-servicing-table .service-reading-heading { min-width: 176px; }
 .customer-servicing-table .service-due-heading { min-width: 166px; }
-.customer-servicing-table .service-due-heading .operations-table-sort { width: 100%; justify-content: space-between; }
+.customer-servicing-due-sort { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.customer-servicing-due-sort > span:not(.customer-servicing-due-sort-separator) { display: inline-flex; }
+.customer-servicing-due-sort .operations-table-sort { gap: 2px; font-weight: 560; }
+.customer-servicing-due-sort > span.active .operations-table-sort { color: #173f35; font-weight: 850; }
+.customer-servicing-due-sort-separator { color: #7b8982; font-weight: 500; }
 .customer-service-reading { min-width: 150px; font-variant-numeric: tabular-nums; }
 .customer-service-reading strong { display: block; color: #22342b; font-size: .88rem; font-weight: 790; line-height: 1.12; }
 .customer-servicing-table .customer-service-reading small { margin-top: 3px; color: #485950; font-size: .74rem; font-weight: 590; line-height: 1.2; }

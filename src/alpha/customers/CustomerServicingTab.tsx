@@ -47,7 +47,7 @@ type Props = {
 }
 
 type CustomerServicingSort = {
-    column: 'fleet' | 'due'
+    column: 'fleet' | 'hoursRemaining' | 'dueDate'
     direction: 'ascending' | 'descending'
 }
 
@@ -140,15 +140,29 @@ export default function CustomerServicingTab({
             const rightRemaining = rightPrimary && rightMeter.effectiveHours != null
                 ? calculateHoursRemaining(rightMeter.effectiveHours, rightPrimary.plan.gr_nextduehours)
                 : null
+            const direction = sort.direction === 'ascending' ? 1 : -1
+            const leftDueDate = leftPrimary?.suggestedService?.date ?? leftPrimary?.plan.gr_nextduedate ?? null
+            const rightDueDate = rightPrimary?.suggestedService?.date ?? rightPrimary?.plan.gr_nextduedate ?? null
+            if (sort.column === 'hoursRemaining') {
+                if (leftRemaining == null && rightRemaining == null) return fleetComparison
+                if (leftRemaining == null) return 1
+                if (rightRemaining == null) return -1
+                const hoursComparison = (leftRemaining - rightRemaining) * direction
+                if (hoursComparison) return hoursComparison
+                if (leftDueDate == null && rightDueDate == null) return fleetComparison
+                if (leftDueDate == null) return 1
+                if (rightDueDate == null) return -1
+                return leftDueDate.localeCompare(rightDueDate) * direction || fleetComparison
+            }
+            if (leftDueDate == null && rightDueDate == null) return fleetComparison
+            if (leftDueDate == null) return 1
+            if (rightDueDate == null) return -1
+            const dueDateComparison = leftDueDate.localeCompare(rightDueDate) * direction
+            if (dueDateComparison) return dueDateComparison
             if (leftRemaining == null && rightRemaining == null) return fleetComparison
             if (leftRemaining == null) return 1
             if (rightRemaining == null) return -1
-            const direction = sort.direction === 'ascending' ? 1 : -1
-            const hoursComparison = (leftRemaining - rightRemaining) * direction
-            if (hoursComparison) return hoursComparison
-            const leftDueDate = leftPrimary?.suggestedService?.date ?? leftPrimary?.plan.gr_nextduedate ?? '9999-12-31'
-            const rightDueDate = rightPrimary?.suggestedService?.date ?? rightPrimary?.plan.gr_nextduedate ?? '9999-12-31'
-            return leftDueDate.localeCompare(rightDueDate) * direction || fleetComparison
+            return (leftRemaining - rightRemaining) * direction || fleetComparison
         })
     }, [equipment, maintenanceByEquipment, ownership, query, siteId, sort, status])
     const visibleIds = new Set(filtered.map((item) => item.gr_equipmentid))
@@ -277,7 +291,13 @@ export default function CustomerServicingTab({
         {error && <p className="customer-servicing-feedback error" role="alert">{error}</p>}
         <div className="customer-servicing-table-wrap">
             <table className="customer-servicing-table">
-                <thead><tr>{canManage && <th className="select">Select</th>}<th aria-sort={sort.column === 'fleet' ? sort.direction : 'none'}><TableSortButton label="Sort by fleet number" active={sort.column === 'fleet'} direction={sort.column === 'fleet' ? sort.direction : 'ascending'} onClick={() => toggleSort('fleet')}>Fleet number</TableSortButton></th><th>Make / model</th><th>Site</th><th>Ownership</th><th>Service status</th><th>Maintenance profile</th><th className="service-reading-heading">Last known hour meter</th><th className="service-reading-heading">Last service completed</th><th className="service-reading-heading">Next service</th><th className="service-due-heading" aria-sort={sort.column === 'due' ? sort.direction : 'none'}><TableSortButton label="Sort by hours remaining and due date" active={sort.column === 'due'} direction={sort.column === 'due' ? sort.direction : 'ascending'} onClick={() => toggleSort('due')}>Hours remaining / due date</TableSortButton></th><th className="quality"><span className="customer-visually-hidden">Data status</span></th></tr></thead>
+                <thead><tr>{canManage && <th className="select">Select</th>}<th aria-sort={sort.column === 'fleet' ? sort.direction : 'none'}><TableSortButton label="Sort by fleet number" active={sort.column === 'fleet'} direction={sort.column === 'fleet' ? sort.direction : 'ascending'} onClick={() => toggleSort('fleet')}>Fleet number</TableSortButton></th><th>Make / model</th><th>Site</th><th>Ownership</th><th>Service status</th><th>Maintenance profile</th><th className="service-reading-heading">Last known hour meter</th><th className="service-reading-heading">Last service completed</th><th className="service-reading-heading">Next service</th><th className="service-due-heading" aria-sort={sort.column === 'hoursRemaining' || sort.column === 'dueDate' ? sort.direction : 'none'}>
+                    <span className="customer-servicing-due-sort" role="group" aria-label="Sort servicing schedule">
+                        <span className={sort.column === 'hoursRemaining' ? 'active' : ''}><TableSortButton label="Sort by hours remaining" active={sort.column === 'hoursRemaining'} direction={sort.column === 'hoursRemaining' ? sort.direction : 'ascending'} onClick={() => toggleSort('hoursRemaining')}>Hours remaining</TableSortButton></span>
+                        <span className="customer-servicing-due-sort-separator" aria-hidden="true">/</span>
+                        <span className={sort.column === 'dueDate' ? 'active' : ''}><TableSortButton label="Sort by due date" active={sort.column === 'dueDate'} direction={sort.column === 'dueDate' ? sort.direction : 'ascending'} onClick={() => toggleSort('dueDate')}>Due date</TableSortButton></span>
+                    </span>
+                </th><th className="quality"><span className="customer-visually-hidden">Data status</span></th></tr></thead>
                 <tbody>{filtered.length === 0 ? <tr><td colSpan={canManage ? 12 : 11}>No equipment matches these filters.</td></tr> : filtered.map((item) => {
                     const maintenance = maintenanceByEquipment.get(item.gr_equipmentid)
                     const plans = maintenance?.plans ?? []
