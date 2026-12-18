@@ -6,6 +6,8 @@ type SubmissionLinkResponse = {
     expiresOn: string
 }
 
+export const JOB_CARD_LINK_EXPIRY_HOURS = 14 * 24
+
 export function jobHasActiveSubmissionLink(job: Job, now = Date.now()) {
     // Retained only for the separate Site Check UI. Azure checks active links on the server.
     if (usesAzureJobCards(job)) return false
@@ -58,7 +60,7 @@ export async function generateJobSubmissionLink(accessToken: string, recipient: 
             Accept: 'application/json',
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ action: 'generate', ...recipient, replaceActive }),
+        body: JSON.stringify({ action: 'generate', ...recipient, replaceActive, expiresInHours: JOB_CARD_LINK_EXPIRY_HOURS }),
     })
     if (response.status === 409 && !replaceActive) {
         const problem = await response.json().catch(() => ({})) as { code?: string }

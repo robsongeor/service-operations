@@ -14,6 +14,8 @@ import { DEFAULT_REVIEW_QUEUE_VIEW, REVIEW_STAGE_TABS, OFFICE_STATUS_LABELS, fil
 import './JobCardReviewQueue.css'
 import GreenTreeLabourStatus from './GreenTreeLabourStatus'
 import { JOB_CARD_CURSOR_QUEUE_ENABLED } from './jobCardReviewApi'
+import { openJobsCsvFilename, openJobsCsvText } from './openJobsCsv'
+import { currentNewZealandDateOnly } from '../shared/dates/dateOnly'
 
 type Props = { items: JobCardQueueItem[]; busy: boolean; error: string; truncated: boolean; canLoadMore?: boolean; refresh: () => void; loadMore?: () => void; queueView?: JobCardReviewQueueView; reconcileStatuses?: () => void; reconcilingStatuses?: boolean; reconciliationFeedback?: string }
 const types = JOB_TYPE_OPTIONS.filter((option) => option.value !== JOB_TYPES.SITE_CHECK).map((option) => ({ value: String(option.value), label: option.label }))
@@ -64,6 +66,17 @@ export default function JobCardReviewQueue({ items, busy, error, truncated, canL
     }
     const changeSort = (column: ReviewSortColumn) => update({ sort: { column, direction: view.sort.column === column ? view.sort.direction === 'ascending' ? 'descending' : 'ascending' : column === 'submitted' || column === 'photos' ? 'descending' : 'ascending' } })
     const sortHeading = (column: ReviewSortColumn, label: string) => <th scope="col" aria-sort={view.sort.column === column ? view.sort.direction : 'none'}><TableSortButton label={`Sort by ${label.toLowerCase()}`} active={view.sort.column === column} direction={view.sort.direction} onClick={() => changeSort(column)}>{label}</TableSortButton></th>
+    const exportOpenJobs = () => {
+        if (!open || busy || truncated || error || !rows.length) return
+        const blob = new Blob([openJobsCsvText(rows)], { type: 'text/csv;charset=utf-8' })
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = openJobsCsvFilename(view.technician, currentNewZealandDateOnly())
+        link.click()
+        link.remove()
+        URL.revokeObjectURL(url)
+    }
 
     return <main className="review-queue-page">
         <PageHeader title="Job Card reviews" subtitle="Track sent jobs, technician submissions and office processing" actions={<div className="review-queue-header-actions">
@@ -85,6 +98,7 @@ export default function JobCardReviewQueue({ items, busy, error, truncated, canL
                     {!open && <SearchableSelect id="review-administrator-filter" label="Administrator" value={view.administrator} options={reviewAdministratorOptions(items, view.administrator)} onChange={(administrator) => update({ administrator })} placeholder="All administrators" />}
                     {!open && <div className="review-queue-attention"><span>Reported attention</span><FilterPills label="Filter reviews by reported attention" value={view.attention} options={attentionOptions} onChange={(attention) => update({ attention })} /></div>}
                     <button type="button" className="review-queue-reset" disabled={!filtered} onClick={reset}>Reset to Default</button>
+                    {open && <button type="button" className="review-queue-export" disabled={busy || truncated || Boolean(error) || !rows.length} onClick={exportOpenJobs} title={busy || truncated ? 'Wait until every open job has loaded before exporting.' : error ? 'Refresh the open jobs before exporting.' : 'Export the filtered open jobs to CSV'}>Export CSV</button>}
                 </div>
                 {error && <div className="review-queue-message error" role="alert"><strong>Reviews could not be refreshed.</strong> {error} {items.length ? 'Previously loaded rows remain below and may be out of date.' : 'This does not mean the queue is empty.'} <button type="button" disabled={busy} onClick={refresh}>Try again</button></div>}
                 {loadingAllOpen && <div className="review-queue-message" role="status">Loading the remaining open jobs… {items.length} loaded so far. Search, filters and sorting will use the complete list when loading finishes.</div>}

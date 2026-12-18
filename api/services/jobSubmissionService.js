@@ -20,7 +20,7 @@ const {
 } = require('./jobOperationalStatusAutomation')
 
 const SERVICE_JOB = 122830001
-const DEFAULT_EXPIRY_HOURS = 168
+const DEFAULT_EXPIRY_HOURS = 14 * 24
 const MAX_PHOTOS = 20
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024
 const MAX_TIME_ENTRIES = 50

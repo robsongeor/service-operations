@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { DEFAULT_REVIEW_QUEUE_VIEW, REVIEW_STAGE_TABS, filterAndSortReviews, formatReviewDate, formatReviewTime, readReviewQueueView, readReviewStage, reviewFilterOptions, reviewQueueParams, queueItemId, queueItemDate, type ReviewQueueView } from '../src/alpha/job-card-reviews/jobCardReviewQueueModel.ts'
 import type { JobCardReviewSummary, JobCardOpenJobSummary } from '../src/alpha/job-card-reviews/jobCardReview.types.ts'
+import { OPEN_JOBS_CSV_COLUMNS, openJobsCsvFilename, openJobsCsvText } from '../src/alpha/job-card-reviews/openJobsCsv.ts'
 
 const fixture = (overrides: Partial<JobCardReviewSummary> = {}): JobCardReviewSummary => ({
     reviewId: 'r1', jobNumber: '100', jobType: 122830001, customerName: 'Example Customer', siteName: 'North warehouse',
@@ -36,6 +37,26 @@ test('Open job filtering uses dispatch identity and send date without inventing 
     assert.deepEqual(filterAndSortReviews([open, ...items], view()).map(queueItemId), ['d1', 'r2', 'r1', 'r3'])
     assert.deepEqual(filterAndSortReviews([open], view({ search: '03/10/2026' })), [open])
     assert.deepEqual(filterAndSortReviews([open], view({ search: 'Awaiting submission' })), [open])
+})
+test('Open jobs CSV includes technician-specific GreenTree labour and protects spreadsheet cells', () => {
+    const { reviewId, submittedOn, officeStatus, ...base } = fixture()
+    void reviewId; void submittedOn; void officeStatus
+    const open: JobCardOpenJobSummary = {
+        ...base,
+        dispatchId: 'd1',
+        sourceJobId: 'job-1',
+        sentOn: '2026-10-03T01:00:00Z',
+        workRequired: '=Unsafe formula, with comma',
+        greenTreeLabour: { status: 'found', totalHours: 2.5, latestWorkDate: '2026-10-04', lineCount: 2 },
+    }
+    const csv = openJobsCsvText([open])
+    assert.ok(csv.startsWith(`\uFEFF${OPEN_JOBS_CSV_COLUMNS.join(',')}\r\n`))
+    assert.match(csv, /100,03\/10\/2026/)
+    assert.match(csv, /Service,Awaiting submission,FN24,Still RX60,SER-12/)
+    assert.match(csv, /Alex,Labour recorded,2\.5,04\/10\/2026/)
+    assert.match(csv, /"'=Unsafe formula, with comma"/)
+    assert.equal(openJobsCsvFilename('Alex / North', '2026-10-04'), 'Alex - North - Open jobs - 2026-10-04.csv')
+    assert.equal(openJobsCsvFilename('', '2026-10-04'), 'Open jobs - 2026-10-04.csv')
 })
 test('queue filters combine and reported flags have distinct meanings', () => {
     assert.deepEqual(ids({ attention: 'required' }), ['r2', 'r3'])
