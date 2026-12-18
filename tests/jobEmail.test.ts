@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
-import { buildJobSubmissionPublicUrl, jobHasActiveSubmissionLink } from '../src/alpha/jobs/services/jobSubmissionLinkApi.ts'
+import { JOB_CARD_LINK_EXPIRY_HOURS, buildJobSubmissionPublicUrl, jobHasActiveSubmissionLink } from '../src/alpha/jobs/services/jobSubmissionLinkApi.ts'
 import {
     buildMailtoUrl,
     buildTechnicianEmailBody,
@@ -42,6 +42,10 @@ const job = {
         gr_email: 'aroha@example.test',
     },
 } as Job
+
+test('new Job Card links request a fourteen-day lifetime', () => {
+    assert.equal(JOB_CARD_LINK_EXPIRY_HOURS, 14 * 24)
+})
 
 test('localhost Job Card links can target the deployed public app', () => {
     const path = '/portal/job/secure-token'

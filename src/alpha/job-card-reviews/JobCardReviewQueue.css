@@ -10,13 +10,14 @@
 .review-office-status.processedInGreenTree { border-color: #a9d2bd; background: #e6f5ec; color: #216344; }
 .review-office-status.noInvoiceRequired { border-color: #b8cddd; background: #edf4f8; color: #315f79; }
 .review-office-status.legacyReviewed { border-color: #d7d9d7; background: #f1f2f1; color: #666d68; }
-.review-queue-refresh, .review-queue-reset { min-height: 32px; padding: 0 12px; border: 1px solid #d4dad6; border-radius: 7px; background: #fff; color: #435b51; font: inherit; font-size: .75rem; font-weight: 700; cursor: pointer; }
-.review-queue-refresh:disabled, .review-queue-reset:disabled { cursor: default; opacity: .45; }
+.review-queue-refresh, .review-queue-reset, .review-queue-export { min-height: 32px; padding: 0 12px; border: 1px solid #d4dad6; border-radius: 7px; background: #fff; color: #435b51; font: inherit; font-size: .75rem; font-weight: 700; cursor: pointer; }
+.review-queue-refresh:disabled, .review-queue-reset:disabled, .review-queue-export:disabled { cursor: default; opacity: .45; }
 .review-queue-header-actions { display: flex; align-items: center; gap: 8px; }
 .review-queue-header-actions button { min-height: 32px; padding: 0 12px; border: 1px solid #b7ccc3; border-radius: 7px; background: #fff; color: #315e50; font: inherit; font-size: .75rem; font-weight: 700; cursor: pointer; }
 .review-queue-header-actions button:disabled { cursor: default; opacity: .45; }
 .review-queue-reconciliation-feedback { margin: -10px 0 12px; padding: 8px 12px; border: 1px solid #cfe1d8; border-radius: 8px; background: #eef7f3; color: #315f50; font-size: .74rem; }
 .review-queue-reset { min-height: 28px; margin-bottom: 6px; font-size: .7rem; }
+.review-queue-export { min-height: 28px; margin: 0 0 6px auto; border-color: #2d7968; background: #147662; color: #fff; font-size: .7rem; }
 .review-queue-filter-bar { display: flex; flex-wrap: wrap; align-items: end; gap: 18px; padding: 14px 20px 16px; border-bottom: 1px solid #dfe4e1; background: #fafbf9; }
 .review-queue-filter-bar > .searchable-select { flex: 0 1 220px; min-width: 150px; font-size: .75rem; }
 .review-queue-filter-bar .searchable-select-trigger, .review-queue-filter-bar .searchable-select-input { min-height: 32px; }

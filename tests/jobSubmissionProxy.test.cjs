@@ -53,5 +53,6 @@ test('V2 build marks office and public Job Card requests for the shared backend'
     const portal = readFileSync(join(__dirname, '../src/alpha/portal/jobSubmissionApi.ts'), 'utf8')
     assert.match(workflow, /VITE_JOB_CARD_SHARED_BACKEND: "v1-production"/)
     assert.match(office, /X-Job-Card-Shared-Backend.*v1-production/s)
+    assert.match(office, /expiresInHours:\s*JOB_CARD_LINK_EXPIRY_HOURS/)
     assert.match(portal, /X-Job-Card-Shared-Backend.*v1-production/s)
 })

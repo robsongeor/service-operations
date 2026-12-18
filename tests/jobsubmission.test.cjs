@@ -110,6 +110,8 @@ test('secure tokens are URL-safe, random, and stored only as hashes', async () =
     const created = await generate()
     assert.equal(created.response.status, 201)
     assert.equal(JSON.stringify(created.response).includes(service.test.hashToken(created.body.token)), false)
+    const record = await require('../api/services/jobCardStorage').getJobCardStore().getByTokenHash(service.test.hashToken(created.body.token))
+    assert.equal(Date.parse(record.expiresOn) - Date.parse(record.createdOn), 14 * 24 * 60 * 60 * 1000)
 })
 
 test('public lookup returns only the snapshotted minimum and performs no Dataverse request', async () => {

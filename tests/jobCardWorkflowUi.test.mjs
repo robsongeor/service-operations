@@ -191,11 +191,13 @@ test('Open jobs shows sent progress, not fabricated submission evidence or edita
     assert.match(markup, /Sort by sent/)
     assert.match(markup, /1 of 1 shown/)
     assert.match(markup, /Unsent and unnumbered jobs remain in staging/)
+    assert.match(markup, />Export CSV</)
     assert.doesNotMatch(markup, /href="\/jobs|href="\/job-card-reviews\/|Sort by photos|review-office-status-filter|review-administrator-filter|Reported attention|>Review →</)
 
     const loading = renderQueue({ queueView: 'open', busy: true, truncated: true, canLoadMore: true, items: [{ ...base, dispatchId: 'sent-1', sentOn: '2026-10-01T23:00:00Z' }] }, '/job-card-reviews?view=open')
     assert.match(loading, /Loading the remaining open jobs/)
     assert.match(loading, /1 loaded so far/)
+    assert.match(loading, /disabled=""[^>]*>Export CSV</)
     assert.doesNotMatch(loading, />Load more</)
 })
 
