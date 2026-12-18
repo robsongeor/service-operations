@@ -3,6 +3,20 @@
 Reviewed 18 December 2026 against V2 Live and the deployed V3 environment.
 This page is a current summary, not a release history or blanket live-cloud certification.
 
+## V3 feature set promoted to V2 Live — 18 December 2026
+
+The tested V3 application and managed API were promoted to the user-facing V2 Live deployment in
+merge commit `34574ed`. GitHub Actions run `50243986415` completed successfully and the Wiki source
+published successfully in run `50243986434`. Read-only production smoke checks found the exact
+`V2 Live · 34574ed` label, returned `200` from `/`, `/rego` and `/servicing`, returned the expected
+`404` for an invalid anonymous Job Card token, and returned `401` for anonymous Service Coordination
+and Job Card review reads.
+
+The previous V2 release is permanently recorded at commit `18c9ec9` by annotated tag
+`v2-live-before-v3-cutover-2026-12-18`. If a rollback is required, restore that tagged tree through a
+new audited commit on `v2-deployment`; do not rewrite branch history. Application rollback does not
+undo operational records written to Dataverse after cutover.
+
 ## REGO renewal workspace — V3 Dev deployed, 18 December 2026
 
 Full Access and Service Coordinator navigation now includes a separate `/rego` register for Road

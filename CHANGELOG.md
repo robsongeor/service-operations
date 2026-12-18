@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-18 — V3 feature promotion to V2 Live
+
+- Promoted the tested V3 application and managed API to V2 Live in merge commit `34574ed`, retaining
+  V2's production workflow values and shared Job Card backend bridge.
+- Published the permanent pre-cutover rollback tag `v2-live-before-v3-cutover-2026-12-18` at V2
+  commit `18c9ec9`; rollback is performed with a new audited commit rather than a force-push.
+- Verified the live release label, REGO and Servicing routes, invalid Job Card handling and anonymous
+  Service Coordination/Job Card review boundaries after the successful Azure deployment.
+
 ## 2026-12-02 — Electric A/C maintenance interval update
 
 - Changed Electric Standard to A Service every 500 hours or 6 months and C Service every

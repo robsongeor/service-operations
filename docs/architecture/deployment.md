@@ -31,6 +31,21 @@ authoritative shared backend used by V2. Do not call the current yellow-cliff fr
 the host merely because V1 navigation was replaced. A yellow-cliff frontend change is a development
 release; a yellow-cliff API/storage change can still affect V2 Live and requires production controls.
 
+### V3 feature promotion to V2 Live and rollback point (18 December 2026)
+
+The tested V3 source was merged into the user-facing `v2-deployment` branch in commit `34574ed` while
+retaining the V2-specific production workflow, release label, shared Job Card backend bridge and
+disabled activation gates. Azure Static Web Apps run `50243986415` and Wiki publication run
+`50243986434` completed successfully. Read-only smoke checks found `V2 Live · 34574ed`, returned
+`200` from `/`, `/rego` and `/servicing`, returned `404` for an invalid anonymous Job Card token, and
+returned `401` for anonymous Service Coordination and Job Card review reads.
+
+The exact pre-cutover V2 tree is commit `18c9ec9`, permanently marked by annotated tag
+`v2-live-before-v3-cutover-2026-12-18`. Roll back by creating and pushing a new audited commit whose
+tree matches that tag; never force-push `v2-deployment`. The application rollback restores source and
+managed API code but does not reverse Dataverse records written after cutover. Review those records
+separately if an incident requires data remediation.
+
 ### Operational Job status ownership release evidence (18 December 2026)
 
 V3 commit `4c37d36` deployed successfully to yellow-cliff in GitHub Actions run `50226752493`.
