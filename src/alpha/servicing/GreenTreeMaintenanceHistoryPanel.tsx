@@ -11,6 +11,7 @@ import {
     type GreenTreeServiceBaselineCandidate,
 } from './greenTreeEquipmentHistoryApi'
 import { SERVICE_TYPES, type PlannedServiceType } from '../equipment/servicePlans/equipmentServicePlan.types'
+import './GreenTreeMaintenanceHistoryPanel.css'
 
 type Props = {
     equipmentCode: string
@@ -66,12 +67,14 @@ export default function GreenTreeMaintenanceHistoryPanel({ equipmentCode, servic
         return () => controller.abort()
     }, [account, equipmentCode, instance, onLatestHourMeter, refresh])
 
-    return <section className="greentree-maintenance-history" aria-label="GreenTree baseline history">
+    return <section className="greentree-maintenance-history" aria-label="GreenTree equipment history">
         <header>
             <div><span>Private GreenTree lookup</span><h3>Historical job stories</h3></div>
             <button type="button" disabled={loading || !equipmentCode.trim()} onClick={() => setRefresh((value) => value + 1)}>{loading ? 'Loading…' : 'Refresh'}</button>
         </header>
-        <p className="greentree-maintenance-intro">Read-only evidence for setting a historical service baseline. Nothing here updates Dataverse automatically.</p>
+        <p className="greentree-maintenance-intro">{onApplyServiceBaseline
+            ? 'Read-only evidence for setting a historical service baseline. Nothing here updates Dataverse automatically.'
+            : 'Read-only GreenTree job history. Nothing here updates Dataverse automatically.'}</p>
         {!equipmentCode.trim() && <div className="greentree-maintenance-state">This Equipment needs a GT Equipment No. before its history can be looked up.</div>}
         {loading && <div className="greentree-maintenance-state" role="status">Loading GreenTree jobs for {equipmentCode}…</div>}
         {error && <div className="greentree-maintenance-state error" role="alert"><p>{error}</p><button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button></div>}

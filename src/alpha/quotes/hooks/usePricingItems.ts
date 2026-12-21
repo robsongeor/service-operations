@@ -65,6 +65,25 @@ export function usePricingItems() {
         updateItem: (itemId: string, item: PricingItemInput) => runMutation(
             (token) => updatePricingItemApi(token, itemId, item),
         ),
+        saveTyreGroup: (existingItems: PricingItem[], inputs: PricingItemInput[]) => runMutation(
+            async (token) => {
+                for (const input of inputs) {
+                    const existing = existingItems.find((item) => item.gr_tyretype === input.tyreType)
+                    if (existing) await updatePricingItemApi(token, existing.gr_pricingitemid, input)
+                    else await createPricingItemApi(token, input)
+                }
+            },
+        ),
+        setTyreGroupActive: (groupItems: PricingItem[], active: boolean) => runMutation(
+            async (token) => {
+                await Promise.all(groupItems.map((item) => setPricingItemActiveApi(token, item.gr_pricingitemid, active)))
+            },
+        ),
+        deleteTyreGroup: (groupItems: PricingItem[]) => runMutation(
+            async (token) => {
+                await Promise.all(groupItems.map((item) => deletePricingItemApi(token, item.gr_pricingitemid)))
+            },
+        ),
         setItemActive: (itemId: string, active: boolean) => runMutation(
             (token) => setPricingItemActiveApi(token, itemId, active),
         ),

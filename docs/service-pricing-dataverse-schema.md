@@ -7,18 +7,24 @@ existing `gr_` publisher and should use the same ownership model as Pricing Item
 
 Provisioned on 23 October 2026 and reverified on 11 December 2026 in
 `https://org0d4246d7.crm6.dynamics.com`, solution `ServiceOperationsNew`. Verification covered the
-five tables, columns, relationships, package-price choice, Fluids category additions, alternate key,
+five tables, columns, relationships, package-price choice, pricing category additions, alternate key,
 and organisation-depth privileges on the existing Service Operations role. Production contains one
 Service Family, three models, three levels, six lines and three inheritance records. Integrity checks
 found no orphans, invalid or inactive Pricing Item references, non-positive referenced prices,
 invalid/duplicate inheritance, cycles or mixed-tax levels. The active generic `CUSTOMPART` Pricing
 Item was added on 11 December 2026. No automatic Service Family seed records or migration are used.
 
-## Pricing Item category addition
+## Pricing Item category additions
 
-Add `Fluids` with value `122830006` to the `gr_category` choice used by both Pricing Item and Quote
-Line (whether it is shared or table-local). Existing values must not be renumbered. Fluids include engine oils, transmission oils,
+Add `Fluids` with value `122830006` and `Tyres` with value `122830007` to the `gr_category` choice
+used by both Pricing Item and Quote Line (whether it is shared or table-local). Existing values must
+not be renumbered. Fluids include engine oils, transmission oils,
 hydraulic oils, and coolants; brake cleaner and chain lubricant remain Consumables.
+
+Tyre Pricing Items additionally store tyre size, tyre type, supplier cost excluding GST, the date
+that cost was recorded, and the margin percentage. Four variant records sharing one tyre size are
+presented and edited as one grouped catalogue entry. The catalogue calculates each variant selling
+price as `cost × (1 + margin ÷ 100)`. These fields remain empty for non-tyre catalogue items.
 
 The Pricing catalogue also contains one active generic part item used by the Service Pricing editor:
 
@@ -139,7 +145,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/manage-service-p
 
 Use `-Mode Provision` through the normal controlled Dataverse deployment process, then run
 `-Mode Verify`. When multiple Microsoft identities are available, pass the intended account with
-`-UserName`. Schema provisioning creates the five tables, adds the Fluids choice to Pricing Item and
+`-UserName`. Schema provisioning creates the five tables, adds the Fluids and Tyres choices to Pricing Item and
 Quote Line, and grants only organization Read on the five package tables to the shared Service
 Operations role. It never restores shared mutation privileges.
 

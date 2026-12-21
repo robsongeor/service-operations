@@ -9,6 +9,7 @@ import {
 
 type PricingItemDialogProps = {
     item: PricingItem | null
+    initialCategory?: PricingCategory
     isSaving: boolean
     error: string
     onClose: () => void
@@ -28,6 +29,7 @@ const emptyItem: PricingItemInput = {
 
 export default function PricingItemDialog({
     item,
+    initialCategory,
     isSaving,
     error,
     onClose,
@@ -42,7 +44,7 @@ export default function PricingItemDialog({
             unitPrice: item.gr_unitprice,
             taxable: item.gr_taxable,
             sortOrder: item.gr_sortorder,
-        } : emptyItem)
+        } : { ...emptyItem, category: initialCategory ?? emptyItem.category })
 
     const submit = async (event: FormEvent) => {
         event.preventDefault()
@@ -98,7 +100,9 @@ export default function PricingItemDialog({
                                     category: Number(event.target.value) as PricingCategory,
                                 })}
                             >
-                                {Object.entries(PRICING_CATEGORY_LABELS).map(([value, label]) => (
+                                {Object.entries(PRICING_CATEGORY_LABELS)
+                                    .filter(([value]) => Number(value) !== PRICING_CATEGORIES.TYRES)
+                                    .map(([value, label]) => (
                                     <option key={value} value={value}>{label}</option>
                                 ))}
                             </select>

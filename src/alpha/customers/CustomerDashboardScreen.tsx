@@ -1022,6 +1022,8 @@ export default function CustomerDashboardScreen({ readOnly = false }: { readOnly
             isSaving={isSaving}
             saveError={saveError}
             siteCheckEnabledSiteIds={siteCheckEnabledSiteIds}
+            onSearchCustomers={searchCustomersForEditor}
+            onLoadCustomerSites={loadCustomerSitesForEditor}
             onClose={() => {
                 setEditingEquipment(null)
             }}
@@ -1053,6 +1055,8 @@ export default function CustomerDashboardScreen({ readOnly = false }: { readOnly
             isSaving={isSaving}
             saveError={saveError}
             siteCheckEnabledSiteIds={siteCheckEnabledSiteIds}
+            onSearchCustomers={searchCustomersForEditor}
+            onLoadCustomerSites={loadCustomerSitesForEditor}
             onClose={() => setCreatingEquipmentInitialValues(null)}
             onCreateCustomer={createDashboardCustomer}
             onCreateSite={createDashboardSite}

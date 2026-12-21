@@ -317,6 +317,29 @@ test('Customer Dashboard also opens Equipment immediately while focused Job hist
     assert.doesNotMatch(dashboard, /clearEquipmentJobs/)
 })
 
+test('Customer Dashboard Equipment editors load Sites when the Customer changes', () => {
+    const dashboard = readFileSync(new URL('../src/alpha/customers/CustomerDashboardScreen.tsx', import.meta.url), 'utf8')
+    const equipmentDrawers = [...dashboard.matchAll(/<EquipmentDrawer[\s\S]*?\/>/g)].map((match) => match[0])
+    assert.equal(equipmentDrawers.length, 2)
+    for (const drawer of equipmentDrawers) {
+        assert.match(drawer, /onSearchCustomers=\{searchCustomersForEditor\}/)
+        assert.match(drawer, /onLoadCustomerSites=\{loadCustomerSitesForEditor\}/)
+    }
+})
+
+test('Equipment drawer exposes the private GreenTree history as a GT popout', () => {
+    const drawer = readFileSync(new URL('../src/alpha/equipment/components/EquipmentDrawer.tsx', import.meta.url), 'utf8')
+    const styles = readFileSync(new URL('../src/alpha/equipment/EquipmentScreen.css', import.meta.url), 'utf8')
+    const panel = readFileSync(new URL('../src/alpha/servicing/GreenTreeMaintenanceHistoryPanel.tsx', import.meta.url), 'utf8')
+    assert.match(drawer, /isServiceOperationsAdministrator\(getSignedInUserInfo\(activeAccount\)\)/)
+    assert.match(drawer, /aria-label="Open GreenTree history"/)
+    assert.match(drawer, />GT<\/button>/)
+    assert.match(drawer, /className="equipment-greentree-popout"/)
+    assert.match(drawer, /<GreenTreeMaintenanceHistoryPanel/)
+    assert.match(styles, /\.equipment-greentree-popout\s*\{/)
+    assert.match(panel, /Read-only GreenTree job history/)
+})
+
 test('Equipment maintenance plans load only when the maintenance tab needs them', () => {
     const keys = readFileSync(new URL('../src/alpha/shared/data/operationalCollectionKeys.ts', import.meta.url), 'utf8')
     const drawer = readFileSync(new URL('../src/alpha/equipment/components/EquipmentDrawer.tsx', import.meta.url), 'utf8')
@@ -393,6 +416,7 @@ test('Customer Dashboard creates an Equipment Job without broadly reloading the 
 
 test('Equipment Create Job applies exact defaults immediately and hydrates bounded relationships', () => {
     const drawer = readFileSync(new URL('../src/alpha/equipment/components/EquipmentJobCreateDrawer.tsx', import.meta.url), 'utf8')
+    const screen = readFileSync(new URL('../src/alpha/equipment/EquipmentScreen.tsx', import.meta.url), 'utf8')
     assert.doesNotMatch(drawer, /prepareJobEditorReferenceData/)
     assert.doesNotMatch(drawer, /referenceDataStatus !== 'ready'/)
     assert.match(drawer, /loadGlobalOperationalData: false/)
@@ -406,6 +430,12 @@ test('Equipment Create Job applies exact defaults immediately and hydrates bound
     assert.match(drawer, /closeAfterCreate=\{false\}/)
     assert.match(drawer, /setCreatedJob\(refreshed\)/)
     assert.match(drawer, /if \(createdJob\) return <JobEditDrawer/)
+    assert.match(drawer, /buildCoordinatedJobInput\(input, jobCreationContext\.operatingBranch, coordinationBranchRequired\)/)
+    assert.match(screen, /const serviceCoordination = useServiceCoordination\(\)/)
+    assert.match(screen, /jobCreationContext=\{\{/)
+    assert.match(screen, /coordinatorManaged: true/)
+    assert.match(screen, /operatingBranch: serviceCoordination\.context\.branch\.value/)
+    assert.match(screen, /coordinationBranchRequired=\{SERVICE_COORDINATION_BRANCH_ENABLED\}/)
 })
 
 test('Equipment Maintenance separates usage insight from legacy service baseline setup', () => {

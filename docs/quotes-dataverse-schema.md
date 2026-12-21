@@ -38,6 +38,7 @@ Use organisation-owned Dataverse tables if the environment's security model allo
 | Other | `122830004` |
 | Travel | `122830005` |
 | Fluids | `122830006` |
+| Tyres | `122830007` |
 
 ## Pricing items table
 
@@ -53,6 +54,11 @@ Expected entity set: `gr_pricingitems`.
 | Description | `gr_description` | Multiple lines of text | No | Default quote-line description |
 | Unit label | `gr_unitlabel` | Text | Yes | For example `hour`, `each`, or `job` |
 | Unit price | `gr_unitprice` | Currency | Yes | Default price excluding GST |
+| Tyre size | `gr_tyresize` | Text | No | Required by the app when Category is Tyres |
+| Tyre type | `gr_tyretype` | Choice | No | Non-marking standard, Black standard, Non-marking click, or Black click |
+| Cost price | `gr_costprice` | Currency | No | Supplier cost excluding GST; required for Tyres |
+| Cost recorded on | `gr_costrecordedon` | Date only | No | Date the tyre cost was confirmed |
+| Margin percent | `gr_marginpercent` | Decimal | No | Percentage added to tyre cost to calculate Unit price |
 | Taxable | `gr_taxable` | Yes/No | Yes | Default `Yes` |
 | Sort order | `gr_sortorder` | Whole number | No | Controls display order |
 
@@ -73,7 +79,19 @@ Create the first record:
 | Taxable | Yes |
 | Active | Yes |
 
-The Pricing page will manage these records. Future records can include consumables, travel, standard services, and commonly quoted parts.
+The Pricing page manages these records. It groups the four Tyre Pricing Item records with the same
+Tyre size into one catalogue entry and edits them in one matrix. Each variant remains an individual
+Pricing Item underneath so it can carry its own quote price. Tyre selling prices are calculated as
+`Cost price × (1 + Margin percent ÷ 100)`.
+
+### Tyre type
+
+| Label | Value |
+| --- | ---: |
+| Non-marking standard | `122830000` |
+| Black standard | `122830001` |
+| Non-marking click | `122830002` |
+| Black click | `122830003` |
 
 ## Quotes table
 

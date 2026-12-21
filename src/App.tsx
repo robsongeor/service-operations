@@ -13,6 +13,7 @@ import { OperationalDataClientProvider } from './alpha/shared/data/OperationalDa
 import { OperationalScreenPerformanceProvider } from './alpha/shared/data/OperationalScreenPerformance'
 import OperationalRealtimeProvider from './alpha/shared/realtime/OperationalRealtimeProvider'
 import { QuoteEditorOverlayProvider } from './alpha/quotes/QuoteEditorOverlayProvider'
+import MartyClickSound from './auth/MartyClickSound'
 
 const JobsScreen = lazy(() => import('./alpha/jobs/JobsScreen'))
 const JobCardReviewsScreen = lazy(() => import('./alpha/job-card-reviews/JobCardReviewsScreen'))
@@ -75,7 +76,10 @@ function App() {
   }
 
   if (accounts.length === 0) {
-    return <LoginScreen />
+    return <>
+      <MartyClickSound user={signedInUser} />
+      <LoginScreen />
+    </>
   }
 
   if (access.mode === 'denied') {
@@ -91,6 +95,7 @@ function App() {
     <QuoteEditorOverlayProvider>
     <div style={{ display: 'flex', minHeight: '100vh' }}>
       <DataverseSessionRecovery />
+      <MartyClickSound user={signedInUser} />
       {workshopAssistantAvailable && <Suspense fallback={null}><WorkshopAssistantLauncher /></Suspense>}
       {/* Sidebar */}
       <Sidebar access={access} />

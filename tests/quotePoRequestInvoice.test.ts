@@ -2,7 +2,13 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { buildQuotePoRequestInvoiceSnapshot, buildQuoteProvisionalFilename } from '../src/alpha/quotes/utils/quotePoRequestInvoice.ts'
-import { PRICING_CATEGORIES } from '../src/alpha/quotes/types/pricing.types.ts'
+import {
+    PRICING_CATEGORIES,
+    PRICING_CATEGORY_LABELS,
+    TYRE_TYPES,
+    TYRE_TYPE_LABELS,
+} from '../src/alpha/quotes/types/pricing.types.ts'
+import { calculateTyreSellingPrice } from '../src/alpha/quotes/utils/tyrePricing.ts'
 import { QUOTE_STATUSES, type Quote } from '../src/alpha/quotes/types/quote.types.ts'
 import { calculateInvoiceLineLayout, MAX_LIFTTRUCKS_INVOICE_LINES, renderLiftrucksInvoicePdf } from '../src/alpha/shared/pdf/renderLiftrucksInvoicePdf.ts'
 import { buildProtectedQuoteTitle, buildQuoteTitle, extractQuoteTitleAddition, getQuoteJobDefaults } from '../src/alpha/quotes/utils/quoteTitle.ts'
@@ -60,6 +66,54 @@ test('Pricing catalogue supports confirmed Dataverse deletion', async () => {
     assert.match(screen, /<EditDrawerConfirmation[\s\S]*Delete item/)
     assert.match(hook, /deleteItem:[\s\S]*deletePricingItemApi/)
     assert.match(api, /export async function deletePricingItem[\s\S]*method:\s*'DELETE'/)
+})
+
+test('Pricing catalogue presents category tabs and groups tyre variants by size', async () => {
+    const [screen, dialog, tyreDialog, hook, styles, schema] = await Promise.all([
+        readFile(new URL('../src/alpha/quotes/PricingScreen.tsx', import.meta.url), 'utf8'),
+        readFile(new URL('../src/alpha/quotes/components/PricingItemDialog.tsx', import.meta.url), 'utf8'),
+        readFile(new URL('../src/alpha/quotes/components/TyreGroupDialog.tsx', import.meta.url), 'utf8'),
+        readFile(new URL('../src/alpha/quotes/hooks/usePricingItems.ts', import.meta.url), 'utf8'),
+        readFile(new URL('../src/alpha/quotes/PricingScreen.css', import.meta.url), 'utf8'),
+        readFile(new URL('../scripts/manage-service-pricing-schema.ps1', import.meta.url), 'utf8'),
+    ])
+    assert.equal(PRICING_CATEGORIES.TYRES, 122830007)
+    assert.equal(PRICING_CATEGORY_LABELS[PRICING_CATEGORIES.TYRES], 'Tyres')
+    assert.match(screen, /className="pricing-category-tabs" role="tablist"/)
+    assert.match(screen, /initialCategory=\{categoryFilter === 'all' \? undefined : categoryFilter\}/)
+    assert.match(dialog, /initialCategory \?\? emptyItem\.category/)
+    assert.match(dialog, /Number\(value\) !== PRICING_CATEGORIES\.TYRES/)
+    assert.match(tyreDialog, /All four variants stay together under this tyre size/)
+    assert.match(tyreDialog, /Cost ex GST/)
+    assert.match(tyreDialog, /Cost recorded/)
+    assert.match(tyreDialog, /Margin/)
+    assert.match(tyreDialog, /calculateTyreSellingPrice/)
+    assert.match(screen, /tyreGroups\.map/)
+    assert.match(screen, /tyreTypes\.map/)
+    assert.match(hook, /saveTyreGroup/)
+    assert.match(styles, /\.pricing-category-tabs button\.active/)
+    assert.match(styles, /\.tyre-variant-editor-row/)
+    assert.match(schema, /122830007 'Tyres'/)
+    for (const field of ['gr_TyreSize', 'gr_TyreType', 'gr_CostPrice', 'gr_CostRecordedOn', 'gr_MarginPercent']) {
+        assert.match(schema, new RegExp(field))
+    }
+})
+
+test('Tyre selling price adds the selected margin percentage to supplier cost', () => {
+    assert.equal(calculateTyreSellingPrice(250, 35), 337.5)
+    assert.equal(calculateTyreSellingPrice(123.45, 20), 148.14)
+    assert.equal(calculateTyreSellingPrice(null, 35), 0)
+    assert.equal(calculateTyreSellingPrice(250, null), 0)
+})
+
+test('Tyre pricing saves its type, cost evidence, margin, and calculated price', async () => {
+    const api = await readFile(new URL('../src/alpha/quotes/services/pricingApi.ts', import.meta.url), 'utf8')
+    assert.equal(TYRE_TYPE_LABELS[TYRE_TYPES.NON_MARKING_STANDARD], 'Non-marking standard')
+    assert.match(api, /gr_tyresize:\s*tyre \? item\.tyreSize/)
+    assert.match(api, /gr_tyretype:\s*tyre \? item\.tyreType/)
+    assert.match(api, /gr_costprice:\s*tyre \? item\.costPrice/)
+    assert.match(api, /gr_costrecordedon:\s*tyre \? item\.costRecordedOn/)
+    assert.match(api, /gr_marginpercent:\s*tyre \? item\.marginPercent/)
 })
 
 test('Job scheduling editor opens its summary or add form immediately', async () => {

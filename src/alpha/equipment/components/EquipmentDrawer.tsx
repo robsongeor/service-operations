@@ -51,6 +51,10 @@ import type { EquipmentDeleteDependency } from '../services/equipmentDeleteFailu
 import { useOperationalQuery } from '../../shared/data/useOperationalQuery'
 import { focusedEquipmentServicePlansQueryKey } from '../../shared/data/operationalCollectionKeys'
 import type { GreenTreeServiceBaselineSelection } from '../../servicing/greenTreeEquipmentHistoryApi'
+import GreenTreeMaintenanceHistoryPanel from '../../servicing/GreenTreeMaintenanceHistoryPanel'
+import { useActiveMsalAccount } from '../../../auth/useActiveMsalAccount'
+import { getSignedInUserInfo } from '../../../auth/signedInUser'
+import { isServiceOperationsAdministrator } from '../../../auth/adminAuthorization'
 import {
     equipmentIdentifierSearchValues,
     parseAlternateFleetNumbers,
@@ -127,6 +131,8 @@ const formatDate = (value: string) => {
 }
 
 export default function EquipmentDrawer(props: Props) {
+    const activeAccount = useActiveMsalAccount()
+    const greenTreeHistoryAllowed = isServiceOperationsAdministrator(getSignedInUserInfo(activeAccount))
     const {
         customers: suppliedCustomers,
         sites: suppliedSites,
@@ -248,6 +254,7 @@ export default function EquipmentDrawer(props: Props) {
     const [isComplianceSaving, setIsComplianceSaving] = useState(false)
     const [showProgrammeChangeConfirm, setShowProgrammeChangeConfirm] = useState(false)
     const [editingRelationship, setEditingRelationship] = useState(isCreate)
+    const [greenTreeHistoryOpen, setGreenTreeHistoryOpen] = useState(false)
 
     useEffect(() => {
         if (typeof window.matchMedia !== 'function') return undefined
@@ -883,7 +890,18 @@ export default function EquipmentDrawer(props: Props) {
             className={!isCreate && props.expandMaintenance && activeTab === 'maintenance' ? 'equipment-edit-drawer maintenance-expanded' : 'equipment-edit-drawer'}
             busy={busy}
             onClose={close}
-            headerAction={!isCreate && !props.detailsOnly && props.onCreateJob && <button type="button" className="equipment-create-job-button" onClick={() => props.onCreateJob?.(props.equipment)} disabled={busy}>Create Job</button>}
+            headerAction={!isCreate && <>
+                {greenTreeHistoryAllowed && !props.maintenanceWorkspace && <button
+                    type="button"
+                    className={greenTreeHistoryOpen ? 'equipment-gt-button active' : 'equipment-gt-button'}
+                    aria-label="Open GreenTree history"
+                    aria-expanded={greenTreeHistoryOpen}
+                    title="Open GreenTree historical job stories"
+                    onClick={() => setGreenTreeHistoryOpen((open) => !open)}
+                    disabled={busy}
+                >GT</button>}
+                {!props.detailsOnly && props.onCreateJob && <button type="button" className="equipment-create-job-button" onClick={() => props.onCreateJob?.(props.equipment)} disabled={busy}>Create Job</button>}
+            </>}
             footer={<>
                 <div className="equipment-footer-leading">
                     {!isCreate && !props.detailsOnly && <div className="equipment-delete-control" tabIndex={history.length > 0 ? 0 : undefined}>
@@ -897,6 +915,18 @@ export default function EquipmentDrawer(props: Props) {
                 <div className="equipment-footer-actions"><button type="button" disabled={busy} onClick={close}>Cancel</button><button className="primary" type="submit" form="equipment-edit-form" disabled={busy}>{isSaving ? (isCreate ? 'Creating...' : 'Saving...') : isCreate ? 'Create Equipment' : 'Save changes'}</button></div>
             </>}
         >
+            {!isCreate && greenTreeHistoryOpen && greenTreeHistoryAllowed && <aside className="equipment-greentree-popout" aria-label="GreenTree historical job stories">
+                <header>
+                    <div><p>GreenTree history</p><h3>{form.fleet.trim() || 'Equipment number required'}</h3></div>
+                    <button type="button" aria-label="Close GreenTree history" onClick={() => setGreenTreeHistoryOpen(false)}>×</button>
+                </header>
+                <div className="equipment-greentree-popout-body">
+                    <GreenTreeMaintenanceHistoryPanel
+                        equipmentCode={form.fleet}
+                        serviceTypes={resolveMaintenanceConfiguration(equipment).activeServiceTypes}
+                    />
+                </div>
+            </aside>}
             <form ref={equipmentFormRef} id="equipment-edit-form" onSubmit={(event) => void save(event)}>
                 {isCreate && <div className="equipment-spreadsheet-tools">
                     <button type="button" className="equipment-spreadsheet-toggle" disabled={isReadingClipboard} onClick={() => void handleQuickPaste()}>{isReadingClipboard ? 'Reading clipboard...' : 'Paste from spreadsheet'}</button>

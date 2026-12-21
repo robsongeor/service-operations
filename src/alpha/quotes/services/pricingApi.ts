@@ -1,9 +1,9 @@
-import type { PricingItem, PricingItemInput } from '../types/pricing.types'
+import { PRICING_CATEGORIES, type PricingItem, type PricingItemInput } from '../types/pricing.types'
 
 const DATAVERSE_URL = import.meta.env.VITE_DATAVERSE_URL
 const PRICING_ITEMS_URL = `${DATAVERSE_URL}/api/data/v9.2/gr_pricingitems`
 
-const pricingItemFields = [
+const corePricingItemFields = [
     'gr_pricingitemid',
     'gr_name',
     'gr_code',
@@ -14,7 +14,18 @@ const pricingItemFields = [
     'gr_taxable',
     'gr_sortorder',
     'statecode',
-].join(',')
+]
+
+const tyrePricingItemFields = [
+    'gr_tyresize',
+    'gr_tyretype',
+    'gr_costprice',
+    'gr_costrecordedon',
+    'gr_marginpercent',
+]
+
+const pricingItemFields = [...corePricingItemFields, ...tyrePricingItemFields].join(',')
+const corePricingFields = corePricingItemFields.join(',')
 
 function headers(accessToken: string, includeContentType = false) {
     return {
@@ -32,6 +43,7 @@ async function throwDataverseError(response: Response, action: string) {
 }
 
 function toDataverseItem(item: PricingItemInput) {
+    const tyre = item.category === PRICING_CATEGORIES.TYRES
     return {
         gr_name: item.name.trim(),
         gr_code: item.code.trim() || null,
@@ -39,14 +51,19 @@ function toDataverseItem(item: PricingItemInput) {
         gr_description: item.description.trim() || null,
         gr_unitlabel: item.unitLabel.trim(),
         gr_unitprice: item.unitPrice,
+        gr_tyresize: tyre ? item.tyreSize?.trim() || null : null,
+        gr_tyretype: tyre ? item.tyreType ?? null : null,
+        gr_costprice: tyre ? item.costPrice ?? null : null,
+        gr_costrecordedon: tyre ? item.costRecordedOn || null : null,
+        gr_marginpercent: tyre ? item.marginPercent ?? null : null,
         gr_taxable: item.taxable,
         gr_sortorder: item.sortOrder,
     }
 }
 
 export async function fetchPricingItems(accessToken: string, signal?: AbortSignal): Promise<PricingItem[]> {
-    const response = await fetch(
-        `${PRICING_ITEMS_URL}?$select=${pricingItemFields}&$orderby=gr_sortorder asc,gr_name asc`,
+    const request = (fields: string) => fetch(
+        `${PRICING_ITEMS_URL}?$select=${fields}&$orderby=gr_sortorder asc,gr_name asc`,
         {
             cache: 'no-store',
             headers: {
@@ -56,6 +73,13 @@ export async function fetchPricingItems(accessToken: string, signal?: AbortSigna
             signal,
         },
     )
+    let response = await request(pricingItemFields)
+
+    if (response.status === 400) {
+        const detail = await response.clone().text()
+        const missingTyreField = tyrePricingItemFields.some((field) => detail.toLowerCase().includes(field))
+        if (missingTyreField) response = await request(corePricingFields)
+    }
 
     await throwDataverseError(response, 'Failed to load pricing items')
     const data = await response.json()

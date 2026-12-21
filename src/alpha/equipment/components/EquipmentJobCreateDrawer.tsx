@@ -6,17 +6,19 @@ import JobEditDrawer from '../../jobs/components/JobEditDrawer'
 import type { Job } from '../../jobs/types/job.types'
 import type { JobSaveInput } from '../../jobs/types/jobSave.types'
 import { useJobs } from '../../jobs/hooks/useJobs'
+import { buildCoordinatedJobInput } from '../../jobs/domain/coordinatedJobCreation'
 
 type Props = {
     equipment: Equipment
     initialContactId?: string
     initialValues?: Pick<JobCreateInitialValues, 'jobType' | 'serviceType' | 'description'>
     jobCreationContext?: Pick<JobSaveInput, 'coordinatorManaged' | 'operatingBranch'>
+    coordinationBranchRequired?: boolean
     onClose: () => void
     onCreated: () => void | Promise<void>
 }
 
-export default function EquipmentJobCreateDrawer({ equipment, initialContactId, initialValues: requestedInitialValues, jobCreationContext, onClose, onCreated }: Props) {
+export default function EquipmentJobCreateDrawer({ equipment, initialContactId, initialValues: requestedInitialValues, jobCreationContext, coordinationBranchRequired = false, onClose, onCreated }: Props) {
     const [createdJob, setCreatedJob] = useState<Job | null>(null)
     const scopedData = useMemo(() => ({
         jobs: [],
@@ -154,7 +156,9 @@ export default function EquipmentJobCreateDrawer({ equipment, initialContactId, 
     return <JobCreateDrawer
         {...sharedProps}
         initialValues={initialValues}
-        onCreateJob={(input) => createJob({ ...input, ...jobCreationContext })}
+        onCreateJob={(input) => createJob(jobCreationContext?.coordinatorManaged
+            ? buildCoordinatedJobInput(input, jobCreationContext.operatingBranch, coordinationBranchRequired)
+            : { ...input, ...jobCreationContext })}
         closeAfterCreate={false}
         onCreated={async (jobId) => {
             const refreshed = await fetchJobForDrawer(jobId)

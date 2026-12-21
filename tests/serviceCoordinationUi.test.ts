@@ -9,10 +9,32 @@ import {
     setPersonalJobWatch,
 } from '../src/alpha/jobs/services/serviceCoordinationApi.ts'
 import { JOB_TYPES, SERVICE_COORDINATION_JOB_TYPE_OPTIONS, serviceCoordinationJobTypeFilter } from '../src/alpha/jobs/types/jobType.types.ts'
+import { buildCoordinatedJobInput } from '../src/alpha/jobs/domain/coordinatedJobCreation.ts'
+import { JOB_STATUSES } from '../src/alpha/jobs/types/jobStatus.types.ts'
+import { SERVICE_TYPES } from '../src/alpha/equipment/servicePlans/equipmentServicePlan.types.ts'
+import { OPERATING_BRANCHES } from '../src/alpha/jobs/types/operatingBranch.types.ts'
 
 const originalFetch = globalThis.fetch
 
 test.afterEach(() => { globalThis.fetch = originalFetch })
+
+test('Jobs created outside the coordination screen enter the managed regional worklist', () => {
+    const input = {
+        jobNumber: '', orderNumber: '', description: 'Repair hydraulic leak',
+        jobType: JOB_TYPES.REPAIR, status: JOB_STATUSES.UNALLOCATED,
+        serviceType: SERVICE_TYPES.NA, equipmentId: 'equipment-1', siteId: 'site-1',
+    }
+
+    assert.deepEqual(buildCoordinatedJobInput(input, OPERATING_BRANCHES.AUCKLAND, true), {
+        ...input,
+        coordinatorManaged: true,
+        operatingBranch: OPERATING_BRANCHES.AUCKLAND,
+    })
+    assert.throws(
+        () => buildCoordinatedJobInput(input, undefined, true),
+        /Service Coordination region could not be resolved/,
+    )
+})
 
 test('service coordination client delegates identity and never accepts watcher identity from the UI', async () => {
     const requests: Array<{ url: string; options: RequestInit }> = []

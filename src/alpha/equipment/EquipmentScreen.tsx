@@ -32,6 +32,8 @@ import {
 } from '../shared/data/operationalCollectionKeys'
 import { useOperationalScreenReady } from '../shared/data/OperationalScreenPerformanceContext'
 import SearchableSelect from '../shared/searchable-select/SearchableSelect'
+import { useServiceCoordination } from '../jobs/hooks/useServiceCoordination'
+import { SERVICE_COORDINATION_BRANCH_ENABLED } from '../jobs/domain/serviceCoordinationConfig'
 
 const text = (value?: string | null) => value?.trim().toLocaleLowerCase() ?? ''
 
@@ -39,6 +41,7 @@ export default function EquipmentScreen({ readOnly = false }: { readOnly?: boole
     const [searchParams, setSearchParams] = useSearchParams()
     const activeAccount = useActiveMsalAccount()
     const access = applicationAccessFromEnvironment(activeAccount)
+    const serviceCoordination = useServiceCoordination()
     const detailsOnly = !access.canEditEquipment && access.canEditEquipmentDetails
     const canOpenEditor = !readOnly || detailsOnly
     const maintenanceSummariesAllowed = !readOnly
@@ -286,6 +289,13 @@ export default function EquipmentScreen({ readOnly = false }: { readOnly?: boole
             {editingEquipment && <EquipmentDrawer detailsOnly={detailsOnly} mode="edit" equipment={editingEquipment} equipmentList={equipment} onLoadServicePlans={detailsOnly ? undefined : loadEquipmentServicePlans} customers={editingEquipment.gr_Site?.gr_Customer ? [editingEquipment.gr_Site.gr_Customer] : []} sites={editingEquipment.gr_Site ? [{ ...editingEquipment.gr_Site, gr_address: editingEquipment.gr_Site.gr_address ?? '' }] : []} jobs={equipmentJobHistory.jobs} isSaving={isSaving} saveError={saveError} isJobHistoryLoading={equipmentJobHistory.isLoading} jobHistoryError={equipmentJobHistory.error} onRetryJobHistory={() => { void equipmentJobHistory.refetch().catch(() => undefined) }} onSearchCustomers={searchEquipmentCustomers} onLoadCustomerSites={loadEquipmentCustomerSites} onClose={() => setEditingEquipment(null)} onCreateCustomer={createCustomer} onCreateSite={createSite} onSave={async (input, resolvedSite) => { const updated = await updateEquipment(editingEquipment, input, resolvedSite); setEditingEquipment(updated) }} onSaveMaintenanceHistory={async (plans, input) => { const updated = await saveEquipmentMaintenanceHistory(editingEquipment, plans, input); setEditingEquipment(updated.equipment) }} onCreateJob={openJobCreateForEquipment} onDelete={async () => { await deleteEquipment(editingEquipment.gr_equipmentid); setEditingEquipment(null) }} />}
             {creatingJobForEquipment && <EquipmentJobCreateDrawer
                 equipment={creatingJobForEquipment}
+                jobCreationContext={{
+                    coordinatorManaged: true,
+                    ...(serviceCoordination.context?.branch
+                        ? { operatingBranch: serviceCoordination.context.branch.value }
+                        : {}),
+                }}
+                coordinationBranchRequired={SERVICE_COORDINATION_BRANCH_ENABLED}
                 onCreated={reload}
                 onClose={closeEquipmentJobCreate}
             />}

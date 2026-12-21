@@ -906,9 +906,15 @@ The Pricing screen is the catalogue behind quote lines. It makes repeated quote 
 
 Changing a pricing item does not silently change already saved quote lines. Review standard price changes before saving so future quotes are correct.
 
-Use the **Category** filter to work with one group at a time. Catalogue choices in Quotes and
-Servicing pricing are grouped under the same headings, including Labour, Parts, Fluids,
-Consumables, Service, Travel and Other.
+Use the category tabs to work with one group at a time. The selected category is also preselected
+when adding a new catalogue item. Catalogue choices in Quotes and Servicing pricing use the same
+headings: Labour, Parts, Service, Consumables, Other, Travel, Fluids and Tyres.
+
+The **Tyres** tab has a separate grouped pricing workflow. Add the tyre size once, for example
+`7.00-12`, then enter the supplier cost, cost-confirmed date, and margin for all four variants in one
+matrix: Non-marking standard, Black standard, Non-marking click, and Black click. Each selling price
+is calculated as the variant cost plus that percentage of the cost. The tyre list shows one row per
+size with all four variants side by side, so older supplier pricing can be reviewed before it is quoted.
 
 ### Servicing pricing screen: detailed use
 

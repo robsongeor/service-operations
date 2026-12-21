@@ -105,6 +105,59 @@
     margin-bottom: 12px;
 }
 
+.pricing-category-tabs {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    margin: 0 0 14px;
+    padding: 0 0 1px;
+    border-bottom: 1px solid #dfe5e1;
+    scrollbar-width: thin;
+}
+
+.pricing-category-tabs button {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 7px;
+    min-height: 38px;
+    margin-bottom: -1px;
+    padding: 0 12px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: #67736c;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.pricing-category-tabs button:hover {
+    color: #185d53;
+    background: #f5f8f6;
+}
+
+.pricing-category-tabs button.active {
+    border-bottom-color: #176f66;
+    color: #155f56;
+}
+
+.pricing-category-tabs small {
+    min-width: 18px;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: #edf2ef;
+    color: #69756e;
+    font-size: 0.62rem;
+    font-weight: 750;
+    text-align: center;
+}
+
+.pricing-category-tabs button.active small {
+    background: #dff0e9;
+    color: #176f66;
+}
+
 .pricing-search {
     width: min(430px, 100%);
 }
@@ -127,8 +180,6 @@
 }
 
 .pricing-toolbar-filters { display: flex; align-items: center; gap: 14px; }
-.pricing-category-filter { display: flex; align-items: center; gap: 7px; color: #56615b; font-size: .76rem; font-weight: 650; }
-.pricing-category-filter select { height: 35px; border: 1px solid #ced7d2; border-radius: 7px; background: #fff; padding: 0 9px; color: #34443c; }
 
 .pricing-show-inactive,
 .pricing-checkbox {
@@ -311,11 +362,117 @@
 }
 
 .pricing-dialog {
-    width: min(650px, 100%);
+    width: min(760px, 100%);
     overflow: hidden;
     border-radius: 14px;
     background: #ffffff;
     box-shadow: 0 24px 70px rgba(18, 28, 22, 0.24);
+}
+
+.tyre-group-dialog {
+    width: min(1160px, 100%);
+}
+
+.tyre-group-heading-fields {
+    display: grid;
+    grid-template-columns: minmax(220px, 340px) auto;
+    align-items: end;
+    gap: 22px;
+    margin-bottom: 18px;
+}
+
+.tyre-variant-editor {
+    overflow: hidden;
+    border: 1px solid #dce6e1;
+    border-radius: 10px;
+}
+
+.tyre-variant-editor-header,
+.tyre-variant-editor-row {
+    display: grid;
+    grid-template-columns: minmax(155px, 1.15fr) minmax(120px, 0.9fr) minmax(145px, 1fr) minmax(105px, 0.7fr) minmax(125px, 0.85fr);
+    align-items: center;
+    gap: 12px;
+    padding: 10px 13px;
+}
+
+.tyre-variant-editor-header {
+    background: #f1f5f3;
+    color: #66736c;
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.tyre-variant-editor-row + .tyre-variant-editor-row {
+    border-top: 1px solid #e5ebe8;
+}
+
+.tyre-variant-editor-row > strong {
+    color: #27372f;
+    font-size: 0.74rem;
+}
+
+.tyre-margin-input {
+    position: relative;
+}
+
+.tyre-margin-input input {
+    padding-right: 28px;
+}
+
+.tyre-margin-input > span:not(.sr-only) {
+    position: absolute;
+    right: 10px;
+    color: #748078;
+    font-weight: 700;
+}
+
+.tyre-variant-selling-price {
+    display: grid;
+    gap: 1px;
+}
+
+.tyre-variant-selling-price strong {
+    color: #176f66;
+    font-size: 0.85rem;
+}
+
+.tyre-variant-selling-price small,
+.tyre-pricing-note {
+    color: #718078;
+    font-size: 0.66rem;
+}
+
+.tyre-pricing-note {
+    margin: 12px 0 0;
+}
+
+.tyre-variant-summary {
+    min-width: 145px;
+}
+
+.tyre-variant-summary strong,
+.tyre-variant-summary span {
+    display: block;
+}
+
+.tyre-variant-summary strong {
+    color: #176f66;
+    font-size: 0.76rem;
+}
+
+.tyre-variant-summary span {
+    margin-top: 2px;
+    color: #6f7b74;
+    font-size: 0.62rem;
+    white-space: nowrap;
+}
+
+.tyre-variant-summary .tyre-variant-missing {
+    color: #9a7460;
+    font-style: italic;
 }
 
 .pricing-dialog > header {
@@ -371,6 +528,61 @@
     color: #526059;
     font-size: 0.7rem;
     font-weight: 750;
+}
+
+.pricing-field > small {
+    color: #738078;
+    font-size: 0.66rem;
+}
+
+.tyre-pricing-panel {
+    min-width: 0;
+    margin: 0;
+    padding: 14px;
+    border: 1px solid #cfe0da;
+    border-radius: 10px;
+    background: #f7faf8;
+}
+
+.tyre-pricing-panel legend {
+    padding: 0 5px;
+    color: #245c51;
+    font-size: 0.75rem;
+    font-weight: 800;
+}
+
+.tyre-pricing-panel > p {
+    margin: 0 0 12px;
+    color: #68766e;
+    font-size: 0.7rem;
+}
+
+.tyre-pricing-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 13px;
+}
+
+.tyre-price-result {
+    display: grid;
+    align-content: center;
+    gap: 2px;
+    min-height: 64px;
+    padding: 8px 12px;
+    border: 1px solid #bad5cc;
+    border-radius: 8px;
+    background: #ffffff;
+}
+
+.tyre-price-result span,
+.tyre-price-result small {
+    color: #6b7871;
+    font-size: 0.63rem;
+}
+
+.tyre-price-result strong {
+    color: #176f66;
+    font-size: 1rem;
 }
 
 .pricing-field input,
@@ -445,6 +657,20 @@
 
     .pricing-form-grid {
         grid-template-columns: 1fr;
+    }
+
+    .tyre-pricing-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .tyre-group-heading-fields,
+    .tyre-variant-editor-header,
+    .tyre-variant-editor-row {
+        grid-template-columns: 1fr;
+    }
+
+    .tyre-variant-editor-header {
+        display: none;
     }
 
     .pricing-field-wide {

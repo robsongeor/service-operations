@@ -25,6 +25,11 @@ function C([string]$Entity,[string]$Schema,[string]$Display,[string]$Kind,[bool]
 }
 
 $columns = @(
+    C 'gr_pricingitem' 'gr_TyreSize' 'Tyre Size' String $false 100
+    C 'gr_pricingitem' 'gr_TyreType' 'Tyre Type' Choice $false @('Non-marking standard','Black standard','Non-marking click','Black click')
+    C 'gr_pricingitem' 'gr_CostPrice' 'Cost Price' Money
+    C 'gr_pricingitem' 'gr_CostRecordedOn' 'Cost Recorded On' DateOnly
+    C 'gr_pricingitem' 'gr_MarginPercent' 'Margin Percent' Decimal $false @(0,1000,2)
     C 'gr_servicefamily' 'gr_SortOrder' 'Sort Order' Integer $false @(0,100000)
     C 'gr_servicefamilymodel' 'gr_SortOrder' 'Sort Order' Integer $true @(0,100000)
     C 'gr_servicelevel' 'gr_CustomerCoverage' 'Customer Coverage' Memo $false 10000
@@ -54,6 +59,7 @@ $lookups = @(
 )
 
 $keys = @(
+    @{ Entity='gr_pricingitem'; Schema='gr_PricingItem_TyreSizeType_Key'; Attributes=@('gr_tyresize','gr_tyretype') }
     @{ Entity='gr_servicelevelinheritance'; Schema='gr_ServiceLevelInheritance_LevelPair_Key'; Attributes=@('gr_servicelevel','gr_inheritedlevel') }
 )
 
@@ -132,7 +138,7 @@ function Ensure-Table($Service,$Definition,[bool]$Provision) {
 function Ensure-Column($Service,$Definition,[bool]$Provision) {
     $logical=$Definition.Schema.ToLowerInvariant()
     $existing=Get-Attribute $Service $Definition.Entity $logical
-    $expected=@{Integer='Integer';Memo='Memo';Choice='Picklist';Money='Money';Decimal='Decimal'}[$Definition.Kind]
+    $expected=@{Integer='Integer';Memo='Memo';Choice='Picklist';Money='Money';Decimal='Decimal';String='String';DateOnly='DateTime'}[$Definition.Kind]
     if($existing){
         if([string]$existing.AttributeType -ne $expected){throw "Conflict: $($Definition.Entity).$logical must be $expected."}
         if($Definition.Kind -eq 'Choice'){
@@ -148,9 +154,11 @@ function Ensure-Column($Service,$Definition,[bool]$Provision) {
     switch($Definition.Kind){
         Integer {$attribute=[Microsoft.Xrm.Sdk.Metadata.IntegerAttributeMetadata]::new();$attribute.MinValue=[int]$Definition.Extra[0];$attribute.MaxValue=[int]$Definition.Extra[1];$attribute.Format=[Microsoft.Xrm.Sdk.Metadata.IntegerFormat]::None}
         Memo {$attribute=[Microsoft.Xrm.Sdk.Metadata.MemoAttributeMetadata]::new();$attribute.MaxLength=[int]$Definition.Extra}
+        String {$attribute=[Microsoft.Xrm.Sdk.Metadata.StringAttributeMetadata]::new();$attribute.MaxLength=[int]$Definition.Extra}
         Choice {$attribute=[Microsoft.Xrm.Sdk.Metadata.PicklistAttributeMetadata]::new();$attribute.OptionSet=[Microsoft.Xrm.Sdk.Metadata.OptionSetMetadata]::new();$attribute.OptionSet.IsGlobal=$false;for($index=0;$index-lt$Definition.Extra.Count;$index++){$attribute.OptionSet.Options.Add([Microsoft.Xrm.Sdk.Metadata.OptionMetadata]::new((New-Label $Definition.Extra[$index]),122830000+$index))}}
         Money {$attribute=[Microsoft.Xrm.Sdk.Metadata.MoneyAttributeMetadata]::new();$attribute.MinValue=[double]0;$attribute.MaxValue=[double]100000000000;$attribute.Precision=2}
         Decimal {$attribute=[Microsoft.Xrm.Sdk.Metadata.DecimalAttributeMetadata]::new();$attribute.MinValue=[decimal]$Definition.Extra[0];$attribute.MaxValue=[decimal]$Definition.Extra[1];$attribute.Precision=[int]$Definition.Extra[2]}
+        DateOnly {$attribute=[Microsoft.Xrm.Sdk.Metadata.DateTimeAttributeMetadata]::new();$attribute.Format=[Microsoft.Xrm.Sdk.Metadata.DateTimeFormat]::DateOnly;$attribute.DateTimeBehavior=[Microsoft.Xrm.Sdk.Metadata.DateTimeBehavior]::DateOnly}
     }
     $attribute.SchemaName=$Definition.Schema
     $attribute.DisplayName=New-Label $Definition.Display
@@ -213,14 +221,14 @@ function Ensure-Key($Service,$Definition,[bool]$Provision) {
     $Service.Execute($request)|Out-Null
     Write-Output "Created key $logical"
 }
-function Ensure-FluidsOption($Service,[string]$Entity,[bool]$Provision) {
+function Ensure-PricingCategoryOption($Service,[string]$Entity,[int]$Value,[string]$Label,[bool]$Provision) {
     $attribute=Get-Attribute $Service $Entity 'gr_category'
     if(-not $attribute -or [string]$attribute.AttributeType -ne 'Picklist'){throw "$Entity.gr_category must be an existing Choice."}
-    $byValue=@($attribute.OptionSet.Options|Where-Object Value -eq 122830006)
-    $byLabel=@($attribute.OptionSet.Options|Where-Object {[string]$_.Label.UserLocalizedLabel.Label -eq 'Fluids'})
-    if($byValue.Count -eq 1 -and [string]$byValue[0].Label.UserLocalizedLabel.Label -eq 'Fluids'){return}
-    if($byValue.Count -or $byLabel.Count){throw "Conflict: $Entity.gr_category cannot add Fluids as 122830006."}
-    if(-not $Provision){throw "Missing Fluids option on $Entity.gr_category"}
+    $byValue=@($attribute.OptionSet.Options|Where-Object Value -eq $Value)
+    $byLabel=@($attribute.OptionSet.Options|Where-Object {[string]$_.Label.UserLocalizedLabel.Label -eq $Label})
+    if($byValue.Count -eq 1 -and [string]$byValue[0].Label.UserLocalizedLabel.Label -eq $Label){return}
+    if($byValue.Count -or $byLabel.Count){throw "Conflict: $Entity.gr_category cannot add $Label as $Value."}
+    if(-not $Provision){throw "Missing $Label option on $Entity.gr_category"}
     $request=[Microsoft.Xrm.Sdk.Messages.InsertOptionValueRequest]::new()
     if($attribute.OptionSet.IsGlobal){
         $request.OptionSetName=[string]$attribute.OptionSet.Name
@@ -228,11 +236,11 @@ function Ensure-FluidsOption($Service,[string]$Entity,[bool]$Provision) {
         $request.EntityLogicalName=$Entity
         $request.AttributeLogicalName='gr_category'
     }
-    $request.Value=122830006
-    $request.Label=New-Label 'Fluids'
+    $request.Value=$Value
+    $request.Label=New-Label $Label
     $request.SolutionUniqueName=$SolutionUniqueName
     $Service.Execute($request)|Out-Null
-    Write-Output "Added Fluids to $Entity.gr_category"
+    Write-Output "Added $Label to $Entity.gr_category"
 }
 function Publish-All($Service) {
     $entityNames=@($tables.Schema|ForEach-Object{$_.ToLowerInvariant()}) + @('gr_pricingitem','gr_quoteline')
@@ -272,8 +280,10 @@ function Ensure-Contract($Service,[bool]$Provision) {
     foreach($table in $tables){Ensure-Table $Service $table $Provision}
     foreach($column in $columns){Ensure-Column $Service $column $Provision}
     foreach($lookup in $lookups){Ensure-Lookup $Service $lookup $Provision}
-    Ensure-FluidsOption $Service 'gr_pricingitem' $Provision
-    Ensure-FluidsOption $Service 'gr_quoteline' $Provision
+    foreach($entity in 'gr_pricingitem','gr_quoteline'){
+        Ensure-PricingCategoryOption $Service $entity 122830006 'Fluids' $Provision
+        Ensure-PricingCategoryOption $Service $entity 122830007 'Tyres' $Provision
+    }
     if($Provision){Publish-All $Service}
     foreach($key in $keys){Ensure-Key $Service $key $Provision}
     if($Provision){Publish-All $Service}
@@ -288,7 +298,7 @@ try {
     } elseif($Mode -eq 'Provision'){
         Ensure-Contract $service $true
         Ensure-Contract $service $false
-        Write-Output 'Service Pricing schema, Fluids category, and Service Operations read privileges provisioned and verified.'
+        Write-Output 'Service Pricing schema, Fluids and Tyres categories, and Service Operations read privileges provisioned and verified.'
     } else {
         Ensure-Contract $service $false
         Write-Output 'Service Pricing schema and shared read privileges verified.'
