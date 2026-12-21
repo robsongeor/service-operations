@@ -4,7 +4,7 @@ const { sendReviewNotification } = require('./jobCardNotification')
 const { isLocalDevelopment } = require('./jobCardEnvironment')
 const { getGreenTreeDataverseApplicationToken, getJobCardMeterDataverseApplicationToken } = require('./dataverseApplicationToken')
 const { applyOfficeTransition, officeProjection } = require('./jobCardOfficeReview')
-const { enabled: meterApprovalEnabled, validReadingDate, meterProjection, syncApprovedMeter } = require('./jobCardMeterApproval')
+const { enabled: meterApprovalEnabled, meterProjection, syncApprovedMeter } = require('./jobCardMeterApproval')
 const { listOpenJobs } = require('./jobCardOpenJobs')
 const { reviewPage } = require('./jobCardReviewPaging')
 const { readExpectedReturns } = require('./jobCardExpectedReturns')
@@ -72,6 +72,11 @@ function dataverseOrigin() {
 
 function hashToken(token) { return createHash('sha256').update(token, 'utf8').digest('hex') }
 function generateToken() { return randomBytes(32).toString('base64url') }
+function nzDateOnly(value = new Date()) {
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Pacific/Auckland', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(value)
+}
 
 function safeJson(value, fallback) {
     try { return JSON.parse(value || '') ?? fallback } catch { return fallback }
@@ -193,7 +198,6 @@ function publicDetails(record) {
         technicianName: record.technicianName || undefined,
         workRequired: record.workRequired || undefined,
         requiresHourMeter: record.jobType === SERVICE_JOB && Boolean(record.equipmentId),
-        meterRecordedDateAvailable: true,
         customerPoAvailable: true,
         currentHourMeter: record.currentHourMeter ?? undefined,
     }
@@ -216,7 +220,6 @@ function normalizeSubmission(body) {
         story: typeof body.story === 'string' ? body.story.trim() : '',
         customerPoProvided, customerPoValid: !customerPoProvided || typeof body.customerPo === 'string',
         customerPo: typeof body.customerPo === 'string' ? body.customerPo.trim() : '', hourMeter: body.hourMeter,
-        hourMeterRecordedDate: body.hourMeterRecordedDate,
         lowerHourMeterConfirmed: body.lowerHourMeterConfirmed === true,
         timeEntries: body.timeEntries ?? [], parts: body.parts ?? [],
         furtherWorkRequired: body.furtherWorkRequired ?? false,
@@ -236,7 +239,6 @@ function validateSubmission(record, body) {
     const required = record.jobType === SERVICE_JOB && Boolean(record.equipmentId)
     if (required && body.hourMeter == null) return 'Enter the current hour meter.'
     if (body.hourMeter != null && (!Number.isSafeInteger(body.hourMeter) || body.hourMeter < 0)) return 'Hour meter must be a non-negative whole number.'
-    if (body.hourMeterRecordedDate != null && (body.hourMeter == null || !validReadingDate(body.hourMeterRecordedDate))) return 'Enter a valid meter-reading date that is not in the future.'
     if (body.hourMeter != null && record.currentHourMeter != null && body.hourMeter < record.currentHourMeter && !body.lowerHourMeterConfirmed) return 'Confirm the lower hour meter reading before submitting.'
     if (!Array.isArray(body.timeEntries) || body.timeEntries.length < 1 || body.timeEntries.length > MAX_TIME_ENTRIES) return 'Enter at least one valid Time & Travel entry.'
     for (const entry of body.timeEntries) {
@@ -382,11 +384,12 @@ async function handlePublicPost(request) {
     let photos
     try { photos = await validateStoredPhotos(found.record, body.photos) }
     catch { return jsonResponse(400, { code: 'invalid', error: 'One or more uploaded photos are unavailable or invalid.' }) }
+    const submittedOn = new Date().toISOString()
     const submitted = {
-        ...found.record, status: 'pendingReview', submittedOn: new Date().toISOString(), story: body.story,
+        ...found.record, status: 'pendingReview', submittedOn, story: body.story,
         customerPo: body.customerPoProvided ? body.customerPo : found.record.orderNumber || '',
         hourMeter: body.hourMeter ?? null, lowerHourMeterConfirmed: body.lowerHourMeterConfirmed,
-        hourMeterRecordedDate: body.hourMeterRecordedDate || '',
+        hourMeterRecordedDate: body.hourMeter == null ? '' : nzDateOnly(new Date(submittedOn)),
         timeEntriesJson: JSON.stringify(body.timeEntries.map(({ date, hours, kilometres }) => ({ date, hours, kilometres }))),
         partsJson: JSON.stringify(body.parts.map((part) => ({ description: part.description.trim(), quantity: part.quantity }))),
         furtherWorkRequired: body.furtherWorkRequired, furtherWorkDetails: body.furtherWorkRequired ? body.furtherWorkDetails : '',

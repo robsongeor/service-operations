@@ -14,7 +14,6 @@ export type PublicJobSubmissionDetails = {
     technicianName?: string
     workRequired?: string
     requiresHourMeter: boolean
-    meterRecordedDateAvailable?: boolean
     customerPoAvailable?: boolean
     currentHourMeter?: number
 }
@@ -36,7 +35,6 @@ export type JobCardSubmissionInput = {
     story: string
     customerPo?: string
     hourMeter?: number
-    hourMeterRecordedDate?: string
     lowerHourMeterConfirmed?: boolean
     timeEntries: JobCardTimeEntryInput[]
     parts: {

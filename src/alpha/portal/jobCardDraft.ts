@@ -1,5 +1,5 @@
 export type JobCardDraft = {
-    story: string; customerPo: string; hourMeter: string; hourMeterRecordedDate: string
+    story: string; customerPo: string; hourMeter: string
     timeEntries: { date: string; hours: string; kilometres: string }[]
     parts: { description: string; quantity: string }[]
     furtherWorkRequired: boolean; furtherWorkDetails: string
@@ -19,7 +19,7 @@ export function loadJobCardDraft(storage: Pick<Storage, 'getItem'>, key: string,
         if (saved.version !== 1 || !Number.isFinite(saved.savedOn) || saved.savedOn > now || now - saved.savedOn > 7 * 86400000 || !d
             || !['story', 'furtherWorkDetails', 'safetyIssueDetails'].every((key) => text(d[key], 10000))
             || (d.customerPo != null && !text(d.customerPo, 100))
-            || !text(d.hourMeter, 20) || !text(d.hourMeterRecordedDate, 10)
+            || !text(d.hourMeter, 20)
             || typeof d.furtherWorkRequired !== 'boolean' || typeof d.safetyIssueIdentified !== 'boolean'
             || !Array.isArray(d.timeEntries) || d.timeEntries.length > 50 || !d.timeEntries.every((r: Record<string, unknown>) => r && ['date', 'hours', 'kilometres'].every((key) => text(r[key], 30)))
             || !Array.isArray(d.parts) || d.parts.length > 100 || !d.parts.every((r: Record<string, unknown>) => r && text(r.description, 1000) && text(r.quantity, 20))) return null

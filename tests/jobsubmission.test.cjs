@@ -130,10 +130,9 @@ test('public lookup returns only the snapshotted minimum and performs no Dataver
     const body = JSON.parse(response.body)
     assert.deepEqual(Object.keys(body).sort(), [
         'currentHourMeter', 'customerName', 'customerPoAvailable', 'equipmentDisplayName', 'fleetNumber', 'jobNumber',
-        'meterRecordedDateAvailable', 'requiresHourMeter', 'siteName', 'technicianName', 'workRequired',
+        'requiresHourMeter', 'siteName', 'technicianName', 'workRequired',
     ])
     assert.equal(body.technicianName, 'Test Technician')
-    assert.equal(body.meterRecordedDateAvailable, true)
     assert.equal(body.customerPoAvailable, true)
 })
 
@@ -192,11 +191,8 @@ test('submission validation preserves strict story, meter, child, and photo-refe
     assert.match(service.test.validateSubmission(record, { story: 'Done' }), /hour meter/i)
     assert.match(service.test.validateSubmission(record, { story: 'Done', hourMeter: 2499 }), /lower/i)
     assert.match(service.test.validateSubmission(record, { story: 'Done', customerPo: 'P'.repeat(101), hourMeter: 2500 }), /Customer PO/)
-    for (const date of ['2026-02-30', '2999-01-01', 'not-a-date']) {
-        assert.match(service.test.validateSubmission(record, { story: 'Done', hourMeter: 2500, hourMeterRecordedDate: date }), /meter-reading date/)
-    }
     assert.equal(service.test.validateSubmission(record, {
-        story: 'Done', customerPo: 'P'.repeat(100), hourMeter: 2500, hourMeterRecordedDate: '2026-07-25',
+        story: 'Done', customerPo: 'P'.repeat(100), hourMeter: 2500,
         timeEntries: [{ date: '2026-07-25', hours: 1.25, kilometres: 12 }],
         parts: [{ description: 'Oil filter', quantity: 2 }], furtherWorkRequired: false, safetyIssueIdentified: false, photos: [],
     }), '')
@@ -228,7 +224,7 @@ test('successful submission creates a pending review and replay is rejected', as
     const uploadId = JSON.parse(upload.body).uploadId
     const request = {
         method: 'POST', headers: {}, body: {
-            token: created.body.token, story: 'Completed service', hourMeter: 2510,
+            token: created.body.token, story: 'Completed service', hourMeter: 2510, hourMeterRecordedDate: '1999-01-01',
             timeEntries: [{ date: '2026-07-25', hours: 1.5, kilometres: 16 }],
             parts: [{ description: 'Hydraulic hose', quantity: 1 }], furtherWorkRequired: true, furtherWorkDetails: 'Inspect rollers',
             safetyIssueIdentified: false, photos: [{ uploadId }],
@@ -236,6 +232,12 @@ test('successful submission creates a pending review and replay is rejected', as
     }
     const response = await invoke(request)
     assert.equal(response.status, 200)
+    const saved = await require('../api/services/jobCardStorage').getJobCardStore().getByTokenHash(service.test.hashToken(created.body.token))
+    const expectedSubmissionDate = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Pacific/Auckland', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date(saved.submittedOn))
+    assert.equal(saved.hourMeterRecordedDate, expectedSubmissionDate)
+    assert.notEqual(saved.hourMeterRecordedDate, request.body.hourMeterRecordedDate)
     const replay = await invoke(request)
     assert.equal(replay.status, 410)
     assert.match(replay.body, /already been submitted/i)

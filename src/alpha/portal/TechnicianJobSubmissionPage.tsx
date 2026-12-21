@@ -38,7 +38,6 @@ function TechnicianJobSubmissionForm() {
     const [story, setStory] = useState('')
     const [customerPo, setCustomerPo] = useState('')
     const [hourMeter, setHourMeter] = useState('')
-    const [hourMeterRecordedDate, setHourMeterRecordedDate] = useState(today)
     const [timeEntries, setTimeEntries] = useState<TimeEntryDraft[]>([newTimeEntry()])
     const [parts, setParts] = useState<PartDraft[]>([])
     const [furtherWorkRequired, setFurtherWorkRequired] = useState(false)
@@ -65,7 +64,7 @@ function TechnicianJobSubmissionForm() {
             const draft = loadJobCardDraft(sessionStorage, key)
             if (draft) {
                 setStory(draft.story); setCustomerPo(draft.customerPo); restoredCustomerPo.current = true
-                setHourMeter(draft.hourMeter); setHourMeterRecordedDate(draft.hourMeterRecordedDate)
+                setHourMeter(draft.hourMeter)
                 setTimeEntries(draft.timeEntries); setParts(draft.parts)
                 setFurtherWorkRequired(draft.furtherWorkRequired); setFurtherWorkDetails(draft.furtherWorkDetails)
                 setSafetyIssueIdentified(draft.safetyIssueIdentified); setSafetyIssueDetails(draft.safetyIssueDetails)
@@ -78,11 +77,11 @@ function TechnicianJobSubmissionForm() {
     useEffect(() => {
         if (!draftReady || !draftKey || submitted || !job) return
         const timer = setTimeout(() => {
-            try { saveJobCardDraft(sessionStorage, draftKey, { story, customerPo, hourMeter, hourMeterRecordedDate, timeEntries, parts, furtherWorkRequired, furtherWorkDetails, safetyIssueIdentified, safetyIssueDetails }) }
+            try { saveJobCardDraft(sessionStorage, draftKey, { story, customerPo, hourMeter, timeEntries, parts, furtherWorkRequired, furtherWorkDetails, safetyIssueIdentified, safetyIssueDetails }) }
             catch { setDraftMessage('Draft could not be saved. Keep this page open until submitted.') }
         }, 300)
         return () => clearTimeout(timer)
-    }, [draftReady, draftKey, submitted, job, story, customerPo, hourMeter, hourMeterRecordedDate, timeEntries, parts, furtherWorkRequired, furtherWorkDetails, safetyIssueIdentified, safetyIssueDetails])
+    }, [draftReady, draftKey, submitted, job, story, customerPo, hourMeter, timeEntries, parts, furtherWorkRequired, furtherWorkDetails, safetyIssueIdentified, safetyIssueDetails])
 
     useEffect(() => {
         let current = true
@@ -102,7 +101,6 @@ function TechnicianJobSubmissionForm() {
         const trimmedStory = story.trim()
         if (!trimmedStory) return setValidation('Enter the work completed or job story.')
         if (job?.requiresHourMeter && !hourMeter.trim()) return setValidation('Enter the current hour meter.')
-        if (job?.meterRecordedDateAvailable === true && hourMeter.trim() && (!hourMeterRecordedDate || hourMeterRecordedDate > today())) return setValidation('Enter the date the meter was read, not a future date.')
         if (hourMeter && !/^\d+$/.test(hourMeter)) {
             return setValidation('Hour meter must be a non-negative whole number.')
         }
@@ -138,7 +136,6 @@ function TechnicianJobSubmissionForm() {
             story: trimmedStory,
             customerPo: job?.customerPoAvailable === true ? customerPo.trim() : undefined,
             hourMeter: parsedHourMeter,
-            hourMeterRecordedDate: job?.meterRecordedDateAvailable === true && parsedHourMeter != null ? hourMeterRecordedDate : undefined,
             lowerHourMeterConfirmed: isLowerHourMeter && lowerHourMeterConfirmed,
             timeEntries: parsedTimeEntries,
             parts: parts.map((part) => ({ description: part.description.trim(), quantity: Number(part.quantity) })),
@@ -222,7 +219,6 @@ function TechnicianJobSubmissionForm() {
                         setConfirmLowerHourMeter(false)
                     }} required={job.requiresHourMeter} />
                 </label>
-                {job.meterRecordedDateAvailable === true && hourMeter.trim() && <label>Meter reading date *<input type="date" value={hourMeterRecordedDate} max={today()} required onChange={(event) => setHourMeterRecordedDate(event.target.value)} /><small>The date you read the machine, not the date you submit this card.</small></label>}
                 {confirmLowerHourMeter && job.currentHourMeter != null && <section className="technician-lower-meter-confirmation" role="alert" aria-live="assertive">
                     <strong>Confirm lower hour meter</strong>
                     <p>You entered {Number(hourMeter).toLocaleString('en-NZ')} hours, which is lower than the previous reading of {job.currentHourMeter.toLocaleString('en-NZ')} hours. Confirm only if the reading shown on the machine is correct.</p>

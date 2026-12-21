@@ -128,11 +128,10 @@ test('legacy backend keeps supported office actions but hides unadvertised recov
     assert.doesNotMatch(filed, />Resume entry<|>Mark complete</)
 })
 
-test('meter date rendering, validation and submission require backend support', () => {
+test('technicians enter the meter reading without entering a reading date', () => {
     const source = readFileSync(new URL('../src/alpha/portal/TechnicianJobSubmissionPage.tsx', import.meta.url), 'utf8')
-    assert.match(source, /job\.meterRecordedDateAvailable === true && hourMeter\.trim\(\) && <label>Meter reading date/)
-    assert.match(source, /if \(job\?\.meterRecordedDateAvailable === true && hourMeter\.trim\(\)/)
-    assert.match(source, /hourMeterRecordedDate: job\?\.meterRecordedDateAvailable === true && parsedHourMeter != null \? hourMeterRecordedDate : undefined/)
+    assert.match(source, /<label>Current Hour Meter/)
+    assert.doesNotMatch(source, /Meter reading date|hourMeterRecordedDate/)
 })
 
 test('Customer PO rendering and submission require backend support', () => {
