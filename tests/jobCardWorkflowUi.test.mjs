@@ -276,6 +276,18 @@ test('office reviewers can request bounded operational status reconciliation', a
     assert.equal(result.movedToCompletionReview, 1)
 })
 
+test('office reviewers can target reconciliation to an exact Job number', async (t) => {
+    t.mock.method(globalThis, 'fetch', async (_input, options) => {
+        assert.deepEqual(JSON.parse(String(options.body)), { action: 'reconcileOperationalStatuses', jobNumber: '148664' })
+        return Response.json({
+            pendingRecords: 1, jobsChecked: 1, eligible: 1,
+            movedToCompletionReview: 0, completed: 1, unchanged: 0, failed: 0, truncated: false,
+        })
+    })
+    const result = await reviewApi.reconcileJobCardOperationalStatuses('fixture-token', '148664')
+    assert.equal(result.completed, 1)
+})
+
 test('review return link only accepts the review queue and preserves its filters', () => {
     const renderReturn = (returnTo) => renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [{ pathname: '/job-card-reviews/review-1', state: { reviewQueueReturnTo: returnTo } }] }, createElement(ReviewDetail, {
         review: reviewFixture(), state: { busy: false, error: '', photoUrls: {}, photoLoading: {}, contact: { data: null } },

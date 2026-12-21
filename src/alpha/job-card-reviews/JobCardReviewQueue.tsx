@@ -17,7 +17,7 @@ import { JOB_CARD_CURSOR_QUEUE_ENABLED } from './jobCardReviewApi'
 import { openJobsCsvFilename, openJobsCsvText } from './openJobsCsv'
 import { currentNewZealandDateOnly } from '../shared/dates/dateOnly'
 
-type Props = { items: JobCardQueueItem[]; busy: boolean; error: string; truncated: boolean; canLoadMore?: boolean; refresh: () => void; loadMore?: () => void; queueView?: JobCardReviewQueueView; reconcileStatuses?: () => void; reconcilingStatuses?: boolean; reconciliationFeedback?: string }
+type Props = { items: JobCardQueueItem[]; busy: boolean; error: string; truncated: boolean; canLoadMore?: boolean; refresh: () => void; loadMore?: () => void; queueView?: JobCardReviewQueueView; reconcileStatuses?: (jobNumber?: string) => void; reconcilingStatuses?: boolean; reconciliationFeedback?: string }
 const types = JOB_TYPE_OPTIONS.filter((option) => option.value !== JOB_TYPES.SITE_CHECK).map((option) => ({ value: String(option.value), label: option.label }))
 const attentionOptions: { value: ReviewAttention; label: string }[] = [
     { value: 'all', label: 'All' }, { value: 'required', label: 'Needs attention' },
@@ -46,6 +46,7 @@ export default function JobCardReviewQueue({ items, busy, error, truncated, canL
         sort: open && requestedView.sort.column === 'photos' ? DEFAULT_REVIEW_QUEUE_VIEW.sort : requestedView.sort,
     }
     const copy = stageCopy[queueView]
+    const exactReconciliationJob = /^([A-Za-z]{1,2})?[0-9]{1,20}$/.test(view.search.trim()) ? view.search.trim().toUpperCase() : ''
     const paramsFor = (next: ReviewQueueView, target = queueView) => {
         const result = reviewQueueParams(next)
         result.set('view', target)
@@ -80,7 +81,7 @@ export default function JobCardReviewQueue({ items, busy, error, truncated, canL
 
     return <main className="review-queue-page">
         <PageHeader title="Job Card reviews" subtitle="Track sent jobs, technician submissions and office processing" actions={<div className="review-queue-header-actions">
-            {reconcileStatuses && <button type="button" onClick={reconcileStatuses} disabled={busy || reconcilingStatuses}>{reconcilingStatuses ? 'Reconciling…' : 'Reconcile Job statuses'}</button>}
+            {reconcileStatuses && <button type="button" onClick={() => reconcileStatuses(exactReconciliationJob)} disabled={busy || reconcilingStatuses}>{reconcilingStatuses ? 'Reconciling…' : exactReconciliationJob ? `Reconcile Job ${exactReconciliationJob}` : 'Reconcile Job statuses'}</button>}
             <button className="review-queue-refresh" type="button" onClick={refresh} disabled={busy}>{busy ? 'Refreshing…' : 'Refresh'}</button>
         </div>} />
         {reconciliationFeedback && <div className="review-queue-reconciliation-feedback" role="status">{reconciliationFeedback}</div>}

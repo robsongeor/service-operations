@@ -117,11 +117,11 @@ export async function retryJobCardNotification(accessToken: string, reviewId: st
     return readJson<JobCardReview>(response)
 }
 
-export async function reconcileJobCardOperationalStatuses(accessToken: string) {
+export async function reconcileJobCardOperationalStatuses(accessToken: string, jobNumber = '') {
     const response = await fetch('/api/jobcardreviews', {
         method: 'POST',
         headers: { ...headers(accessToken), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'reconcileOperationalStatuses' }),
+        body: JSON.stringify({ action: 'reconcileOperationalStatuses', ...(jobNumber ? { jobNumber } : {}) }),
     })
     return readJson<JobCardOperationalReconciliation>(response)
 }

@@ -89,13 +89,17 @@ export function useJobCardReviews(reviewId?: string, queueView: JobCardReviewQue
     }, [accessToken, jobId, revision])
 
     const refresh = () => { setBusy(true); setError(''); setRevision((value) => value + 1) }
-    const reconcileStatuses = async () => {
+    const reconcileStatuses = async (requestedJobNumber = '') => {
         if (reviewId || reconcilingStatuses) return
+        const exactJobNumber = /^([A-Za-z]{1,2})?[0-9]{1,20}$/.test(requestedJobNumber.trim())
+            ? requestedJobNumber.trim().toUpperCase()
+            : ''
         setReconcilingStatuses(true)
         setReconciliationFeedback('')
         try {
-            const result = await reconcileJobCardOperationalStatuses(await accessToken())
-            setReconciliationFeedback(`${result.completed} completed · ${result.movedToCompletionReview} moved to review · ${result.failed} failed${result.truncated ? ' · more remain' : ''}`)
+            const result = await reconcileJobCardOperationalStatuses(await accessToken(), exactJobNumber)
+            const prefix = exactJobNumber ? `Job ${exactJobNumber}: ` : ''
+            setReconciliationFeedback(`${prefix}${result.completed} completed · ${result.movedToCompletionReview} moved to review · ${result.unchanged} unchanged · ${result.failed} failed${result.truncated ? ' · more remain' : ''}`)
             refresh()
         } catch (reason) {
             setReconciliationFeedback(reason instanceof Error ? reason.message : 'Operational statuses could not be reconciled.')

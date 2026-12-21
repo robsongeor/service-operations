@@ -82,7 +82,7 @@ test('server pilot recipients match the approved technician addresses', () => {
     assert.equal(service.test.pilotRecipientEnabled('another.technician@example.test'), false)
 })
 
-test('queue-wide status reconciliation accepts hosted empty route keys but no target or extra fields', async () => {
+test('status reconciliation accepts queue-wide or exact Job-number requests but no route target or extra fields', async () => {
     const headers = { authorization: 'Bearer local-office' }
     const queueWide = await service.handleReviewRequest({
         method: 'POST', headers,
@@ -90,6 +90,10 @@ test('queue-wide status reconciliation accepts hosted empty route keys but no ta
         body: { action: 'reconcileOperationalStatuses' },
     })
     assert.notEqual(queueWide.status, 400)
+    assert.notEqual((await service.handleReviewRequest({
+        method: 'POST', headers, query: {},
+        body: { action: 'reconcileOperationalStatuses', jobNumber: '148664' },
+    })).status, 400)
     assert.equal((await service.handleReviewRequest({
         method: 'POST', headers,
         query: { reviewId: '00000000-0000-4000-8000-000000000001' },
@@ -98,6 +102,10 @@ test('queue-wide status reconciliation accepts hosted empty route keys but no ta
     assert.equal((await service.handleReviewRequest({
         method: 'POST', headers, query: {},
         body: { action: 'reconcileOperationalStatuses', jobId: '00000000-0000-4000-8000-000000000001' },
+    })).status, 400)
+    assert.equal((await service.handleReviewRequest({
+        method: 'POST', headers, query: {},
+        body: { action: 'reconcileOperationalStatuses', jobNumber: "148664' or true" },
     })).status, 400)
 })
 
@@ -405,7 +413,7 @@ test('review details and photos require office authentication and support explic
     assert.equal(empty.items.length, 0)
 })
 
-test('office processing uses the protected status identity rather than the delegated reviewer to complete the Job', async () => {
+test('office processing uses the authorized reviewer identity so roster reads and completion share Dataverse access', async () => {
     const store = require('../api/services/jobCardStorage').getJobCardStore()
     const jobId = '00000000-0000-4000-8000-000000000001'
     const technicianId = '00000000-0000-4000-8000-000000000003'
@@ -416,12 +424,9 @@ test('office processing uses the protected status identity rather than the deleg
         story: 'Completed', timeEntriesJson: '[]', partsJson: '[]', photosJson: '[]', officeActivitiesJson: '[]',
     })
     process.env.DATAVERSE_URL = 'https://example.crm.dynamics.com'
-    process.env.GREENTREE_DATAVERSE_TENANT_ID = 'tenant-id'
-    process.env.GREENTREE_DATAVERSE_CLIENT_ID = 'status-client-id'
-    process.env.GREENTREE_DATAVERSE_CLIENT_SECRET = 'status-client-secret'
     const patches = []
     global.fetch = async (url, options = {}) => {
-        if (String(url).includes('login.microsoftonline.com')) return Response.json({ access_token: 'protected-status-token' })
+        if (String(url).includes('login.microsoftonline.com')) throw new Error('Reviewer completion must not acquire the restricted GreenTree token.')
         if (String(url).includes('/gr_jobassignments?')) return Response.json({ value: [] })
         if (!options.method) return Response.json({
             gr_jobid: jobId, _gr_mechanic_value: technicianId,
@@ -441,8 +446,7 @@ test('office processing uses the protected status identity rather than the deleg
     assert.equal(response.status, 200)
     assert.equal(JSON.parse(response.body).operationalStatusWarning, undefined)
     assert.equal(patches.length, 1)
-    assert.equal(patches[0].headers.Authorization, 'Bearer protected-status-token')
-    assert.notEqual(patches[0].headers.Authorization, 'Bearer delegated-office-token')
+    assert.equal(patches[0].headers.Authorization, 'Bearer delegated-office-token')
 })
 
 test('office review API enforces explicit transitions, immutable evidence and stale ETags', async () => {

@@ -112,6 +112,11 @@ class MemoryJobCardStore {
         return [...this.entities.values()].filter((item) => item.sourceJobId === jobId).slice(0, limit).map(clone)
     }
 
+    async listByJobNumber(jobNumber, limit = 100) {
+        return [...this.entities.values()].filter((item) => item.jobNumber === jobNumber
+            && ['pendingReview', 'reviewed'].includes(item.status)).slice(0, limit).map(clone)
+    }
+
     async listPending(limit = 100) {
         return this.listActive(limit)
     }
@@ -255,6 +260,11 @@ class AzureJobCardStore {
     async listByJobId(jobId, limit = 100) {
         const escaped = String(jobId).replaceAll("'", "''")
         return this.collect(`PartitionKey eq '${PARTITION_KEY}' and sourceJobId eq '${escaped}'`, limit)
+    }
+
+    async listByJobNumber(jobNumber, limit = 100) {
+        const escaped = String(jobNumber).replaceAll("'", "''")
+        return this.collect(`PartitionKey eq '${PARTITION_KEY}' and jobNumber eq '${escaped}' and (status eq 'pendingReview' or status eq 'reviewed')`, limit)
     }
 
     async listPending(limit = 100) {

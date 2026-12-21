@@ -497,15 +497,18 @@ async function handleReviewRequest(request) {
     if (request.method === 'POST' && request.body?.action === 'reconcileOperationalStatuses') {
         const hasReviewTarget = Object.values(request.query || {}).some((value) => value != null && String(value).trim())
         const bodyKeys = Object.keys(request.body || {})
-        if (hasReviewTarget || bodyKeys.length !== 1 || bodyKeys[0] !== 'action') {
+        const jobNumber = typeof request.body.jobNumber === 'string' ? request.body.jobNumber.trim().toUpperCase() : ''
+        const validJobNumber = !request.body.jobNumber || /^([A-Z]{1,2})?[0-9]{1,20}$/.test(jobNumber)
+        if (hasReviewTarget || bodyKeys.some((key) => !['action', 'jobNumber'].includes(key)) || !validJobNumber) {
             return jsonResponse(400, { error: 'Operational reconciliation does not accept a review item or additional fields.' })
         }
         try {
-            const statusToken = await getGreenTreeDataverseApplicationToken()
+            const store = getJobCardStore()
             const result = await reconcilePendingCompletionReviews({
-                store: getJobCardStore(),
+                store,
                 dataverseOrigin: dataverseOrigin(),
-                authorization: `Bearer ${statusToken}`,
+                authorization: identity.authorization,
+                candidateRecords: jobNumber ? await store.listByJobNumber(jobNumber, 501) : undefined,
             })
             return jsonResponse(200, result)
         } catch {
@@ -644,12 +647,11 @@ async function handleReviewRequest(request) {
                 const records = await getJobCardStore().listByJobId(record.sourceJobId, 501)
                 const allProcessed = allRequiredJobCardsProcessed(records)
                 if (allProcessed) {
-                    const statusToken = await getGreenTreeDataverseApplicationToken()
                     await completeJobAfterAllRequiredCardsProcessed({
                         jobId: record.sourceJobId,
                         records,
                         dataverseOrigin: dataverseOrigin(),
-                        authorization: `Bearer ${statusToken}`,
+                        authorization: identity.authorization,
                         completedOn: updated.outcomeOn || new Date().toISOString(),
                     })
                 }

@@ -317,10 +317,11 @@ async function reconcilePendingCompletionReviews({
     fetchImpl = fetch,
     maxJobs = MAX_PENDING_RECONCILIATION_JOBS,
     acquireMeterToken = getJobCardMeterDataverseApplicationToken,
+    candidateRecords,
 }) {
     // Cursor discovery is independent of office state, so filing a card cannot discard retries.
-    const page = store.listReconciliationPage ? await store.listReconciliationPage(maxJobs) : null
-    const pending = page ? page.records : await store.listPending(maxJobs + 1)
+    const page = candidateRecords ? null : store.listReconciliationPage ? await store.listReconciliationPage(maxJobs) : null
+    const pending = candidateRecords || (page ? page.records : await store.listPending(maxJobs + 1))
     const jobIds = [...new Set(pending.map((record) => String(record.sourceJobId || '').trim().toLowerCase()).filter(Boolean))]
     const boundedJobIds = jobIds.slice(0, maxJobs)
     const result = {
