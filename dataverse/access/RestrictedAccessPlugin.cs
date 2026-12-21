@@ -15,16 +15,18 @@ namespace ServiceOperations.Access
         readonly Dictionary<string, Guid> meter = new Dictionary<string, Guid>();
         readonly Dictionary<string, Guid> timecloud = new Dictionary<string, Guid>();
         readonly Dictionary<string, Guid> greentree = new Dictionary<string, Guid>();
+        readonly Dictionary<string, Guid> completion = new Dictionary<string, Guid>();
         public RestrictedAccessPlugin(string unsecure, string secure)
         {
             if (String.IsNullOrWhiteSpace(secure)) throw new InvalidPluginExecutionException("Missing access role configuration.");
             foreach (string part in secure.Split(';'))
             {
                 string[] pair = part.Split('=');
-                if (pair.Length == 2 && new[] { "meterrole", "meteruser", "meterapplication", "timecloudrole", "timeclouduser", "timecloudapplication", "greentreerole", "greentreeuser", "greentreeapplication" }.Contains(pair[0]))
+                if (pair.Length == 2 && new[] { "meterrole", "meteruser", "meterapplication", "timecloudrole", "timeclouduser", "timecloudapplication", "greentreerole", "greentreeuser", "greentreeapplication", "completionrole", "completionuser", "completionapplication" }.Contains(pair[0]))
                 {
                     var writer = pair[0].StartsWith("meter", StringComparison.Ordinal) ? meter :
-                        pair[0].StartsWith("timecloud", StringComparison.Ordinal) ? timecloud : greentree;
+                        pair[0].StartsWith("timecloud", StringComparison.Ordinal) ? timecloud :
+                        pair[0].StartsWith("greentree", StringComparison.Ordinal) ? greentree : completion;
                     Guid value;
                     if (writer.ContainsKey(pair[0]) || !Guid.TryParse(pair[1], out value) || value == Guid.Empty)
                         throw new InvalidPluginExecutionException("Invalid server writer configuration.");
@@ -43,9 +45,14 @@ namespace ServiceOperations.Access
                 throw new InvalidPluginExecutionException("TimeCloud writer requires a separate role, user and application.");
             if (greentree.Count != 0 && (greentree.Count != 3 || roles.Values.Any(set => set.Contains(greentree["greentreerole"]))))
                 throw new InvalidPluginExecutionException("GreenTree writer requires a separate role, user and application.");
+            if (completion.Count != 0 && (completion.Count != 3 || roles.Values.Any(set => set.Contains(completion["completionrole"]))))
+                throw new InvalidPluginExecutionException("Completion writer requires a separate role, user and application.");
             if (WriterOverlap(meter, "meter", timecloud, "timecloud") ||
                 WriterOverlap(meter, "meter", greentree, "greentree") ||
-                WriterOverlap(timecloud, "timecloud", greentree, "greentree"))
+                WriterOverlap(timecloud, "timecloud", greentree, "greentree") ||
+                WriterOverlap(completion, "completion", meter, "meter") ||
+                WriterOverlap(completion, "completion", timecloud, "timecloud") ||
+                WriterOverlap(completion, "completion", greentree, "greentree"))
                 throw new InvalidPluginExecutionException("Server writer identities must be distinct.");
         }
 
@@ -73,6 +80,18 @@ namespace ServiceOperations.Access
             foreach (var row in service.RetrieveMultiple(teams).Entities) held.Add(row.GetAttributeValue<Guid>("roleid"));
             // Check server identities before privileged human profiles. An application identity
             // never gains a human-profile bypass even if it is assigned another configured role.
+            if (completion.Count == 3 && (context.InitiatingUserId == completion["completionuser"] || held.Contains(completion["completionrole"])))
+            {
+                bool holdsRole;
+                var caller = RetrieveServerWriterIdentity(factory, context.InitiatingUserId, completion["completionrole"], out holdsRole);
+                CompletionWritePolicy.ValidateCaller(context.InitiatingUserId, caller, holdsRole ? new[] { completion["completionrole"] } : new Guid[0], completion["completionuser"], completion["completionapplication"], completion["completionrole"]);
+                var change = context.InputParameters.Contains("Target") ? context.InputParameters["Target"] as Entity : null;
+                CompletionWritePolicy.ValidateTarget(context.MessageName, change);
+                var current = service.Retrieve(change.LogicalName, change.Id, CompletionWritePolicy.CurrentColumns(change.LogicalName));
+                var today = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("New Zealand Standard Time")).Date;
+                CompletionWritePolicy.Validate(change, current, today, DateTime.UtcNow);
+                return;
+            }
             if (greentree.Count == 3 && (context.InitiatingUserId == greentree["greentreeuser"] || held.Contains(greentree["greentreerole"])))
             {
                 bool holdsRole;
@@ -539,6 +558,82 @@ namespace ServiceOperations.Access
             if (String.Equals(current.GetAttributeValue<string>("gr_hourmeterapprovalreference"), (string)target["gr_hourmeterapprovalreference"], StringComparison.Ordinal))
                 Require(current.GetAttributeValue<int?>("gr_hourmeter") == (int)target["gr_hourmeter"] && previous.HasValue && previous.Value.Date == date.Date &&
                     current.GetAttributeValue<OptionSetValue>("gr_hourmeterreadingtype") != null && current.GetAttributeValue<OptionSetValue>("gr_hourmeterreadingtype").Value == 122830000);
+        }
+    }
+
+    public static class CompletionWritePolicy
+    {
+        static readonly string[] MeterFields = { "gr_hourmeter", "gr_hourmeterreadingtype", "gr_hourmeterrecordeddate", "gr_hourmeterapprovalreference" };
+        static readonly string[] JobFields = { "gr_status", "gr_completeddate" };
+        static readonly string[] EquipmentFields = { "gr_currenthourmeter", "gr_currenthourmeterrecordeddate" };
+        static void Require(bool value, string reason) { if (!value) throw new InvalidPluginExecutionException("The requested change is outside the approved Job completion operation (" + reason + ")."); }
+        public static void ValidateCaller(Guid callerId, Entity caller, IEnumerable<Guid> held, Guid userId, Guid applicationId, Guid roleId)
+        {
+            Require(userId != Guid.Empty && applicationId != Guid.Empty && roleId != Guid.Empty && callerId == userId &&
+                caller != null && caller.Id == userId && caller.LogicalName == "systemuser" &&
+                caller.GetAttributeValue<Guid>("applicationid") == applicationId && caller.Contains("isdisabled") &&
+                !caller.GetAttributeValue<bool>("isdisabled") && held.Contains(roleId), "CALLER");
+        }
+        public static ColumnSet CurrentColumns(string table)
+        {
+            Require(table == "gr_job" || table == "gr_equipment", "TARGET");
+            return table == "gr_job"
+                ? new ColumnSet("statecode", "gr_status", "gr_registrationvoid", "gr_equipment", "gr_hourmeter", "gr_hourmeterrecordeddate", "gr_hourmeterreadingtype", "gr_hourmeterapprovalreference")
+                : new ColumnSet("statecode", "gr_currenthourmeter", "gr_currenthourmeterrecordeddate");
+        }
+        public static void ValidateTarget(string message, Entity target)
+        {
+            Require(message == "Update" && target != null && target.Id != Guid.Empty &&
+                (target.LogicalName == "gr_job" || target.LogicalName == "gr_equipment"), "TARGET");
+            if (target.LogicalName == "gr_equipment")
+            {
+                Require(target.Attributes.Count == EquipmentFields.Length && EquipmentFields.All(target.Contains) &&
+                    target["gr_currenthourmeter"] is int && (int)target["gr_currenthourmeter"] >= 0 &&
+                    target["gr_currenthourmeterrecordeddate"] is DateTime, "EQUIPMENT_FIELDS");
+                return;
+            }
+            bool hasMeter = MeterFields.Any(target.Contains);
+            var expected = hasMeter ? JobFields.Concat(MeterFields).ToArray() : JobFields;
+            Require(target.Attributes.Count == expected.Length && expected.All(target.Contains) &&
+                target["gr_status"] is OptionSetValue && ((OptionSetValue)target["gr_status"]).Value == 122830003 &&
+                target["gr_completeddate"] is DateTime, "JOB_FIELDS");
+            if (hasMeter) Require(target["gr_hourmeter"] is int && (int)target["gr_hourmeter"] >= 0 &&
+                target["gr_hourmeterreadingtype"] is OptionSetValue && ((OptionSetValue)target["gr_hourmeterreadingtype"]).Value == 122830000 &&
+                target["gr_hourmeterrecordeddate"] is DateTime && target["gr_hourmeterapprovalreference"] is string, "METER_FIELDS");
+        }
+        static void ValidateReading(int hours, DateTime date, DateTime? previousDate, int? previousHours, DateTime today)
+        {
+            Require(hours >= 0 && date.TimeOfDay == TimeSpan.Zero && date.Date <= today.Date && date.Year >= 1, "READING");
+            Require(!previousDate.HasValue || previousDate.Value.Date <= date.Date, "OLDER_READING");
+            Require(!previousDate.HasValue || previousDate.Value.Date != date.Date || !previousHours.HasValue || previousHours.Value == hours, "CONFLICTING_READING");
+        }
+        public static void Validate(Entity target, Entity current, DateTime today, DateTime utcNow)
+        {
+            ValidateTarget("Update", target);
+            Require(current != null && current.Id == target.Id && current.LogicalName == target.LogicalName, "CURRENT");
+            Require(current.GetAttributeValue<OptionSetValue>("statecode") != null && current.GetAttributeValue<OptionSetValue>("statecode").Value == 0, "CURRENT_STATE");
+            if (target.LogicalName == "gr_equipment")
+            {
+                ValidateReading((int)target["gr_currenthourmeter"], (DateTime)target["gr_currenthourmeterrecordeddate"],
+                    current.GetAttributeValue<DateTime?>("gr_currenthourmeterrecordeddate"), current.GetAttributeValue<int?>("gr_currenthourmeter"), today);
+                return;
+            }
+            var status = current.GetAttributeValue<OptionSetValue>("gr_status");
+            Require(status != null && (status.Value == 122830000 || status.Value == 122830004) && !current.GetAttributeValue<bool>("gr_registrationvoid"), "JOB_STATE");
+            var completed = (DateTime)target["gr_completeddate"];
+            Require(completed.Year >= 2000 && completed.ToUniversalTime() <= utcNow.AddMinutes(5), "COMPLETED_DATE");
+            if (!target.Contains("gr_hourmeter")) return;
+            var equipment = current.GetAttributeValue<EntityReference>("gr_equipment");
+            Require(equipment != null && equipment.LogicalName == "gr_equipment" && equipment.Id != Guid.Empty, "EQUIPMENT");
+            var hours = (int)target["gr_hourmeter"];
+            var date = (DateTime)target["gr_hourmeterrecordeddate"];
+            ValidateReading(hours, date, current.GetAttributeValue<DateTime?>("gr_hourmeterrecordeddate"), current.GetAttributeValue<int?>("gr_hourmeter"), today);
+            var reference = ((string)target["gr_hourmeterapprovalreference"]).Split('|');
+            Guid reviewId;
+            Require(reference.Length == 4 && Guid.TryParseExact(reference[0], "D", out reviewId) && reviewId != Guid.Empty &&
+                reference[1] == hours.ToString(CultureInfo.InvariantCulture) &&
+                reference[2] == date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) &&
+                String.Equals(reference[3], equipment.Id.ToString("D"), StringComparison.OrdinalIgnoreCase), "APPROVAL_REFERENCE");
         }
     }
 

@@ -285,7 +285,7 @@ function Expand-Steps {
     @($steps)
 }
 function Read-SecureConfig([string]$Value) {
-    $allowed=@('full','coordinator','office','book','meterrole','meteruser','meterapplication','timecloudrole','timeclouduser','timecloudapplication','greentreerole','greentreeuser','greentreeapplication')
+    $allowed=@('full','coordinator','office','book','meterrole','meteruser','meterapplication','timecloudrole','timeclouduser','timecloudapplication','greentreerole','greentreeuser','greentreeapplication','completionrole','completionuser','completionapplication')
     $settings=@{}
     foreach($part in $Value.Split(';')){
         $pair=$part.Split('=')
@@ -297,7 +297,7 @@ function Read-SecureConfig([string]$Value) {
         $ids=@($settings[$name].Split(',')|ForEach-Object{[Guid]$_.Trim()})
         Require($ids.Count-gt0 -and $ids-notcontains[Guid]::Empty -and @($ids|Select-Object -Unique).Count-eq$ids.Count) "Restricted-access secure configuration has invalid $name role IDs."
     }
-    foreach($prefix in @('meter','timecloud','greentree')){
+    foreach($prefix in @('meter','timecloud','greentree','completion')){
         $names=@("${prefix}role","${prefix}user","${prefix}application")
         $count=@($names|Where-Object{$settings.ContainsKey($_)}).Count
         Require($count-in@(0,3)) "Restricted-access secure configuration has a partial $prefix writer identity."
@@ -325,7 +325,7 @@ function Resolve-SecureConfig($Service,$PluginTypes,[string]$Value){
     foreach($name in @('full','coordinator','office','book')){Require([string]$actual[$name]-eq[string]$expected[$name]) "Restricted-access $name role map differs from the reviewed role identity."}
     $human=@(@('full','coordinator','office','book')|ForEach-Object{$actual[$_].Split(',')|ForEach-Object{[Guid]$_.Trim()}})
     Require(@($human|Select-Object -Unique).Count-eq$human.Count) 'Restricted-access human role maps overlap.'
-    foreach($prefix in @('meter','timecloud','greentree')){if($actual.ContainsKey("${prefix}role")){Require($human-notcontains[Guid]$actual["${prefix}role"]) "Restricted-access $prefix writer role overlaps a human role."}}
+    foreach($prefix in @('meter','timecloud','greentree','completion')){if($actual.ContainsKey("${prefix}role")){Require($human-notcontains[Guid]$actual["${prefix}role"]) "Restricted-access $prefix writer role overlaps a human role."}}
     Write-Host 'Verified shared restricted-access configuration; approved server-writer extensions were preserved.'
     $secure
 }

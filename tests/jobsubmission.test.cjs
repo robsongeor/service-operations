@@ -342,14 +342,15 @@ test('all current processed cards complete an eligible Job with server-owned com
         jobId,
         records,
         dataverseOrigin: 'https://example.crm.dynamics.com',
-        authorization: 'Bearer application-token',
+        authorization: 'Bearer office-reviewer',
+        completionAuthorization: 'Bearer completion-writer',
         completedOn: '2026-11-30T05:05:00Z',
         fetchImpl,
     })
 
     assert.equal(completed, true)
     const patchCall = calls.find((call) => call.options.method === 'PATCH')
-    assert.equal(patchCall.options.headers.Authorization, 'Bearer application-token')
+    assert.equal(patchCall.options.headers.Authorization, 'Bearer completion-writer')
     assert.equal(patchCall.options.headers['If-Match'], 'W/"20"')
     assert.deepEqual(JSON.parse(patchCall.options.body), {
         gr_status: statusAutomation._test.JOB_STATUS_COMPLETE,
@@ -415,7 +416,7 @@ test('review details and photos require office authentication and support explic
     assert.equal(empty.items.length, 0)
 })
 
-test('office processing uses the authorized reviewer identity so roster reads and completion share Dataverse access', async () => {
+test('office processing uses reviewer authority for evidence and dedicated authority for completion', async () => {
     const store = require('../api/services/jobCardStorage').getJobCardStore()
     const jobId = '00000000-0000-4000-8000-000000000001'
     const technicianId = '00000000-0000-4000-8000-000000000003'
@@ -426,9 +427,15 @@ test('office processing uses the authorized reviewer identity so roster reads an
         story: 'Completed', timeEntriesJson: '[]', partsJson: '[]', photosJson: '[]', officeActivitiesJson: '[]',
     })
     process.env.DATAVERSE_URL = 'https://example.crm.dynamics.com'
+    process.env.JOB_CARD_COMPLETION_DATAVERSE_TENANT_ID = 'completion-tenant'
+    process.env.JOB_CARD_COMPLETION_DATAVERSE_CLIENT_ID = 'completion-client'
+    process.env.JOB_CARD_COMPLETION_DATAVERSE_CLIENT_SECRET = 'completion-secret'
     const patches = []
     global.fetch = async (url, options = {}) => {
-        if (String(url).includes('login.microsoftonline.com')) throw new Error('Reviewer completion must not acquire the restricted GreenTree token.')
+        if (String(url).includes('login.microsoftonline.com')) {
+            assert.equal(new URLSearchParams(options.body).get('client_id'), 'completion-client')
+            return Response.json({ access_token: 'completion-writer-token' })
+        }
         if (String(url).includes('/gr_jobassignments?')) return Response.json({ value: [] })
         if (!options.method) return Response.json({
             gr_jobid: jobId, _gr_mechanic_value: technicianId,
@@ -448,7 +455,7 @@ test('office processing uses the authorized reviewer identity so roster reads an
     assert.equal(response.status, 200)
     assert.equal(JSON.parse(response.body).operationalStatusWarning, undefined)
     assert.equal(patches.length, 1)
-    assert.equal(patches[0].headers.Authorization, 'Bearer delegated-office-token')
+    assert.equal(patches[0].headers.Authorization, 'Bearer completion-writer-token')
 })
 
 test('office review API enforces explicit transitions, immutable evidence and stale ETags', async () => {
@@ -837,6 +844,7 @@ test('all required submitted Service cards atomically publish provisional mainte
     assert.equal(updated, true)
     const batch = calls.find((call) => call.url.endsWith('/$batch'))
     assert.ok(batch)
+    assert.equal(batch.options.headers.Authorization, 'Bearer application-token')
     assert.match(batch.options.body, /"gr_status":122830004/)
     assert.match(batch.options.body, /"gr_hourmeter":4180/)
     assert.match(batch.options.body, /"gr_hourmeterrecordeddate":"2026-11-27"/)
@@ -982,13 +990,16 @@ test('finished Job Cards atomically complete the Job and advance the linked Equi
         jobId,
         records,
         dataverseOrigin: 'https://example.crm.dynamics.com',
-        authorization: 'Bearer application-token',
+        authorization: 'Bearer office-reviewer',
+        completionAuthorization: 'Bearer completion-writer',
         completedOn: '2026-12-07T03:00:00Z',
         fetchImpl,
     }), true)
 
     const batch = calls.find((call) => call.url.endsWith('/$batch'))
     assert.ok(batch)
+    assert.equal(batch.options.headers.Authorization, 'Bearer completion-writer')
+    assert.ok(calls.filter((call) => !call.options.method).every((call) => call.options.headers.Authorization === 'Bearer office-reviewer'))
     assert.match(batch.options.body, /PATCH \/api\/data\/v9\.2\/gr_jobs\(00000000-0000-4000-8000-000000000001\)/)
     assert.match(batch.options.body, /PATCH \/api\/data\/v9\.2\/gr_equipments\(00000000-0000-4000-8000-000000000002\)/)
     assert.match(batch.options.body, /"gr_status":122830003/)
@@ -1010,7 +1021,7 @@ test('finished Job Cards retain a newer Equipment meter and reject conflicting l
     const calls = []
     await statusAutomation.completeReviewedJob({
         jobId: id(1), records: [record(4, 7200)], dataverseOrigin: 'https://example.crm.dynamics.com',
-        authorization: 'Bearer application-token', expectedJobEtag: 'W/"20"', fetchImpl: async (url, options = {}) => {
+        authorization: 'Bearer office-reviewer', completionAuthorization: 'Bearer completion-writer', expectedJobEtag: 'W/"20"', fetchImpl: async (url, options = {}) => {
             calls.push({ url: String(url), options })
             if (String(url).includes('/gr_equipments(')) return Response.json({
                 gr_equipmentid: id(2), gr_currenthourmeter: 7300, gr_currenthourmeterrecordeddate: '2026-12-08', '@odata.etag': 'W/"30"',

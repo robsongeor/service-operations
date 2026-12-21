@@ -9,7 +9,10 @@ const MAX_PENDING_RECONCILIATION_JOBS = 100
 const GUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const { enabled: meterApprovalEnabled, syncApprovedMeter, validReadingDate } = require('./jobCardMeterApproval')
 const { readExpectedReturns } = require('./jobCardExpectedReturns')
-const { getJobCardMeterDataverseApplicationToken } = require('./dataverseApplicationToken')
+const {
+    getJobCardMeterDataverseApplicationToken,
+    getJobCardCompletionDataverseApplicationToken,
+} = require('./dataverseApplicationToken')
 
 function lifecycleKey(record) {
     const assignmentId = String(record.assignmentId || '').trim().toLowerCase()
@@ -121,11 +124,12 @@ function buildCompletionBatch(jobId, jobEtag, jobFields, equipmentRequest) {
     return { body: lines.join('\r\n'), contentType: `multipart/mixed; boundary=${batchBoundary}` }
 }
 
-async function completeReviewedJob({ jobId, records, dataverseOrigin, authorization, completedOn, expectedJobEtag, fetchImpl = fetch }) {
+async function completeReviewedJob({ jobId, records, dataverseOrigin, authorization, completionAuthorization, completedOn, expectedJobEtag, fetchImpl = fetch }) {
+    if (!/^Bearer\s+\S+$/i.test(completionAuthorization || '')) throw new Error('The dedicated Job Card completion identity is unavailable.')
     const meter = completionMeter(records)
     if (!meter) {
         return transitionAllocatedJob({
-            jobId, dataverseOrigin, authorization, expectedJobEtag, fetchImpl,
+            jobId, dataverseOrigin, authorization, writeAuthorization: completionAuthorization, expectedJobEtag, fetchImpl,
             currentStatuses: [JOB_STATUS_ALLOCATED, JOB_STATUS_COMPLETION_REVIEW],
             targetStatus: JOB_STATUS_COMPLETE,
             additionalFields: { gr_completeddate: completedOn || new Date().toISOString() },
@@ -177,7 +181,7 @@ async function completeReviewedJob({ jobId, records, dataverseOrigin, authorizat
     } : null)
     const response = await fetchImpl(`${dataverseOrigin}/api/data/v9.2/$batch`, {
         method: 'POST',
-        headers: { ...headers, 'Content-Type': batch.contentType, 'OData-MaxVersion': '4.0', 'OData-Version': '4.0' },
+        headers: { ...headers, Authorization: completionAuthorization, 'Content-Type': batch.contentType, 'OData-MaxVersion': '4.0', 'OData-Version': '4.0' },
         body: batch.body,
     })
     const body = await response.text()
@@ -192,7 +196,7 @@ function hasCurrentTechnicianOwnership(records, now = Date.now()) {
         || (record.status === 'active' && Date.parse(record.expiresOn) > now))
 }
 
-async function transitionAllocatedJob({ jobId, targetStatus, dataverseOrigin, authorization, expectedJobEtag, additionalFields = {}, currentStatuses = [JOB_STATUS_ALLOCATED], fetchImpl = fetch }) {
+async function transitionAllocatedJob({ jobId, targetStatus, dataverseOrigin, authorization, writeAuthorization = authorization, expectedJobEtag, additionalFields = {}, currentStatuses = [JOB_STATUS_ALLOCATED], fetchImpl = fetch }) {
     if (!dataverseOrigin || !/^Bearer\s+\S+$/i.test(authorization || '')) return false
     for (let attempt = 0; attempt < 2; attempt += 1) {
         const currentResponse = await fetchImpl(
@@ -209,7 +213,7 @@ async function transitionAllocatedJob({ jobId, targetStatus, dataverseOrigin, au
         const updateResponse = await fetchImpl(`${dataverseOrigin}/api/data/v9.2/gr_jobs(${jobId})`, {
             method: 'PATCH',
             headers: {
-                Authorization: authorization,
+                Authorization: writeAuthorization,
                 Accept: 'application/json',
                 'Content-Type': 'application/json',
                 'If-Match': etag,
@@ -227,7 +231,9 @@ async function completeJobAfterAllRequiredCardsProcessed(options) {
     if (!allRequiredJobCardsProcessed(options.records)) return false
     const expected = await readExpectedReturns({ ...options, origin: options.dataverseOrigin })
     if (!expected.items.length || !expected.items.every((item) => ['received', 'withdrawn'].includes(item.state))) return false
-    return completeReviewedJob({ ...options, expectedJobEtag: expected.jobEtag })
+    const completionAuthorization = options.completionAuthorization
+        || `Bearer ${await (options.acquireCompletionToken || getJobCardCompletionDataverseApplicationToken)({ fetchImpl: options.fetchImpl })}`
+    return completeReviewedJob({ ...options, completionAuthorization, expectedJobEtag: expected.jobEtag })
 }
 
 async function stageSubmittedServiceEvidence({ jobId, records, dataverseOrigin, authorization, expectedJobEtag, fetchImpl = fetch }) {
@@ -317,6 +323,7 @@ async function reconcilePendingCompletionReviews({
     fetchImpl = fetch,
     maxJobs = MAX_PENDING_RECONCILIATION_JOBS,
     acquireMeterToken = getJobCardMeterDataverseApplicationToken,
+    acquireCompletionToken = getJobCardCompletionDataverseApplicationToken,
     candidateRecords,
 }) {
     // Cursor discovery is independent of office state, so filing a card cannot discard retries.
@@ -336,6 +343,11 @@ async function reconcilePendingCompletionReviews({
         meterFailed: 0,
         truncated: page ? Boolean(page.next) : pending.length > maxJobs || jobIds.length > maxJobs,
     }
+    let completionTokenPromise
+    const acquireCachedCompletionToken = () => {
+        if (!completionTokenPromise) completionTokenPromise = Promise.resolve(acquireCompletionToken({ fetchImpl }))
+        return completionTokenPromise
+    }
     for (const jobId of boundedJobIds) {
         result.jobsChecked += 1
         try {
@@ -346,7 +358,10 @@ async function reconcilePendingCompletionReviews({
             }
             result.eligible += 1
             const updated = allRequiredJobCardsProcessed(records)
-                ? await completeJobAfterAllRequiredCardsProcessed({ jobId, records, dataverseOrigin, authorization, fetchImpl })
+                ? await completeJobAfterAllRequiredCardsProcessed({
+                    jobId, records, dataverseOrigin, authorization, fetchImpl,
+                    acquireCompletionToken: acquireCachedCompletionToken,
+                })
                 : await moveJobToCompletionReviewAfterAllRequiredSubmissions({ jobId, records, dataverseOrigin, authorization, fetchImpl })
             if (updated && allRequiredJobCardsProcessed(records)) result.completed += 1
             else if (updated) result.movedToCompletionReview += 1

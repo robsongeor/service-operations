@@ -41,7 +41,7 @@ test('reconciliation discovery includes office-filed cards and advances past wai
     await store.create({ ...record(1), status: 'reviewed', officeStatus: 'processedInGreenTree' })
     await store.create(record(2))
     const checked = []
-    const run = () => reconcilePendingCompletionReviews({ store, maxJobs: 1, dataverseOrigin: 'https://sample.crm.dynamics.com', authorization: 'Bearer sample', fetchImpl: async (url, options) => {
+    const run = () => reconcilePendingCompletionReviews({ store, maxJobs: 1, dataverseOrigin: 'https://sample.crm.dynamics.com', authorization: 'Bearer sample', acquireCompletionToken: async () => 'completion-writer', fetchImpl: async (url, options) => {
         if (options.method === 'PATCH') return new Response(null, { status: 204 })
         if (String(url).includes('/gr_jobassignments?')) return Response.json({ value: [] })
         const jobId = /gr_jobs\(([^)]+)\)/.exec(String(url))[1]

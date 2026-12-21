@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "status": "implementation-ready-requires-controlled-live-provisioning",
+  "roleName": "Service Operations - Job Card Completion Writer",
+  "minimumAssemblyVersion": "1.0.34.0",
+  "identity": "dedicated-application-user-only",
+  "baselineRole": null,
+  "privileges": [
+    { "name": "prvReadgr_Job", "depth": "Global" },
+    { "name": "prvWritegr_Job", "depth": "Global" },
+    { "name": "prvReadgr_Equipment", "depth": "Global" },
+    { "name": "prvWritegr_Equipment", "depth": "Global" },
+    { "name": "prvReadUser", "depth": "Global" },
+    { "name": "prvReadRole", "depth": "Global" },
+    { "name": "prvReadTeam", "depth": "Global" }
+  ],
+  "jobPatchFields": ["gr_status", "gr_completeddate", "gr_hourmeter", "gr_hourmeterreadingtype", "gr_hourmeterrecordeddate", "gr_hourmeterapprovalreference"],
+  "equipmentPatchFields": ["gr_currenthourmeter", "gr_currenthourmeterrecordeddate"],
+  "secureSettings": ["completionrole", "completionuser", "completionapplication"],
+  "prohibited": ["human-role-assignment", "shared-portal-identity", "shared-greentree-identity", "shared-meter-identity", "impersonation", "create", "delete", "assign", "share", "append", "appendto", "unrelated-job-fields", "unrelated-equipment-fields"]
+}

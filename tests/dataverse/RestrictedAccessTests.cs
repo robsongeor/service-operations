@@ -23,6 +23,7 @@ public static class RestrictedAccessTests
         Test("no secure configuration fails closed", () => Denied(() => new RestrictedAccessPlugin("full=ignored", null)));
         Test("role IDs cannot overlap", () => Denied(() => new RestrictedAccessPlugin(null, "full="+Id+";coordinator="+Id+";office="+Id+";book="+Id)));
         MeterTests();
+        CompletionTests();
         TimeCloudTests();
         foreach (string role in new[] { "office", "book" })
         {
@@ -336,10 +337,14 @@ public static class RestrictedAccessTests
     static readonly Guid GreenTreeRole = new Guid("00000000-0000-4000-8000-00000000001a");
     static readonly Guid GreenTreeUser = new Guid("00000000-0000-4000-8000-00000000001b");
     static readonly Guid GreenTreeApp = new Guid("00000000-0000-4000-8000-00000000001c");
+    static readonly Guid CompletionRole = new Guid("00000000-0000-4000-8000-00000000001d");
+    static readonly Guid CompletionUser = new Guid("00000000-0000-4000-8000-00000000001e");
+    static readonly Guid CompletionApp = new Guid("00000000-0000-4000-8000-00000000001f");
     static string LegacyConfig { get { return "full="+FullRole+";coordinator="+CoordinatorRole+";office="+OfficeRole+";book="+BookRole; } }
     static string MeterConfig { get { return LegacyConfig+";meterrole="+MeterRole+";meteruser="+Id+";meterapplication="+MeterApp; } }
     static string TimeCloudConfig { get { return LegacyConfig+";timecloudrole="+TimeCloudRole+";timeclouduser="+TimeCloudUser+";timecloudapplication="+TimeCloudApp; } }
     static string GreenTreeConfig { get { return LegacyConfig+";greentreerole="+GreenTreeRole+";greentreeuser="+GreenTreeUser+";greentreeapplication="+GreenTreeApp; } }
+    static string CompletionConfig { get { return LegacyConfig+";completionrole="+CompletionRole+";completionuser="+CompletionUser+";completionapplication="+CompletionApp; } }
     static Entity MeterTarget()
     {
         var row=Row("gr_job"); row["gr_hourmeter"]=1620; row["gr_hourmeterreadingtype"]=new OptionSetValue(122830000);
@@ -413,6 +418,70 @@ public static class RestrictedAccessTests
         var factory=Proxy.For<IOrganizationServiceFactory>(new Dictionary<string,object>{{"CreateOrganizationService",new Func<object[],object>(args=>{if(args[0]==null)return identityService;if((Guid)args[0]!=Id)throw new Exception("Impersonation is forbidden");return service;})}});
         var provider=Proxy.For<IServiceProvider>(new Dictionary<string,object>{{"GetService",new Func<object[],object>(args=>(Type)args[0]==typeof(IPluginExecutionContext)?(object)context:(Type)args[0]==typeof(IOrganizationServiceFactory)?(object)factory:null)}});
         new RestrictedAccessPlugin(null,MeterConfig).Execute(provider);
+        if(identityReads!=1||membershipReads!=1)throw new Exception("Expected one exact elevated identity and membership read");
+    }
+
+    static Entity CompletionJobTarget(bool meter)
+    {
+        var row=new Entity("gr_job",CompletionUser); row["gr_status"]=new OptionSetValue(122830003); row["gr_completeddate"]=new DateTime(2026,10,10,1,0,0,DateTimeKind.Utc);
+        if(meter) { row["gr_hourmeter"]=1620; row["gr_hourmeterreadingtype"]=new OptionSetValue(122830000); row["gr_hourmeterrecordeddate"]=new DateTime(2026,10,9); row["gr_hourmeterapprovalreference"]=Id+"|1620|2026-10-09|"+OtherId; }
+        return row;
+    }
+    static Entity CompletionJobCurrent()
+    {
+        var row=new Entity("gr_job",CompletionUser); row["statecode"]=new OptionSetValue(0); row["gr_status"]=new OptionSetValue(122830004);
+        row["gr_registrationvoid"]=false; row["gr_equipment"]=new EntityReference("gr_equipment",OtherId); return row;
+    }
+    static Entity CompletionEquipmentTarget()
+    {
+        var row=new Entity("gr_equipment",CompletionUser); row["gr_currenthourmeter"]=1620; row["gr_currenthourmeterrecordeddate"]=new DateTime(2026,10,9); return row;
+    }
+    static Entity CompletionEquipmentCurrent()
+    {
+        var row=new Entity("gr_equipment",CompletionUser); row["statecode"]=new OptionSetValue(0); row["gr_currenthourmeter"]=1600; row["gr_currenthourmeterrecordeddate"]=new DateTime(2026,10,1); return row;
+    }
+    static Entity CompletionCaller() { var row=new Entity("systemuser",CompletionUser); row["applicationid"]=CompletionApp; row["isdisabled"]=false; return row; }
+    static void ValidateCompletion(Entity target, Entity current) { CompletionWritePolicy.Validate(target,current,new DateTime(2026,10,10),new DateTime(2026,10,10,2,0,0,DateTimeKind.Utc)); }
+    static void CompletionTests()
+    {
+        Test("dedicated completion configuration is opt in",()=>new RestrictedAccessPlugin(null,CompletionConfig));
+        Test("partial completion configuration fails closed",()=>Denied(()=>new RestrictedAccessPlugin(null,LegacyConfig+";completionrole="+CompletionRole)));
+        Test("completion role cannot reuse a human profile",()=>Denied(()=>new RestrictedAccessPlugin(null,CompletionConfig.Replace(CompletionRole.ToString(),OfficeRole.ToString()))));
+        Test("completion identity cannot reuse another writer",()=>Denied(()=>new RestrictedAccessPlugin(null,MeterConfig+";completionrole="+CompletionRole+";completionuser="+Id+";completionapplication="+CompletionApp)));
+        Test("completion permits exact Job close without meter",()=>ValidateCompletion(CompletionJobTarget(false),CompletionJobCurrent()));
+        Test("completion permits exact Job close with approved meter",()=>ValidateCompletion(CompletionJobTarget(true),CompletionJobCurrent()));
+        Test("completion permits exact linked Equipment meter advance",()=>ValidateCompletion(CompletionEquipmentTarget(),CompletionEquipmentCurrent()));
+        foreach(var message in new[]{"Create","Delete","Upsert"}) { var m=message; Test("completion denies "+m,()=>Denied(()=>CompletionWritePolicy.ValidateTarget(m,CompletionJobTarget(false)))); }
+        Test("completion denies unrelated Job field",()=>{var row=CompletionJobTarget(false);row["gr_description"]="tampered";Denied(()=>ValidateCompletion(row,CompletionJobCurrent()));});
+        Test("completion requires Complete status",()=>{var row=CompletionJobTarget(false);row["gr_status"]=new OptionSetValue(122830004);Denied(()=>ValidateCompletion(row,CompletionJobCurrent()));});
+        Test("completion denies inactive or void Job",()=>{var current=CompletionJobCurrent();current["statecode"]=new OptionSetValue(1);Denied(()=>ValidateCompletion(CompletionJobTarget(false),current));current=CompletionJobCurrent();current["gr_registrationvoid"]=true;Denied(()=>ValidateCompletion(CompletionJobTarget(false),current));});
+        Test("completion denies a Job outside operational completion states",()=>{var current=CompletionJobCurrent();current["gr_status"]=new OptionSetValue(122830002);Denied(()=>ValidateCompletion(CompletionJobTarget(false),current));});
+        Test("completion denies future completion date",()=>{var row=CompletionJobTarget(false);row["gr_completeddate"]=DateTime.SpecifyKind(new DateTime(2026,10,11),DateTimeKind.Utc);Denied(()=>ValidateCompletion(row,CompletionJobCurrent()));});
+        Test("completion denies mismatched meter reference",()=>{var row=CompletionJobTarget(true);row["gr_hourmeterapprovalreference"]=Id+"|1621|2026-10-09|"+OtherId;Denied(()=>ValidateCompletion(row,CompletionJobCurrent()));});
+        Test("completion denies older Equipment meter",()=>{var current=CompletionEquipmentCurrent();current["gr_currenthourmeterrecordeddate"]=new DateTime(2026,10,10);Denied(()=>ValidateCompletion(CompletionEquipmentTarget(),current));});
+        Test("completion requires exact application user and role",()=>CompletionWritePolicy.ValidateCaller(CompletionUser,CompletionCaller(),new[]{CompletionRole},CompletionUser,CompletionApp,CompletionRole));
+        Test("human holding completion role is denied",()=>{var caller=CompletionCaller();caller.Attributes.Remove("applicationid");Denied(()=>CompletionWritePolicy.ValidateCaller(CompletionUser,caller,new[]{CompletionRole},CompletionUser,CompletionApp,CompletionRole));});
+        Test("completion guard executes exact writer path",()=>ExecuteCompletionGuard(CompletionJobTarget(false),new[]{CompletionRole},CompletionCaller()));
+        Test("Full role cannot bypass completion field guard",()=>{var row=CompletionJobTarget(false);row["gr_description"]="tampered";Denied(()=>ExecuteCompletionGuard(row,new[]{CompletionRole,FullRole},CompletionCaller()));});
+    }
+    static void ExecuteCompletionGuard(Entity target, Guid[] held, Entity caller)
+    {
+        var identityReads=0;var membershipReads=0;
+        var context=Proxy.For<IPluginExecutionContext>(new Dictionary<string,object>{
+            {"Stage",20},{"Mode",0},{"IsInTransaction",true},{"UserId",CompletionUser},{"InitiatingUserId",CompletionUser},{"MessageName","Update"},
+            {"InputParameters",new ParameterCollection{{"Target",target}}}
+        });
+        var service=Proxy.For<IOrganizationService>(new Dictionary<string,object>{
+            {"RetrieveMultiple",new Func<object[],object>(args=>{var query=(Microsoft.Xrm.Sdk.Query.QueryExpression)args[0];var result=new EntityCollection();if(query.EntityName=="systemuserroles")foreach(var role in held){var row=new Entity("systemuserroles");row["roleid"]=role;result.Entities.Add(row);}return result;})},
+            {"Retrieve",new Func<object[],object>(args=>{if((string)args[0]=="systemuser")throw new Exception("Caller service must not read the application identity");return target.LogicalName=="gr_job"?CompletionJobCurrent():CompletionEquipmentCurrent();})}
+        });
+        var identityService=Proxy.For<IOrganizationService>(new Dictionary<string,object>{
+            {"Retrieve",new Func<object[],object>(args=>{if((string)args[0]!="systemuser"||(Guid)args[1]!=CompletionUser)throw new Exception("Elevated identity lookup escaped its exact user target");identityReads++;return caller;})},
+            {"RetrieveMultiple",new Func<object[],object>(args=>{var query=(Microsoft.Xrm.Sdk.Query.QueryExpression)args[0];if(query.EntityName!="systemuserroles"||query.Criteria.Conditions.Count!=2)throw new Exception("Elevated membership lookup escaped its exact association");membershipReads++;var result=new EntityCollection();if(Array.IndexOf(held,CompletionRole)>=0)result.Entities.Add(new Entity("systemuserroles"));return result;})}
+        });
+        var factory=Proxy.For<IOrganizationServiceFactory>(new Dictionary<string,object>{{"CreateOrganizationService",new Func<object[],object>(args=>{if(args[0]==null)return identityService;if((Guid)args[0]!=CompletionUser)throw new Exception("Impersonation is forbidden");return service;})}});
+        var provider=Proxy.For<IServiceProvider>(new Dictionary<string,object>{{"GetService",new Func<object[],object>(args=>(Type)args[0]==typeof(IPluginExecutionContext)?(object)context:(Type)args[0]==typeof(IOrganizationServiceFactory)?(object)factory:null)}});
+        new RestrictedAccessPlugin(null,CompletionConfig).Execute(provider);
         if(identityReads!=1||membershipReads!=1)throw new Exception("Expected one exact elevated identity and membership read");
     }
 

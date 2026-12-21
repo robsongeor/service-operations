@@ -73,17 +73,17 @@ try {
         $value = [string]$config['secureconfig']; $settings = @{}
         foreach ($part in $value.Split(';')) {
             $pair = $part.Split('=')
-            Require ($pair.Count -eq 2 -and @('full','coordinator','office','book','meterrole','meteruser','meterapplication','timecloudrole','timeclouduser','timecloudapplication','greentreerole','greentreeuser','greentreeapplication') -contains $pair[0] -and -not $settings.ContainsKey($pair[0])) 'Unexpected or duplicate secure guard setting.'
+            Require ($pair.Count -eq 2 -and @('full','coordinator','office','book','meterrole','meteruser','meterapplication','timecloudrole','timeclouduser','timecloudapplication','greentreerole','greentreeuser','greentreeapplication','completionrole','completionuser','completionapplication') -contains $pair[0] -and -not $settings.ContainsKey($pair[0])) 'Unexpected or duplicate secure guard setting.'
             $settings[$pair[0]] = $pair[1]
         }
         foreach ($required in @('full','coordinator','office','book')) { Require $settings.ContainsKey($required) 'Human role map must remain complete.' }
-        foreach ($prefix in @('meter','timecloud','greentree')) {
+        foreach ($prefix in @('meter','timecloud','greentree','completion')) {
             $count = @(@("${prefix}role","${prefix}user","${prefix}application") | Where-Object { $settings.ContainsKey($_) }).Count
             Require ($count -in @(0,3)) "Existing $prefix writer configuration is partial."
         }
         $humanIds = @(@('full','coordinator','office','book') | ForEach-Object { $settings[$_].Split(',') | ForEach-Object { [Guid]$_.Trim() } })
         Require ($humanIds -notcontains $RoleId) 'The GreenTree role overlaps a human access profile.'
-        foreach ($prefix in @('meter','timecloud')) {
+        foreach ($prefix in @('meter','timecloud','completion')) {
             if ($settings.ContainsKey("${prefix}role")) {
                 Require ([Guid]$settings["${prefix}role"] -ne $RoleId -and [Guid]$settings["${prefix}user"] -ne $ApplicationUserId -and [Guid]$settings["${prefix}application"] -ne $ApplicationId) "The GreenTree and $prefix writer identities must be distinct."
             }

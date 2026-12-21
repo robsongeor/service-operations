@@ -70,7 +70,7 @@ try {
         $value = [string]$config['secureconfig']; $settings = @{}
         foreach ($part in $value.Split(';')) {
             $pair = $part.Split('=')
-            Require ($pair.Count -eq 2 -and @('full','coordinator','office','book','meterrole','meteruser','meterapplication','timecloudrole','timeclouduser','timecloudapplication','greentreerole','greentreeuser','greentreeapplication') -contains $pair[0] -and -not $settings.ContainsKey($pair[0])) 'Unexpected or duplicate secure guard setting.'
+            Require ($pair.Count -eq 2 -and @('full','coordinator','office','book','meterrole','meteruser','meterapplication','timecloudrole','timeclouduser','timecloudapplication','greentreerole','greentreeuser','greentreeapplication','completionrole','completionuser','completionapplication') -contains $pair[0] -and -not $settings.ContainsKey($pair[0])) 'Unexpected or duplicate secure guard setting.'
             $settings[$pair[0]] = $pair[1]
         }
         foreach ($required in @('full','coordinator','office','book')) { Require $settings.ContainsKey($required) 'Human role map must remain complete.' }

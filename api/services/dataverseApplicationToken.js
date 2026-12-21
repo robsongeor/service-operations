@@ -63,4 +63,31 @@ async function getJobCardMeterDataverseApplicationToken(options = {}) {
     })
 }
 
-module.exports = { dataverseOrigin, getDataverseApplicationToken, getGreenTreeDataverseApplicationToken, getJobCardMeterDataverseApplicationToken }
+async function getJobCardCompletionDataverseApplicationToken(options = {}) {
+    // Completion is a separate authority: never borrow a human, portal, GreenTree,
+    // TimeCloud or early meter-writer identity when the dedicated credential is absent.
+    const clientId = (process.env.JOB_CARD_COMPLETION_DATAVERSE_CLIENT_ID || '').trim()
+    const reservedClientIds = [
+        process.env.DATAVERSE_CLIENT_ID,
+        process.env.GREENTREE_DATAVERSE_CLIENT_ID,
+        process.env.JOB_CARD_METER_DATAVERSE_CLIENT_ID,
+        process.env.TIMECLOUD_DATAVERSE_CLIENT_ID,
+    ].map((value) => value?.trim().toLowerCase()).filter(Boolean)
+    if (!clientId || reservedClientIds.includes(clientId.toLowerCase())) {
+        throw new Error('A dedicated Job Card completion identity is required.')
+    }
+    return acquireDataverseApplicationToken({
+        tenantId: (process.env.JOB_CARD_COMPLETION_DATAVERSE_TENANT_ID || '').trim(),
+        clientId,
+        clientSecret: (process.env.JOB_CARD_COMPLETION_DATAVERSE_CLIENT_SECRET || '').trim(),
+        fetchImpl: options.fetchImpl,
+    })
+}
+
+module.exports = {
+    dataverseOrigin,
+    getDataverseApplicationToken,
+    getGreenTreeDataverseApplicationToken,
+    getJobCardMeterDataverseApplicationToken,
+    getJobCardCompletionDataverseApplicationToken,
+}
